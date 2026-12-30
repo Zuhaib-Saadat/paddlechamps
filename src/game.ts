@@ -1,5 +1,6 @@
 // The conductor. Runs the clock, passes the player's commands to the match, spreads what happens to graphics, sound and vibration,
 // and tells the interface what to show.
+import { besideKeyboard, writing } from './app/keyboard.ts';
 import { Brain, type Player as Style } from './core/brain.ts';
 import { COURT, STEP, type Side } from './core/constants.ts';
 import { FEET, HELP } from './core/help.ts';
@@ -114,7 +115,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, box: HTMLElement, ink: HTMLCanvasElement) {
     this.world = new World(canvas); this.ink = new Ink(ink);
-    this.controls = new Controls(box, e => this.thumb(e));
+    this.controls = new Controls(box, e => this.thumb(e)); besideKeyboard(box);
     this.controls.onLayout = () => this.resize(); this.controls.onInk = (x, y, s) => this.ink.add(x, y, s); this.controls.onPick = what => (what < 0 ? this.tray(true) : this.emote(what));
     this.apply(); this.resize();
     addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.sleep(true); } else { this.sound.sleep(false); this.last = performance.now(); if (this.show) this.show.go = -1; } });
@@ -631,7 +632,7 @@ export class Game {
   private keepUp(dt: number) {
     const c = this.club!, u = this.ui.get(), d = c.duel; c.beat(); if (this.show) return this.look();
     // Whoever likes to watch is taken along to the next match, but not while they are writing.
-    if (this.seat && u.screen === 'lobby' && !u.panel && c.place > 0 && c.state === 'open' && c.room?.started && !(document.activeElement instanceof HTMLInputElement)) return this.watch(true);
+    if (this.seat && u.screen === 'lobby' && !u.panel && c.place > 0 && c.state === 'open' && c.room?.started && !writing()) return this.watch(true);
     if (u.mode !== 'friend' || !d) return;
     if (u.screen === 'play') { const ms = Math.max(10, Math.round(d.trip * 100) * 10); if (ms !== u.trip || c.direct !== u.direct) this.ui.set({ trip: ms, direct: c.direct }); return; }
     if (u.screen !== 'grip') return;

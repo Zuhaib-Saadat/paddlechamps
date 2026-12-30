@@ -1,4 +1,5 @@
 // Everything the player does, from whatever they have: tilt and thumb on a phone, a stick when there is no sensor, keys and mouse on a computer.
+import { writing } from '../app/keyboard.ts';
 import { clamp } from '../core/math.ts';
 import { Thumb, type ThumbEvent } from './gesture.ts';
 import { Tilt } from './tilt.ts';
@@ -74,7 +75,7 @@ export class Controls {
 
   /** A phone is always played upright. If it turns the page while the player steers, the picture is turned back and stays where it is. */
   layout = () => {
-    if (document.activeElement instanceof HTMLInputElement) return; // the keyboard takes room away, but nobody has turned the phone
+    if (writing()) return; // the keyboard takes room away, but nobody has turned the phone
     const w = innerWidth, h = innerHeight, phone = matchMedia('(pointer: coarse)').matches && Math.min(w, h) < 600, back = phone && w > h;
     this.turned = !back ? 0 : natural() === 270 ? 90 : 270;
     this.width = back ? h : w; this.height = back ? w : h; this.tall = this.height > this.width;
@@ -116,8 +117,8 @@ export class Controls {
 }
 /** How far the browser has turned the page against the phone's upright position. */
 const natural = () => ((screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) + 360) % 360;
-const isButton = (t: EventTarget | null) => t instanceof Element && !!t.closest('button, a, input, label, [data-ui]');
-const canScroll = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-scroll], input');
+const isButton = (t: EventTarget | null) => t instanceof Element && !!t.closest('button, a, textarea, label, [data-ui]');
+const canScroll = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-scroll], textarea');
 
 /** Fullscreen and fixed upright where the browser lets us. Never fails loudly: the game also runs without. */
 export async function goFullscreen() {

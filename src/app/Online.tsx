@@ -1,6 +1,7 @@
 // Everything about playing against real people: friends in a lobby, or somebody unknown.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PLACES, type PlaceId } from '../render/places.ts';
+import { writing } from './keyboard.ts';
 import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
 import { Btn, Face, Flip, type P } from './App.tsx';
@@ -110,7 +111,7 @@ const WatchBtn = ({ game, c }: P & { c: ClubView }) => { const [a, b] = c.room?.
 function Edit({ id, label, value, most, done }: { id: string; label: string; value: string; most: number; done: (v: string) => void }) {
   const [v, set] = useState<string | null>(null), end = () => { if (v !== null && v.trim() !== value) done(v); set(null); };
   if (v === null) return <button type="button" className="edit" aria-label={`${label}: ${value}. Change it`} onClick={() => set(value)}><span>{value}</span><Pencil /></button>;
-  return <form className="name" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}><input id={id} aria-label={label} autoFocus value={v} maxLength={most} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" onFocus={e => e.target.select()} onChange={e => set(e.target.value)} onBlur={end} /></form>;
+  return <form className="name" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}><Field id={id} aria-label={label} autoFocus value={v} maxLength={most} enterKeyHint="done" onFocus={e => e.target.select()} change={set} enter={() => writing()?.blur()} onBlur={end} /></form>;
 }
 
 function Chat({ game, c }: P & { c: ClubView }) {
@@ -123,9 +124,15 @@ function Chat({ game, c }: P & { c: ClubView }) {
   return <div className="chat">{missed > 0 && <button type="button" className="missed" onClick={() => down(true)}>{missed} new <Back /></button>}<div className="said" ref={box} data-scroll aria-live="polite" onScroll={e => { const t = e.currentTarget; low.current = t.scrollHeight - t.scrollTop - t.clientHeight < 24; if (low.current && missed) miss(0); }}>{n === 0 && <p className="none">Say hello!</p>}{c.chat.map((m, i) => <p key={i} className={m.from === c.you ? 'mine' : ''}><b>{m.name}</b>{m.text}</p>)}</div>
     <Say game={game} /></div>;
 }
+/** One line to write in. See keyboard.ts for why it is a textarea. */
+function Field({ change, enter, ...o }: { change: (v: string) => void; enter: () => void } & Omit<React.ComponentProps<'textarea'>, 'onChange' | 'onKeyDown'>) {
+  return <textarea rows={1} autoComplete="off" autoCorrect="off" spellCheck={false} {...o} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); enter(); } }}
+    onChange={e => { if ((e.nativeEvent as InputEvent).inputType === 'insertLineBreak') enter(); else change(e.target.value.replace(/[\r\n]+/g, ' ')); }} />;
+}
 function Say({ game }: P) {
-  const [v, set] = useState(''), send = (e: FormEvent) => { e.preventDefault(); const t = v.trim(); if (!t) return; game.chat(t); set(''); };
-  return <form className="say" onSubmit={send}><input value={v} maxLength={120} placeholder="Message" aria-label="Message" autoComplete="off" enterKeyHint="send" onChange={e => set(e.target.value)} /><button type="submit" className="btn send" disabled={!v.trim()}><b>Send</b></button></form>;
+  const [v, set] = useState(''), send = () => { const t = v.trim(); if (!t) return; game.chat(t); set(''); };
+  // The button does not take the keyboard away: whoever has sent a message often writes another one.
+  return <form className="say" onSubmit={e => { e.preventDefault(); send(); }}><Field value={v} maxLength={120} placeholder="Message" aria-label="Message" enterKeyHint="send" autoCorrect="on" spellCheck change={set} enter={send} /><button type="submit" className="btn send" aria-disabled={!v.trim()} onPointerDown={e => e.preventDefault()}><b>Send</b></button></form>;
 }
 
 /** What a friend in the stands says, above their head. It never reaches down to the table. */
