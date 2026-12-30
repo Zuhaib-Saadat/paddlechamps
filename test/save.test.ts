@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DEFAULTS, load, store } from '../src/app/save.ts';
+
+const disk = new Map<string, string>();
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) }, configurable: true });
+const read = (v: unknown) => { disk.set('pongerchamps', typeof v === 'string' ? v : JSON.stringify(v)); return load(); };
+
+test('progress and settings survive closing the game', () => {
+  disk.clear(); const s = load(); assert.deepEqual(s.settings, DEFAULTS); assert.equal(s.learned, false);
+  s.stars['gramps'] = 3; s.best = 41; s.lag = 0.08; s.racket = 'gramps'; s.learned = true; s.settings.level = 'pro'; s.settings.music = 0; store(s);
+  assert.deepEqual(load(), s);
+});
+test('a broken, old or tampered file never stops the game', () => {
+  for (const junk of ['', '{', 'null', '[]', '7', '"x"', { settings: null }, { settings: 5, stars: 'x', best: 'many', lag: null, racket: 9 }, { stars: { gramps: 'three' } }]) { const s = read(junk); assert.deepEqual(s.settings, DEFAULTS); assert.deepEqual(s.stars, {}); assert.equal(s.best, 0); assert.equal(s.lag, 0.055); }
+  const s = read({ settings: { level: 'impossible', tilt: 7, sound: 40, music: -3, buzz: 'yes', calm: true, constructor: 'x', nonsense: 1 }, stars: { polly: 99, chip: -4 }, best: 1e99, lag: 5 });
+  assert.deepEqual(s.settings, { ...DEFAULTS, sound: 1, music: 0, calm: true }); assert.deepEqual(s.stars, { polly: 3, chip: 0 }); assert.equal(s.best, 1e6); assert.equal(s.lag, 0.14);
+});
+test('a file from an older version keeps what it has and gets the rest from the defaults', () => {
+  const s = read({ settings: { hand: 'left' }, stars: { gramps: 1 } }); assert.deepEqual(s.settings, { ...DEFAULTS, hand: 'left' }); assert.equal(s.stars['gramps'], 1); assert.equal(s.racket, 'hero');
+});

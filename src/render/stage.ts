@@ -1,0 +1,128 @@
+// The renderer, the light and the camera.
+import * as THREE from 'three';
+import { clamp } from '../core/math.ts';
+
+export interface Light { sun: THREE.ColorRepresentation; sunPower: number; from: [number, number, number]; sky: THREE.ColorRepresentation; ground: THREE.ColorRepresentation; fill: number; back: THREE.ColorRepresentation }
+
+/** Degrees the camera looks down (90 would be straight from above), and how wide the lens is. */
+const PITCH = 44, FOV = 44;
+/** What has to be on the picture: the opponent's head at the top, you down to the hips, the way to the sides. */
+const TOP = new THREE.Vector3(0, 1.45, -2), LOW = new THREE.Vector3(0, 0.42, 2.12), SIDE = new THREE.Vector3(1.95, 0.8, 1.75);
+/** Standing at the very back. The camera moves back with the player. */
+const BACK = 3.05;
+interface Home { dist: number; z: number }
+
+export class Stage {
+  readonly gl: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(FOV, 2, 0.5, 40);
+  readonly sun = new THREE.DirectionalLight('#fff', 2);
+  readonly hemi = new THREE.HemisphereLight('#fff', '#888', 1);
+  /** Lights up faces when the camera comes close in menus. Always there, because adding a light later would mean new shaders. */
+  private readonly lamp = new THREE.DirectionalLight('#fff3e2', 0);
+  /** Where the camera rests, before anything moves it. */
+  private home: Home = { dist: 5, z: 0 };
+  private homeBack: Home = { dist: 6, z: 0 };
+  private look = new THREE.Vector3();
+  private at = new THREE.Vector3();
+  private sway = { x: 0, zoom: 0, back: 0 };
+  private jolt = 0;
+  private joltT = 0;
+  calm = false;
+  /** Lets menus and big moments take over the camera: 0 the game's own place, 1 completely theirs. */
+  shot: { k: number; pos: THREE.Vector3; look: THREE.Vector3; fov: number } = { k: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: FOV };
+  width = 1; height = 1;
+  private scale = 1;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = THREE.PCFShadowMap;
+    this.gl.toneMapping = THREE.NeutralToneMapping;
+    this.gl.toneMappingExposure = 1.05;
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.2, bottom: -4.2, near: 1, far: 16 });
+    this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02; this.sun.shadow.radius = 5;
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp, this.lamp.target);
+    this.scene.environment = this.reflections();
+    this.scene.environmentIntensity = 0.35;
+  }
+
+  /** A simple bright room to be reflected, so that plastic looks like plastic. */
+  private reflections() {
+    const room = new THREE.Scene(), make = new THREE.PMREMGenerator(this.gl);
+    const wall = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; void main(){ float up = p.y * .5 + .5; vec3 c = mix(vec3(.42,.36,.32), vec3(.82,.9,1.), smoothstep(.3,.75,up)); c += vec3(3.2) * smoothstep(.93,.97,dot(p, normalize(vec3(-.45,.8,.35)))) + vec3(1.1) * smoothstep(.9,.96,dot(p, normalize(vec3(.7,.55,-.4)))); gl_FragColor = vec4(c, 1.); }' }));
+    room.add(wall);
+    const t = make.fromScene(room, 0.02).texture; make.dispose();
+    return t;
+  }
+
+  light(l: Light) {
+    this.sun.color.set(l.sun); this.sun.intensity = l.sunPower; this.sun.position.set(...l.from); this.sun.target.position.set(0, 0.3, 0);
+    this.hemi.color.set(l.sky); this.hemi.groundColor.set(l.ground); this.hemi.intensity = l.fill;
+    this.scene.background = new THREE.Color(l.back);
+  }
+
+  /** w and h in CSS pixels; quality 1 is as sharp as makes sense on a phone. */
+  size(w: number, h: number, quality = this.scale) {
+    this.width = w; this.height = h; this.scale = quality;
+    this.gl.setPixelRatio(clamp(Math.min(devicePixelRatio || 1, 2) * quality, 0.5, 2));
+    this.gl.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.frameTable();
+  }
+  get quality() { return this.scale; }
+
+  private place(dist: number, z: number, pos = this.at, look = this.look) {
+    const a = PITCH * Math.PI / 180;
+    look.set(0, 0.7, z);
+    pos.set(0, 0.7 + Math.sin(a) * dist, z + Math.cos(a) * dist);
+  }
+  /** As close as possible while everybody still fits on the picture, on any shape of screen. */
+  private frameTable() { this.home = this.fit(LOW.z); this.homeBack = this.fit(BACK); this.camera.fov = FOV; }
+  private fit(lowZ: number): Home {
+    const c = this.camera, p = new THREE.Vector3(), low = LOW.clone().setZ(lowZ), side = SIDE.clone().setZ(Math.max(SIDE.z, lowZ - 0.35)); c.fov = FOV;
+    const at = (v: THREE.Vector3) => p.copy(v).project(c), home: Home = { dist: 0, z: 0 };
+    const fits = (dist: number) => {
+      let a = -4, b = 4;
+      for (let i = 0; i < 22; i++) { // centre it between top and bottom
+        home.z = (a + b) / 2; this.place(dist, home.z); c.position.copy(this.at); c.lookAt(this.look); c.updateProjectionMatrix(); c.updateMatrixWorld();
+        if (0.985 - at(TOP).y > at(low).y + 0.985) a = home.z; else b = home.z;
+      }
+      home.dist = dist;
+      return at(TOP).y - at(low).y <= 1.97 && Math.abs(at(side).x) <= 0.97;
+    };
+    let lo = 2.5, hi = 18;
+    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    fits(hi);
+    return home;
+  }
+
+  /** A push, for example when somebody smashes. */
+  bump(strength: number) { if (!this.calm) { this.jolt = Math.max(this.jolt, strength); this.joltT = 0; } }
+
+  /** playerX, playerZ, ballX: the camera leans a little the way the action goes. zoom: 0..1 closer for tense moments. */
+  update(dt: number, playerX: number, playerZ: number, ballX: number, zoom: number) {
+    const w = this.sway;
+    w.x += (playerX * 0.16 + ballX * 0.06 - w.x) * (1 - Math.exp(-dt * 5));
+    w.back += (clamp((playerZ - 2) / (BACK - 2 - 0.05)) - w.back) * (1 - Math.exp(-dt * 6));
+    w.zoom += (zoom - w.zoom) * (1 - Math.exp(-dt * 1.5));
+    this.place((this.home.dist + (this.homeBack.dist - this.home.dist) * w.back) * (1 - 0.045 * w.zoom), this.home.z + (this.homeBack.z - this.home.z) * w.back);
+    this.at.x += this.sway.x; this.look.x += this.sway.x * 0.75;
+    if (this.jolt > 0.001) {
+      this.joltT += dt; const f = this.jolt * Math.exp(-this.joltT * 11);
+      this.at.y -= f * 0.16 * Math.cos(this.joltT * 46); this.at.x += f * 0.05 * Math.sin(this.joltT * 61); this.look.z += f * 0.05 * Math.sin(this.joltT * 52);
+      if (f < 0.002) this.jolt = 0;
+    }
+    const c = this.camera, s = this.shot;
+    if (s.k > 0) { const e = s.k * s.k * (3 - 2 * s.k); this.at.lerp(s.pos, e); this.look.lerp(s.look, e); c.fov = FOV + (s.fov - FOV) * e; } else c.fov = FOV;
+    c.position.copy(this.at); c.lookAt(this.look); c.updateProjectionMatrix();
+    this.lamp.intensity = 1.35 * s.k; this.lamp.position.copy(this.at).add(UP); this.lamp.target.position.copy(this.look);
+  }
+
+  /** Where a point of the world is on the screen, in CSS pixels. */
+  screen(x: number, y: number, z: number) { const p = P.set(x, y, z).project(this.camera); return { x: (p.x + 1) / 2 * this.width, y: (1 - p.y) / 2 * this.height }; }
+  render() { this.gl.render(this.scene, this.camera); }
+}
+const P = new THREE.Vector3(), UP = new THREE.Vector3(0, 0.6, 0);

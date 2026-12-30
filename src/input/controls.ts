@@ -1,0 +1,128 @@
+// Everything the player does, from whatever they have: tilt and thumb on a phone, a stick when there is no sensor, keys and mouse on a computer.
+import { clamp } from '../core/math.ts';
+import { Thumb, type ThumbEvent } from './gesture.ts';
+import { Tilt, skyward } from './tilt.ts';
+
+export type Moves = 'tilt' | 'stick' | 'keys';
+type Asks = { requestPermission?: () => Promise<'granted' | 'denied'> };
+
+export class Controls {
+  /** x: -1 left to +1 right. y: -1 back to +1 forward. */
+  lean = { x: 0, y: 0 };
+  moves: Moves = matchMedia('(pointer: coarse)').matches ? 'stick' : 'keys';
+  readonly tilt = new Tilt();
+  readonly thumb: Thumb;
+  /** Whether the thumb plays at the moment. Off in menus. */
+  playing = false;
+  stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+  /** The picture is turned by CSS because the phone did not turn it: 0, 90 or 270 degrees. */
+  turned: 0 | 90 | 270 = 0;
+  width = 1; height = 1;
+  /** Called with every sample of a swipe, for drawing the thumb's trail. */
+  onInk: (x: number, y: number, start: boolean) => void = () => {};
+  onLayout: () => void = () => {};
+  private box: HTMLElement;
+  private keys = new Set<string>();
+  private sensed = 0;
+  private wrongUp = 0;
+  private flip = 0;
+  private lastSense = 0;
+
+  constructor(box: HTMLElement, onThumb: (e: ThumbEvent) => void) {
+    this.box = box; this.thumb = new Thumb(onThumb);
+    const raw = 'onpointerrawupdate' in window;
+    box.addEventListener('pointerdown', this.down); addEventListener(raw ? 'pointerrawupdate' : 'pointermove', this.move as EventListener);
+    addEventListener('pointerup', this.up); addEventListener('pointercancel', this.cancel);
+    box.addEventListener('contextmenu', e => e.preventDefault()); box.addEventListener('touchstart', e => { if (!isButton(e.target)) e.preventDefault(); }, { passive: false }); box.addEventListener('touchmove', e => { if (!canScroll(e.target)) e.preventDefault(); }, { passive: false });
+    addEventListener('keydown', e => { if (e.repeat) return; this.keys.add(e.code); if (this.playing && e.code === 'Space') { e.preventDefault(); const t = e.timeStamp / 1000; onThumb({ type: 'press', t }); onThumb({ type: 'tap', t }); } });
+    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.thumb.clear(); this.stick = null; });
+    addEventListener('resize', this.layout); screen.orientation?.addEventListener?.('change', () => { this.layout(); this.recenter(); });
+    this.layout();
+  }
+
+  // ---- the sensor --------------------------------------------------------------------------------------------------
+
+  /** Must be called from a tap: iPhones only ask for permission then. */
+  async askSensor(): Promise<'ok' | 'denied' | 'none'> {
+    const D = (window as unknown as { DeviceOrientationEvent?: Asks }).DeviceOrientationEvent;
+    if (!D) return 'none';
+    if (this.moves === 'tilt') return 'ok';
+    if (typeof D.requestPermission === 'function') { try { if ((await D.requestPermission()) !== 'granted') return 'denied'; } catch { return 'denied'; } }
+    addEventListener('deviceorientation', this.sense);
+    // Some phones take a second or two to wake the sensor up.
+    for (let i = 0; i < 50 && !this.sensed; i++) await new Promise(r => setTimeout(r, 50));
+    if (!this.sensed) { removeEventListener('deviceorientation', this.sense); return 'none'; }
+    this.moves = 'tilt'; this.recenter();
+    return 'ok';
+  }
+  useStick() { removeEventListener('deviceorientation', this.sense); this.sensed = 0; this.moves = matchMedia('(pointer: coarse)').matches ? 'stick' : 'keys'; this.lean.x = this.lean.y = 0; }
+  recenter() { this.tilt.recenter(); this.lean.x = this.lean.y = 0; }
+
+  private sense = (e: DeviceOrientationEvent) => {
+    if (e.beta === null || e.gamma === null) return;
+    this.sensed++; const t = e.timeStamp / 1000, dt = Math.min(0.1, t - this.lastSense); this.lastSense = t;
+    const natural = screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0;
+    // Which edge is up according to gravity? If the picture is upside down for a while, believe gravity.
+    const up = skyward(e.beta, e.gamma);
+    if (this.turned && Math.abs(up.x) > 0.35) { const want = up.x > 0 ? 90 : 270; if (want !== this.turned) { this.wrongUp += dt; if (this.wrongUp > 0.6) { this.turned = want; this.wrongUp = 0; this.layout(); this.recenter(); } } else this.wrongUp = 0; }
+    let angle = (natural + this.turned + this.flip + 720) % 360;
+    if (!this.turned) { const a = angle * Math.PI / 180, dot = up.x * Math.sin(a) + up.y * Math.cos(a); if (dot < -0.4) { this.wrongUp += dt; if (this.wrongUp > 0.8) { this.flip = (this.flip + 180) % 360; this.wrongUp = 0; this.recenter(); angle = (angle + 180) % 360; } } else this.wrongUp = 0; }
+    this.tilt.feed(e.alpha, e.beta, e.gamma, angle, t);
+  };
+
+  // ---- the screen --------------------------------------------------------------------------------------------------
+
+  /** Lays the game out sideways, also when the phone insists on showing the page upright. */
+  layout = () => {
+    const w = innerWidth, h = innerHeight, upright = h > w && matchMedia('(pointer: coarse)').matches;
+    if (!upright) this.turned = 0; else if (!this.turned) this.turned = 90;
+    this.width = upright ? h : w; this.height = upright ? w : h;
+    const s = this.box.style; s.width = `${this.width}px`; s.height = `${this.height}px`; s.transformOrigin = '0 0';
+    s.transform = this.turned === 90 ? `translate(${w}px, 0) rotate(90deg)` : this.turned === 270 ? `translate(0, ${h}px) rotate(-90deg)` : 'none';
+    document.documentElement.dataset.turned = String(this.turned);
+    this.onLayout();
+  };
+  /** From page coordinates to the player's view of the picture. */
+  private at(e: PointerEvent) { const w = innerWidth, h = innerHeight; return this.turned === 90 ? { x: e.clientY, y: w - e.clientX } : this.turned === 270 ? { x: h - e.clientY, y: e.clientX } : { x: e.clientX, y: e.clientY }; }
+
+  // ---- thumbs ------------------------------------------------------------------------------------------------------
+
+  private down = (e: PointerEvent) => {
+    if (!this.playing || isButton(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const p = this.at(e);
+    if (this.moves === 'stick' && !this.stick && p.x < this.width * 0.42) { this.stick = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; return; }
+    this.onInk(p.x, p.y, true); this.thumb.down(e.pointerId, p.x, p.y, e.timeStamp / 1000);
+  };
+  private move = (e: PointerEvent) => {
+    if (!this.playing) return;
+    if (this.stick?.id === e.pointerId) { const p = this.at(e), s = this.stick, m = 58, dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy); if (d > m) { s.x += dx * (1 - m / d); s.y += dy * (1 - m / d); } s.dx = clamp((p.x - s.x) / m, -1, 1); s.dy = clamp((p.y - s.y) / m, -1, 1); return; }
+    const list = e.getCoalescedEvents?.() ?? [];
+    for (const c of list.length ? list : [e]) { const p = this.at(c); this.onInk(p.x, p.y, false); this.thumb.move(e.pointerId, p.x, p.y, c.timeStamp / 1000); }
+  };
+  private up = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) { this.stick = null; return; } const p = this.at(e); this.thumb.up(e.pointerId, p.x, p.y, e.timeStamp / 1000); };
+  private cancel = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) { this.stick = null; return; } this.thumb.cancel(e.pointerId); };
+
+  /** Once per picture. */
+  update(dt: number, now: number) {
+    this.thumb.tick(now);
+    if (this.moves === 'tilt') { this.lean.x = this.tilt.x; this.lean.y = this.tilt.y; return; }
+    if (this.moves === 'stick') { const s = this.stick, bent = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.08) / 0.92; this.lean.x = s ? bent(s.dx) : 0; this.lean.y = s ? -bent(s.dy) : 0; if (!s) return; return; }
+    const k = this.keys, on = (...c: string[]) => (c.some(x => k.has(x)) ? 1 : 0), x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), go = dt * 4.5;
+    this.lean.x += clamp(x - this.lean.x, -go, go); this.lean.y += clamp(y - this.lean.y, -go, go);
+  }
+}
+const isButton = (t: EventTarget | null) => t instanceof Element && !!t.closest('button, a, input, label, [data-ui]');
+const canScroll = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-scroll], input');
+
+/** Fullscreen and sideways where the browser lets us. Never fails loudly: the game also runs without. */
+export async function goFullscreen() {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* not allowed here */ }
+  try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'); } catch { /* the picture is turned by CSS instead */ }
+}
+
+let lock: { release(): Promise<void> } | null = null;
+/** Keeps the screen on while playing: tilting does not count as touching. */
+export async function stayAwake(on: boolean) {
+  try { if (!on) { await lock?.release(); lock = null; } else if (!lock || (lock as unknown as { released?: boolean }).released) lock = await (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { lock = null; }
+}

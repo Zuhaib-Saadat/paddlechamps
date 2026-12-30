@@ -1,0 +1,10 @@
+// A line between two phones. Anything that delivers messages in order will do: a WebRTC data channel, a web socket, or the simulated bad line below.
+export interface Link { send(m: unknown): void; onMessage: (m: unknown) => void; close(): void }
+
+/** Two ends in one program, for tests. Messages take `delay` seconds, more or less `jitter`, but never overtake each other. */
+export function loop(o: { delay: number; jitter?: number; random?: () => number }): { a: Link; b: Link; tick(t: number): void } {
+  const { delay, jitter = 0, random = Math.random } = o, ways: { due: number; m: string; to: Link }[][] = [[], []]; let now = 0, open = true;
+  const end = (i: number): Link => ({ onMessage: () => {}, send(m) { if (!open) return; const q = ways[i]!, due = now + delay + (random() * 2 - 1) * jitter; q.push({ due: Math.max(due, q[q.length - 1]?.due ?? 0), m: JSON.stringify(m), to: i ? a : b }); }, close() { open = false; } });
+  const a = end(0), b = end(1);
+  return { a, b, tick(t) { now = t; for (const q of ways) while (q.length && q[0]!.due <= t) { const x = q.shift()!; x.to.onMessage(JSON.parse(x.m)); } } };
+}

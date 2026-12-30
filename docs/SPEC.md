@@ -1,0 +1,158 @@
+# Pongerchamps: development specification
+
+A 3D arcade table tennis game for phones, held sideways and played with the whole hand: turning and tipping the phone moves your player, the thumb swings the racket. It should be understood in one minute and still be worth getting better at after a month.
+
+## 1. Decisions
+
+| Question | Decided by the owner | What it means here |
+|---|---|---|
+| Visuals | Fully 3D, stylised | three.js; characters, table and arenas are modelled in code, friendly and toy-like, a little inspired by Wii Sports |
+| Camera | Bird's eye, slightly angled | 44 degrees down, behind your player, who is always visible down to the hips. Steeper makes the table small on a wide phone screen, flatter hides distances |
+| Orientation | Landscape | Your player at the bottom, the opponent at the top; both lower corners stay free for the thumbs |
+| Controls | Motion and touch | Turn = left/right, tip = forward/back, thumb = shots, hold = power |
+| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so a friend's phone can take the other side later (section 9) |
+| Physics | Hybrid | Real flight, spin, bounce and net, with lighter gravity and an aim solver: a well-timed ball always lands where it was aimed |
+| Platform | Mobile browser | No app store, no install. Android Chrome first, iPhone Safari second |
+| Tools | TypeScript, three.js, React, Vite | Own ball physics instead of Rapier: one ball, one table and one net do not need a physics engine, spin needs special rules anyway, and it stays small and exactly repeatable |
+
+## 2. The rally in one second
+
+1. The opponent hits. The ball's trail shows its spin by colour.
+2. A ring appears where you will meet the ball. You turn the phone to be there.
+3. The ring closes. You swipe: the direction aims, the kind of swipe picks the shot.
+4. How exactly you hit the moment decides how good the shot is.
+
+Everything in the game serves these four steps.
+
+## 3. Moving
+
+| Phone | Player |
+|---|---|
+| Turn clockwise (or right side down) | right |
+| Turn counterclockwise (or left side down) | left |
+| Tip forward (top edge away) | towards the table |
+| Tip backward | away from the table |
+
+- **The tilt is a place, not a speed.** Turn 17 degrees and your player runs to the right edge and stays; level the phone and they return to the middle. This is quicker and more exact than steering, and coming back to the middle after each shot is what good players do anyway. A setting offers steering instead.
+- The natural grip is learned in a quarter of a second at the start and follows slow changes of posture. Small tremors (1.2 degrees) do nothing. Three sensitivities. A button recentres.
+- Works lying flat, upright, or in between, and whichever way round the phone is held.
+- The table has its real length but is wider than a real one (2.1 m instead of 1.5 m): running sideways is what turning the phone is for, and a phone held sideways has the room.
+- Going forward and back matters: short balls die unless you step in, fast ones give you more time if you step back.
+- **Footwork help**: the feet cover the last bit to the ball by themselves (full, some, none).
+- No sensor, or no permission: a stick under the left thumb. On a computer: keys and mouse.
+
+## 4. Shots
+
+| Thumb | Shot | Good for | Beware |
+|---|---|---|---|
+| Swipe up | **Drive**, topspin; the faster the flick, the faster the ball | everything | |
+| Swipe up in a curve | **Curve**, bends the way you drew it | getting past the opponent | slower |
+| Swipe down | **Chop**, backspin, stays short and low | slowing the game, setting traps | sits up if the ball came with topspin |
+| Short, gentle swipe down | **Drop shot**, just over the net | an opponent far back | |
+| Tap | **Block**, the widest timing window | surviving smashes | falls into the net against backspin |
+| Tap with the phone tipped back half way or more | **Lob**, high and deep | buying time | can be smashed |
+| Hold, then swipe up | **Power drive**, and against a high ball the **smash** | winning the point | narrow timing: miss it and the point is gone |
+
+Aim: the direction of the swipe. Straight up is straight ahead, 46 degrees or more is the corner.
+
+Spin is the paper-scissors-stone of the game: a block fails against backspin, a chop fails against topspin, a drive lifts both. Trail colours: orange topspin, blue backspin, purple sidespin, white flat.
+
+## 5. Timing
+
+| | Normal shot | Tap | Full power | What happens |
+|---|---|---|---|---|
+| Perfect | ±45 ms | ±55 ms | ±31 ms | exactly where you aimed, a little faster, and half immune to the spin it came with |
+| Good | ±100 ms | ±125 ms | ±67 ms | slightly off |
+| Early / late | ±170 ms | ±200 ms | ±115 ms | early dives and is pulled across the body, late floats up and slides outwards |
+| Beyond | | | | a miss |
+
+The table shows the bare numbers. *Relaxed* widens them by 35%, *Normal* by 8%, *Pro* narrows them by 18%.
+
+- **The ring can be trusted.** From a third of a second before contact its moment is fixed, whatever the feet still do.
+- **No dice.** The same swipe at the same moment always gives the same ball. A mistake to the middle stays in but sits up for a smash; the same mistake to a corner goes out. So the risk is the player's own choice.
+- The swing starts as soon as the thumb sets off; the rest of the swipe corrects direction, speed and bend until a moment after contact.
+- Screens and fingers are late, by a different amount on every phone. The game learns the player's own delay and allows for it.
+- The ring turns gold when the ball is high enough to smash. It can fade away for players who do not need it any more.
+- Long rallies get faster (up to 36%), so they build up to something.
+
+## 6. Serving
+
+Thumb down throws the ball up, the swipe hits it. A quick swipe alone is a normal serve; the exact moment makes a sharp one. All swipe kinds work. The rules are the real ones: own half first, two serves each, a lead of two to win.
+
+## 7. Opponents
+
+The computer plays through the same commands as a thumb, with human limits: reaction time, leg speed, slips that grow under pressure, spin it may misread. It never sees the player's input. Eight characters, each built around one idea that teaches something:
+
+| | Who | Plays | Teaches |
+|---|---|---|---|
+| 1 | Gramps Gently, retired | soft, to the middle | timing |
+| 2 | Polly Parcel, courier | left, right, left, right | footwork |
+| 3 | Chip Chopley, lumberjack | chops everything | lifting backspin, no lazy blocks |
+| 4 | Dizzy Vinyl, DJ | sidespin | reading curves |
+| 5 | Brick Wallace, bricklayer | gets everything back | patience, building the point |
+| 6 | Skye Lofty, balloon pilot | lobs | smashing |
+| 7 | Smashley Thunders, demolition | smashes whatever sits up | keeping the ball low, blocking, stepping back |
+| 8 | The Grand Ponger, champion | everything, and learns your favourite corner | mixing it up |
+
+When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
+
+**Three ways to play.** *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only). *Endless rally*: three balls against a wall of a bricklayer, faster and wider the longer it lasts; the best is kept. *Lessons*: nine small goals inside real rallies, from turning the phone to serving.
+
+**How hard it is**, on *Normal*, in simulated matches with people who react late, tilt inexactly and swipe with a natural scatter (80, 58, 42 and 30 ms):
+
+| Chance to win a match | First day | Warmed up | Good | Expert |
+|---|---|---|---|---|
+| Gramps | 71% | 100% | 100% | 100% |
+| Polly | 42% | 99% | 100% | 100% |
+| Chip | 12% | 82% | 100% | 100% |
+| Dizzy | 4% | 85% | 100% | 100% |
+| Brick | 3% | 86% | 100% | 100% |
+| Skye | 1% | 70% | 100% | 100% |
+| Smashley | 0% | 28% | 98% | 100% |
+| The Grand Ponger | 0% | 0% | 75% | 100% |
+
+*Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 98% and Chip in 55% of the matches, on *Pro* a good player beats the champion in 6%. A rally has 6 to 28 shots, a point takes 11 to 27 seconds.
+
+These people are a model. The play test decides.
+
+## 8. Look, sound, feel
+
+- Rounded, soft, bright; no dark outlines (that is Whabbam!'s look). The sport's own things are the design: table blue with white lines, orange ball, red and black rubber, and the umpire's flip-card scoreboard for all numbers.
+- Characters with big heads, bendy arms and faces that react. They get ready, wind up, stretch, celebrate and sulk. The racket leaves a streak in the colour of the spin.
+- Five arenas: village hall, forest deck, rooftop disco, pier beach, and the Ponger Dome. The audience follows the ball with its heads.
+- Nothing big is written over the table while the ball is in play.
+- Every hit is felt: sound, ring, spark, a short buzz, a breath of stillness on a smash. A *calm picture* setting turns shaking and flashes down.
+- Sound and music are made in code. The music gains instruments as the rally gets longer.
+- 60 pictures a second on a mid-range phone; the resolution adapts by itself.
+
+## 9. How it is built
+
+```
+src/core    the rules: ball, shots, timing, match, computer opponent. No screen, no browser. 120 steps a second, repeatable
+src/input   sensor -> lean, thumb -> stroke, keyboard and stick as fallback
+src/render  three.js: arenas, characters, ball, effects, camera
+src/audio   sounds and music, made in code
+src/app     React: menus, score, settings, tutorial. Never touches the 3D scene directly
+src/net     what two phones would tell each other, and a match that runs on it
+```
+
+`core` reports events (`hit`, `bounce`, `point`...). Graphics, sound, vibration, tutorial and network all listen to the same ones.
+
+**Online play is prepared, not switched on.** Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line. Still needed: a place where two players meet, and the owner's decision where that runs.
+
+## 10. Order of work
+
+1. Ball, table, shots, timing, rules, computer opponent; tuned with simulated matches
+2. Tilt and thumb; tested with a simulated phone in every grip
+3. 3D scene, characters, effects, camera
+4. Score, menus, calibration, tutorial, settings, sound
+5. Network layer
+6. **Play test on a real phone**, then tune from what it feels like
+7. Later, if wanted: online matches, clothes and rackets, more arenas, daily challenges
+
+## 11. How it is tested
+
+- `npm test`: physics, aim, timing, rules, gestures, tilt, network, lessons, saving, web server; and that every opponent plays in character, gets harder one after the other, and never reacts to a swipe before the ball is hit.
+- `npm run balance`: thousands of points between simulated players of different skill and every opponent.
+- A robot plays the real game in a browser through real touch and sensor events.
+- What only a person can judge: whether tilting feels natural, whether hits feel good, whether losing feels fair.

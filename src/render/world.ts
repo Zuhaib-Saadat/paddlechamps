@@ -1,0 +1,160 @@
+// Everything you see of a match. It watches the match and listens to its events, but never changes anything in it.
+import * as THREE from 'three';
+import { LEAD, STEP, facing, other, type Side } from '../core/constants.ts';
+import { clamp, lerp } from '../core/math.ts';
+import { TOSS, type GameEvent, type Match } from '../core/match.ts';
+import { swipe, windows } from '../core/shots.ts';
+import { makeArena, type Arena, type ArenaName } from './arenas.ts';
+import { BallView, SPIN, spinColor } from './ballview.ts';
+import { Cue, type CueState } from './cue.ts';
+import { Effects } from './effects.ts';
+import type { Look } from './looks.ts';
+import { Ponger, type Scene } from './ponger.ts';
+import { Stage } from './stage.ts';
+import { Table } from './table.ts';
+
+interface Place { x: number; z: number }
+const V = THREE.Vector3;
+
+export class World {
+  readonly stage: Stage;
+  readonly ball = new BallView();
+  readonly cue = new Cue();
+  readonly fx = new Effects();
+  arena!: Arena;
+  private table!: Table;
+  private kind: ArenaName | null = null;
+  private seats = [new THREE.Group(), new THREE.Group()] as const;
+  readonly cast: [Ponger | null, Ponger | null] = [null, null];
+  private from: { ball: { x: number; y: number; z: number }; who: [Place, Place] } = { ball: { x: 0, y: 1, z: 0 }, who: [{ x: 0, z: 1.95 }, { x: 0, z: 1.95 }] };
+  private scenes: [Scene, Scene] = [blank(), blank()];
+  private beat = 0;
+  /** Beats per second of the music, so that floors and speakers move with it. */
+  tempo = 1.9;
+  /** Side whose timing ring is shown, or null for none (in demos). */
+  you: Side | null = 0;
+  private cueState: CueState = { x: 0, y: 1, z: 1.5, left: 9, window: 0.05, reach: true, high: false, held: false, off: 0 };
+  private hot = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.stage = new Stage(canvas);
+    this.seats[1].rotation.y = Math.PI;
+    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark); this.mark.visible = false;
+  }
+
+  setArena(name: ArenaName) {
+    if (this.kind === name) return;
+    this.arena?.dispose(); this.table?.root.removeFromParent();
+    this.kind = name; this.arena = makeArena(name); this.table = new Table(this.arena.table);
+    this.stage.scene.add(this.arena.root, this.table.root); this.stage.light(this.arena.light);
+  }
+  setPlayer(side: Side, look: Look, hand: 1 | -1 = 1) {
+    const old = this.cast[side]; if (old) { old.root.removeFromParent(); old.dispose(); }
+    const p = new Ponger(look, hand); this.cast[side] = p; this.seats[side].add(p.root);
+  }
+  /** Builds all shaders before the first ball is played, so that nothing stutters. */
+  async warm() { try { await this.stage.gl.compileAsync(this.stage.scene, this.stage.camera); } catch { /* it will compile while drawing */ } }
+
+  /** Call before every step of the match: the picture is drawn between two steps. */
+  remember(m: Match) { const f = this.from, b = m.ball; f.ball.x = b.x; f.ball.y = b.y; f.ball.z = b.z; for (const s of [0, 1] as const) { f.who[s].x = m.players[s].x; f.who[s].z = m.players[s].z; } }
+
+  /** What just happened, as a feast for the eyes. */
+  on(e: GameEvent, m: Match) {
+    const { fx, stage, ball } = this, C = spinColor(m.ball.top, m.ball.side, COLOR);
+    switch (e.type) {
+      case 'ready': ball.cut(); ball.burn(0); break;
+      case 'swing': if (e.shot === 'smash' || e.shot === 'power') this.cast[e.side]?.feel('effort', 0.45); break;
+      case 'hit': {
+        const power = e.shot === 'smash' ? 0.55 + 0.45 * e.charge : e.shot === 'power' ? 0.3 + 0.25 * e.charge : clamp((e.speed - 4.4) / 9, 0, 0.4), clean = e.grade === 'perfect' || e.grade === 'good';
+        DIR.set(m.ball.vx, m.ball.vy, m.ball.vz).normalize(); ball.cut();
+        fx.contact(e.x, e.y, e.z, e.grade, C, clean ? power : power * 0.4, DIR); this.hot = burning(e.shot, e.charge, clean); ball.burn(this.hot);
+        if (e.shot === 'smash' && clean) { stage.bump(0.5 + 0.5 * e.charge); this.arena.cheer(0.45); } else if (e.shot === 'power' && clean) stage.bump(0.28);
+        if (e.side === this.you && e.shot !== 'serve') this.cue.flash(e.grade);
+        if (e.grade === 'perfect') this.cast[e.side]?.feel(e.side === this.you ? 'happy' : 'smug', 0.7);
+        if (e.stretch > 0.65) this.cast[e.side]?.feel('effort', 0.5);
+        if (e.rally > 6 && e.rally % 4 === 0) this.arena.cheer(0.2 + 0.02 * e.rally);
+        break;
+      }
+      case 'whiff': { const p = m.players[e.side], f = facing(e.side); fx.whoosh((p.x + 0.3) * f, 1, (p.z - 0.4) * f); this.cast[e.side]?.feel('shock', 0.8); if (e.side === this.you) this.cue.flash('miss'); break; }
+      case 'bounce': fx.bounce(e.x, e.z, e.speed, this.hot > 0.5 ? SPIN.smash : C); ball.bounce(e.speed); break;
+      case 'floor': fx.ring(e.x, 0.01, e.z, 0.24, 0.28, '#ffffff', { power: 0.45 }); ball.bounce(e.speed); break;
+      case 'net': this.table.shake(e.x, clamp(e.speed / 8), Math.sign(m.ball.vz) || 1); fx.sparks(e.x, e.y, 0, 4, 0.9, '#ffffff'); break;
+      case 'point': {
+        const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
+        w?.play(big ? 'cheer' : 'pump', big ? 1.7 : 1.3); w?.feel('happy', 1.7); l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
+        this.arena.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
+      }
+      case 'over': {
+        this.cast[e.winner]?.play('cheer', 99); this.cast[e.winner]?.feel('happy', 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.arena.cheer(1);
+        if (e.winner === this.you) this.confetti(); break;
+      }
+    }
+  }
+  confetti() { const p = this.scenes[0]; for (const s of [-1, 1]) this.fx.confetti(p.x + s * 0.8, 0.9, p.z - 0.4, 55); this.fx.confetti(0, 1.2, -0.6, 60, 1.6); }
+
+  /** k: how far the picture is between the last two steps of the match. lag: how much earlier the ring closes, for a slow screen. */
+  draw(m: Match, dt: number, k: number, o: { slow?: number; paused?: boolean; zoom?: number; lag?: number; beat?: number | null; bare?: boolean } = {}) {
+    const d = o.paused ? 0 : dt * (o.slow ?? 1), t = m.t - (1 - k) * STEP, b = m.ball, f = this.from;
+    const bx = lerp(f.ball.x, b.x, k), by = lerp(f.ball.y, b.y, k), bz = lerp(f.ball.z, b.z, k), held = m.phase === 'serve';
+    this.beat = o.beat ?? this.beat + dt * this.tempo; if (this.mark.visible) (this.mark.material as THREE.ShaderMaterial).uniforms.t!.value += dt;
+    for (const side of [0, 1] as const) {
+      const who = this.cast[side]; if (!who) continue;
+      const p = m.players[side], q = facing(side), s = this.scenes[side];
+      s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
+      s.inc = m.phase === 'rally' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
+      who.update(d, s);
+      if (who.stepped) { who.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }
+    }
+    this.ball.root.visible = !o.bare; // nobody plays on while a result is shown
+    this.hot *= Math.exp(-d * 1.6); this.ball.burn(this.hot > 0.12 ? this.hot : 0);
+    this.ball.update(d, bx, by, bz, held ? 0 : b.top, held ? 0 : b.side, b.vx, b.vz, !held && !o.paused, this.stage.camera.position);
+    this.showCue(m, t, d, o.lag ?? 0);
+    this.fx.update(d, this.stage.camera); this.table.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat);
+    const me = this.scenes[this.you ?? 0]; this.stage.update(dt, this.you === null ? 0 : me.x, this.you === null ? 1.95 : me.z, bx, o.zoom ?? 0);
+  }
+
+  private showCue(m: Match, t: number, dt: number, lag: number) {
+    const side = this.you; if (side === null) return this.cue.update(dt, null);
+    const p = m.players[side], c = this.cueState, inc = m.receiver === side && !p.swing?.at ? m.incoming[side] : m.receiver === side && p.swing && p.swing.at < m.hitT ? m.incoming[side] : null, f = facing(side);
+    if (inc) {
+      c.x = inc.x * f; c.y = inc.y; c.z = inc.z * f; c.left = inc.t - LEAD + lag - t; c.reach = inc.reach; c.high = inc.high; c.held = p.winding; c.off = (inc.x - p.x) * f;
+      c.window = windows(p.winding ? swipe({ charge: Math.max(0.3, p.charge) }) : swipe(), 0, p.help.ease).perfect;
+      return this.cue.update(dt, c);
+    }
+    if (m.phase === 'serve' && m.server === side && m.tossT !== null && !(p.swing && p.swing.at >= m.tossT)) {
+      const b = m.ball; c.x = b.x; c.y = 1.07; c.z = b.z; c.left = m.tossT + TOSS.best - LEAD + lag - t; c.window = 0.05 * p.help.ease; c.reach = true; c.high = c.held = false; c.off = 0;
+      return this.cue.update(dt, c);
+    }
+    this.cue.update(dt, null);
+  }
+
+  /** A glowing spot on the floor to run to. */
+  spot(at: [number, number] | null) { this.mark.visible = !!at; if (at) this.mark.position.set(at[0], 0.012, at[1]); }
+  private mark = spotlight();
+
+  /** A picture of somebody's head and shoulders for the menus. Drawn on the game's own canvas and wiped before anyone sees it. */
+  portrait(look: Look, back: string, known = true, size = 288): string {
+    const { gl } = this.stage, ratio = gl.getPixelRatio(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20), p = new Ponger(look), sun = new THREE.DirectionalLight('#fff4e0', 2.7), sky = new THREE.HemisphereLight('#ffffff', '#c9a88a', 1.25);
+    p.root.rotation.y = Math.PI; sun.position.set(-2, 4, 5); scene.add(p.root, sun, sky); scene.background = new THREE.Color(back); scene.environment = this.stage.scene.environment; scene.environmentIntensity = 0.35;
+    const s = blank(); s.z = 0; s.ball = { x: -0.7, y: 1.35, z: -3 }; for (let i = 0; i < 40; i++) p.update(1 / 30, s); p.face.show('calm');
+    const y = 1.03 * look.tall; cam.position.set(0.45, y + 0.16, 3.0); cam.lookAt(0.03, y - 0.02, 0);
+    if (!known) scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: '#46527c' }); // only a silhouette
+    gl.setPixelRatio(1); gl.setSize(size, size, false); gl.render(scene, cam); const url = gl.domElement.toDataURL('image/webp', 0.88);
+    p.dispose(); gl.setPixelRatio(ratio); gl.setSize(this.stage.width, this.stage.height, false); this.stage.render();
+    return url;
+  }
+
+  /** A camera position for menus: 0 is the game's own camera, 1 this one. */
+  shot(k: number, pos: [number, number, number], look: [number, number, number], fov = 40) { const s = this.stage.shot; s.k = k; s.pos.set(...pos); s.look.set(...look); s.fov = fov; }
+  playerAt(side: Side) { const s = this.scenes[side], f = facing(side); return new V(s.x * f, 1.1, s.z * f); }
+}
+const COLOR = new THREE.Color(), DIR = new V();
+const burning = (shot: string, charge: number, clean: boolean) => (!clean ? 0 : shot === 'smash' ? 0.6 + 0.4 * charge : shot === 'power' ? 0.3 + 0.3 * charge : 0);
+function spotlight() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 p; void main() { p = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float t; varying vec2 p; void main() { float r = length(p), e = fwidth(r), k = fract(t * .9); float ring = smoothstep(.07 + e, .07, abs(r - .86)), wave = smoothstep(.05 + e, .05, abs(r - k * .86)) * (1. - k), fill = smoothstep(.86, .8, r) * .3; float a = max(max(ring, wave), fill); if (a < .01) discard; gl_FragColor = vec4(mix(vec3(1., .72, .16), vec3(1., .95, .7), ring), a);
+    #include <colorspace_fragment>
+  }` }));
+  m.renderOrder = 6; return m;
+}
+const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, serve: null });

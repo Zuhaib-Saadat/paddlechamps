@@ -1,0 +1,342 @@
+// The conductor. Runs the clock, passes the player's commands to the match, spreads what happens to graphics, sound and vibration,
+// and tells the interface what to show.
+import { Brain, type Player as Style } from './core/brain.ts';
+import { COURT, STEP, type Side } from './core/constants.ts';
+import { FEET, HELP } from './core/help.ts';
+import { clamp, lerp } from './core/math.ts';
+import { Match, type GameEvent } from './core/match.ts';
+import { HOLD, tap, type Grade, type ShotKind } from './core/shots.ts';
+import { Lesson, STEPS } from './app/lesson.ts';
+import { Ink } from './app/ink.ts';
+import { Lag } from './app/lag.ts';
+import { load, store, type Settings } from './app/save.ts';
+import { Store, UI, type Result, type Tone, type Ui } from './app/store.ts';
+import { Sound } from './audio/sound.ts';
+import { Controls, goFullscreen, stayAwake } from './input/controls.ts';
+import type { ThumbEvent } from './input/gesture.ts';
+import { SPIN } from './render/ballview.ts';
+import { HERO, type Look } from './render/looks.ts';
+import { World } from './render/world.ts';
+import { RIVALS, rival as findRival, type Rival } from './roster.ts';
+
+type P3 = [number, number, number];
+interface Shot { k: number; pos: P3; look: P3; fov: number }
+const TILT = { low: [24, 18], mid: [17, 13], high: [11.5, 9] } as const;
+const SWIPE = { short: 13, normal: 20, long: 32 } as const;
+const GRADES: Record<Grade, [string, Tone]> = { perfect: ['Perfect!', 'gold'], good: ['Good', 'green'], early: ['Early', 'blue'], late: ['Late', 'orange'], miss: ['Miss', 'red'] };
+const SHOTS: Partial<Record<ShotKind, string>> = { curve: 'Curve', chop: 'Chop', drop: 'Drop shot', block: 'Block', lob: 'Lob', power: 'Power', smash: 'Smash!' };
+/** Metres per second in this small, floaty world, told as the speed it feels like. */
+const kmh = (v: number) => Math.round(v * 11);
+
+const LAST_WORDS = { missed: ['Missed!', 'The ring tells you when.'], out: ['Out!', ''], net: ['Net!', ''], short: ['Too short!', ''], winner: ['', ''], ace: ['Ace', ''] } as const;
+
+export class Game {
+  readonly ui = new Store<Ui>(UI);
+  readonly saved = load();
+  readonly world: World;
+  readonly controls: Controls;
+  readonly sound = new Sound();
+  readonly ink: Ink;
+  match = new Match({ endless: true });
+  private brains: Brain[] = [];
+  private rival: Rival = RIVALS[0]!;
+  private lesson: Lesson | null = null;
+  private acc = 0; private last = 0;
+  private clock = { wall: 0, t: 0 };
+  /** No steps are taken: menus, countdown, pause. */
+  private still = true;
+  private stop = 0; private slow = 1; private slowFor = 0;
+  private want: Shot = { k: 1, pos: [0, 2.5, 4], look: [-1.1, 0.75, -0.3], fov: 44 };
+  private cam: Shot = { k: 1, pos: [0, 2.5, 4], look: [-1.1, 0.75, -0.3], fov: 44 };
+  private cut = true;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  private ids = 1;
+  private spotX = 0;
+  private t = 0;
+  private stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] as number[], total: 0 };
+  /** How late this player's swipes arrive on this phone. */
+  private delay = new Lag(this.saved.lag);
+  private fullTold = false;
+  private hinted = 0;
+  private slowFrames = 0; private fastFrames = 0; private quality = 1;
+  private faces = new Map<string, string>();
+  private seed = Math.floor(Math.random() * 1e9);
+  /** Tests switch the drawing off to run ahead. */
+  blind = false;
+
+  constructor(canvas: HTMLCanvasElement, box: HTMLElement, ink: HTMLCanvasElement) {
+    this.world = new World(canvas); this.ink = new Ink(ink);
+    this.controls = new Controls(box, e => this.thumb(e));
+    this.controls.onLayout = () => this.resize(); this.controls.onInk = (x, y, s) => this.ink.add(x, y, s);
+    this.apply(); this.resize();
+    addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.sleep(true); } else { this.sound.sleep(false); this.last = performance.now(); } });
+    addEventListener('popstate', () => { if (this.ui.get().screen !== 'title') { this.back(); history.pushState(null, ''); } });
+    addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (this.ui.get().screen === 'play') { if (this.ui.get().panel === 'pause') this.resume(); else this.pause(); } } });
+  }
+
+  async start() {
+    this.demo(); await this.world.warm();
+    // The first picture takes longest. The logo stays until it is there, so that the menu answers from its first moment.
+    if (!this.blind) this.paint(0, performance.now());
+    this.last = performance.now(); requestAnimationFrame(this.frame);
+    this.ui.set({ screen: 'title', saved: this.saved.best });
+  }
+
+  // ---- settings ----------------------------------------------------------------------------------------------------
+
+  set(o: Partial<Settings>) { Object.assign(this.saved.settings, o); this.apply(); this.save(); }
+  private save() { store(this.saved); this.ui.set({ saved: this.ui.get().saved + 1 }); }
+  private apply() {
+    const s = this.saved.settings, [side, tip] = TILT[s.tilt]; Object.assign(this.controls.tilt.o, { side, tip }); this.controls.thumb.o.step = SWIPE[s.swipe];
+    this.sound.volumes(s.sound, s.music); this.world.stage.calm = s.calm; this.world.fx.amount = s.calm ? 0.4 : 1;
+    const h = this.match.players[0].help; if (this.ui.get().mode !== 'demo') { h.feet = FEET[s.feet]; h.ease = HELP[s.level].ease; h.lag = this.saved.lag; }
+    if (s.picture !== 'auto') this.quality = s.picture === 'sharp' ? 1 : 0.62;
+    this.resize();
+  }
+  private resize() { if (!this.world) return; const { width, height } = this.controls; this.world.stage.size(width, height, this.quality); this.ink.size(width, height); }
+  hero(): Look { const r = RIVALS.find(x => x.id === this.saved.racket); return r ? { ...HERO, racket: r.look.racket } : HERO; }
+  setRacket(id: string) { this.saved.racket = id; this.save(); this.world.setPlayer(0, this.hero(), this.hand); }
+  private get hand(): 1 | -1 { return this.saved.settings.hand === 'left' ? -1 : 1; }
+  /** The portrait of an opponent, drawn when it is first needed. */
+  face(r: Rival, known: boolean): string { const id = r.id + known; let u = this.faces.get(id); if (!u) { u = this.world.portrait(r.look, known ? r.color : '#8b97b8', known); this.faces.set(id, u); } return u; }
+  unlocked(i: number) { return i === 0 || (this.saved.stars[RIVALS[i - 1]!.id] ?? 0) > 0 || new URLSearchParams(location.search).has('all'); }
+  get next(): Rival { return RIVALS.find(r => !this.saved.stars[r.id]) ?? RIVALS[7]!; }
+
+  // ---- going from screen to screen ---------------------------------------------------------------------------------
+
+  private later(ms: number, f: () => void) { const t = setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); }
+  private clear() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.stop = 0; this.slow = 1; this.slowFor = 0; }
+
+  /** The computer plays itself behind the menu. */
+  demo() {
+    this.clear(); const a = this.next, others = RIVALS.filter(r => r !== a), b = others[Math.floor(Math.random() * others.length)]!;
+    this.lesson = null; this.world.spot(null); this.world.you = this.sound.you = null; this.controls.playing = false; void stayAwake(false);
+    this.world.setArena(a.arena); this.sound.arena(a.arena); this.world.setPlayer(0, b.look); this.world.setPlayer(1, a.look);
+    this.match = new Match({ endless: true }); const calm = (r: Rival): Style => ({ ...r.style, skill: { ...r.style.skill, slip: 0.05, legs: 2, react: 0.2, read: 0.9 } });
+    this.brains = [new Brain(this.match, 0, calm(b), this.seed++), new Brain(this.match, 1, calm(a), this.seed++)];
+    this.still = false; this.cut = this.ui.get().screen !== 'title';
+    this.ui.set({ mode: 'demo', call: null, banner: null, hint: null, lesson: null, result: null, panel: null, point: null });
+  }
+  title() { this.sound.click('no'); this.demo(); this.ui.set({ screen: 'title' }); }
+  tour() { this.sound.click(); this.ui.set({ screen: 'tour' }); }
+  back() { const u = this.ui.get(); if (u.panel === 'pause') return this.resume(); if (u.panel) return this.closePanel(); if (u.screen === 'play' || u.screen === 'grip') return this.pause(); if (u.screen === 'versus') { this.demo(); this.ui.set({ screen: 'tour' }); return; } this.title(); }
+
+  /** Meets the opponent: who they are and what to watch for. */
+  versus(r: Rival) {
+    this.clear(); this.sound.click(); this.rival = r; this.world.setArena(r.arena); this.sound.arena(r.arena); this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look);
+    this.match = new Match({ first: 1 }); this.brains = []; this.still = true; this.world.you = this.sound.you = 0; this.world.cast[1]!.play('wave', 2.4); this.world.cast[1]!.feel('happy', 2.6); this.cut = true; this.controls.playing = false;
+    this.ui.set({ screen: 'versus', mode: 'match', rival: r, panel: null, banner: null, call: null, result: null, lesson: null, hint: null });
+  }
+
+  /** From a tap on "Play". The first time this is also when the phone asks for its sensor. */
+  async play(mode: 'match' | 'rally' | 'lesson', again = false) {
+    this.sound.click(); this.sound.start(); if (!again) history.pushState(null, '');
+    const phone = matchMedia('(pointer: coarse)').matches, first = phone && this.controls.moves !== 'tilt' && !this.sensorAsked;
+    // Both need the tap itself, and iPhones forget it at the first pause: ask for the sensor first, then go fullscreen, without waiting in between.
+    const ask = first ? this.controls.askSensor() : null, full = phone ? goFullscreen() : null; await full;
+    if (ask) { this.sensorAsked = true; const got = await ask; this.ui.set({ moves: this.controls.moves }); if (got !== 'ok') { this.pending = mode; this.ui.set({ panel: 'sensor' }); return; } }
+    this.begin(mode);
+  }
+  private sensorAsked = false; private pending: 'match' | 'rally' | 'lesson' = 'match';
+  async sensorAgain() { const got = await this.controls.askSensor(); this.ui.set({ moves: this.controls.moves }); if (got === 'ok') { this.ui.set({ panel: null }); this.begin(this.pending); } }
+  sensorSkip() { this.controls.useStick(); this.ui.set({ panel: null, moves: this.controls.moves }); this.begin(this.pending); }
+
+  private begin(mode: 'match' | 'rally' | 'lesson') {
+    this.clear(); void stayAwake(true); const s = this.saved.settings, help = { feet: FEET[s.feet], ease: HELP[s.level].ease, lag: this.saved.lag }, first = (Math.random() < 0.5 ? 0 : 1) as Side;
+    this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [], total: 0 }; this.hinted = 0; this.lesson = null; this.world.spot(null); this.spotX = 0; this.cut = false;
+    const r = mode === 'match' ? this.rival : findRival(mode === 'rally' ? 'brick' : 'gramps'); this.rival = r;
+    if (mode !== 'match') { this.world.setArena(r.arena); this.sound.arena(r.arena); this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look); this.cut = true; }
+    this.match = new Match({ help: [help, {}], hands: [this.hand, 1], ...(mode === 'match' ? { first } : { endless: true, server: 1 as Side }) });
+    const k = HELP[s.level].tempo;
+    if (mode === 'match') this.brains = [new Brain(this.match, 1, { ...r.style, skill: { ...r.style.skill, tempo: r.style.skill.tempo * k } }, this.seed++)];
+    else if (mode === 'rally') this.brains = [new Brain(this.match, 1, { skill: { react: 0.16, legs: 2.5, slip: 0, read: 1, place: 0.05, tempo: 0.82 * k, power: 0.5 }, taste: { ...r.style.taste, drive: 6, block: 2, curve: 0.5, chop: 0.5 }, habit: r.style.habit }, this.seed++)];
+    else { this.brains = []; this.lesson = new Lesson(); }
+    this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.world.cast[1]!.play('none', 0); this.world.cast[0]!.play('none', 0);
+    this.ui.set({ screen: 'grip', mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, lives: mode === 'rally' ? 3 : 0, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null });
+    this.grip(() => { if (this.lesson) this.stepIn(); });
+  }
+
+  /** A moment to get comfortable: however the phone is held now is "level". */
+  private grip(then: () => void) {
+    this.still = true; this.controls.playing = false; this.controls.thumb.clear();
+    this.later(850, () => this.controls.recenter());
+    this.later(1350, () => { this.still = false; this.controls.playing = true; this.ui.set({ screen: 'play' }); then(); });
+  }
+
+  pause() { const u = this.ui.get(); if ((u.screen !== 'play' && u.screen !== 'grip') || u.panel === 'pause') return; this.clear(); this.still = true; this.controls.playing = false; this.sound.wind(false); this.match.unwind(0); this.ui.set({ panel: 'pause' }); }
+  resume() { this.sound.click(); void goFullscreen(); void stayAwake(true); this.ui.set({ panel: null, screen: 'grip' }); this.grip(() => { if (this.match.phase === 'over') this.finish(); else if (this.lesson?.praise) this.nextStep(); }); }
+  quit() { this.title(); }
+  panel(p: Ui['panel']) { this.sound.click('soft'); this.ui.set({ panel: p }); }
+  closePanel() { this.sound.click('no'); this.ui.set({ panel: this.ui.get().screen === 'play' && this.still ? 'pause' : null }); }
+  recenter() { this.sound.click('soft'); this.controls.recenter(); this.banner('Centred', '', 'white'); }
+
+  // ---- the thumb ---------------------------------------------------------------------------------------------------
+
+  /** From the clock of the page to the clock of the match. */
+  private when(t: number) { return this.clock.t + clamp(t - this.clock.wall, -0.25, 0.1) * this.slow; }
+  private buzz(p: number | number[]) { if (this.saved.settings.buzz) try { navigator.vibrate?.(p); } catch { /* no motor */ } }
+
+  private thumb(e: ThumbEvent) {
+    const m = this.match, p = m.players[0]; if (this.still || this.ui.get().mode === 'demo') return;
+    const at = this.when(e.t);
+    switch (e.type) {
+      case 'press': if (m.phase === 'serve' && m.server === 0) { if (m.toss(0)) this.buzz(6); } break;
+      case 'hold': if (m.phase === 'rally') { m.wind(0, at); if (p.winding) { this.fullTold = false; this.sound.wind(true); this.buzz(7); } } break;
+      case 'drop': m.unwind(0); this.sound.wind(false); break;
+      case 'tap': if (m.phase !== 'serve' || (m.tossT !== null && at - m.tossT > 0.3)) m.swing(0, tap(), at); break;
+      case 'swing': { const charge = p.winding ? clamp((at - p.windAt) / 0.62) : 0; this.sound.wind(false); m.swing(0, { ...e.stroke, charge }, at); this.ink.color = charge >= HOLD.counts ? SPIN.smash : this.tint(e.stroke.up, e.stroke.curve); break; }
+      case 'refine': m.refine(0, e.stroke); if (Math.abs(e.stroke.curve) > 0.3) this.ink.color = SPIN.side; break;
+    }
+  }
+  private tint(up: boolean, curve: number) { return Math.abs(curve) > 0.3 ? SPIN.side : up ? SPIN.top : SPIN.back; }
+
+  /** From the lean of the phone to a place on the floor. */
+  private steer(dt: number) {
+    const { x, y } = this.controls.lean, s = this.saved.settings, z = COURT.zReady - (y > 0 ? y * 0.35 : y * 1.05);
+    if (s.style === 'steer' && this.controls.moves === 'tilt') { this.spotX = clamp(this.spotX + x * 4.4 * dt, -1.5, 1.5); this.match.move(0, this.spotX, z); } else this.match.move(0, x * 1.5, z);
+  }
+
+  // ---- the clock ---------------------------------------------------------------------------------------------------
+
+  private frame = (now: number) => {
+    requestAnimationFrame(this.frame);
+    const dt = clamp((now - this.last) / 1000, 0, 0.1); this.last = now; this.t += dt;
+    this.advance(dt, now / 1000); if (!this.blind) this.paint(dt, now);
+    if (dt > 0 && dt < 0.1) this.pace(dt);
+  };
+
+  advance(dt: number, now: number) {
+    this.controls.update(dt, now);
+    if (!this.still) {
+      if (this.ui.get().mode !== 'demo') this.steer(dt);
+      let d = dt; if (this.stop > 0) { const s = Math.min(this.stop, d); this.stop -= s; d -= s; }
+      if (this.slowFor > 0) { this.slowFor -= dt; if (this.slowFor <= 0) this.slow = 1; }
+      this.acc += d * this.slow;
+      while (this.acc >= STEP) { this.acc -= STEP; this.tick(); }
+    }
+    this.clock.wall = now; this.clock.t = this.match.t + this.acc;
+  }
+  private tick() {
+    const m = this.match; this.world.remember(m); for (const b of this.brains) b.step(); m.step();
+    for (const e of m.drain()) this.on(e);
+    const p = m.players[0]; if (p.winding && p.charge >= 1 && !this.fullTold) { this.fullTold = true; this.sound.full(); this.buzz(14); }
+    if (this.lesson) this.learn();
+  }
+
+  private paint(dt: number, now: number) {
+    const m = this.match, w = this.world, p = m.players[0], u = this.ui.get(), playing = u.mode !== 'demo', over = u.screen === 'result';
+    this.direct(dt);
+    if (this.sound.music) w.tempo = this.sound.music.bpm / 60;
+    w.cue.strength = !playing || over ? 0 : this.saved.settings.ring === 'off' ? 0 : this.saved.settings.ring === 'fade' ? clamp(1 - m.rally / 14, 0.25, 1) : 1;
+    w.draw(m, dt, this.acc / STEP, { slow: this.still ? 1 : this.stop > 0 ? 0 : this.slow, paused: u.panel === 'pause', zoom: m.gamePoint !== null && playing ? 0.7 : m.heat, lag: p.help.lag, beat: this.sound.beat, bare: over || u.screen === 'versus' });
+    w.stage.render();
+    const tense = m.phase === 'rally' ? 0.42 + 0.58 * m.heat : 0.34; this.sound.update(dt, playing && !this.still ? (m.gamePoint !== null ? Math.max(0.62, tense) : tense) : 0.36, !playing || this.still, playing ? 0.5 + 0.5 * m.heat : 0.25);
+    const hold = this.controls.thumb.holding; this.ink.draw(now, this.controls, hold && p.winding ? hold : null, p.charge);
+  }
+
+  /** Lowers the resolution when the phone cannot keep up, and raises it again when it easily can. */
+  private pace(dt: number) {
+    if (this.saved.settings.picture !== 'auto' || this.blind) return;
+    if (dt > 1 / 48) this.slowFrames++; else { this.slowFrames = Math.max(0, this.slowFrames - 0.6); this.fastFrames++; }
+    if (this.slowFrames > 26 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality - 0.12); this.slowFrames = this.fastFrames = 0; this.resize(); }
+    else if (this.fastFrames > 1500 && this.quality < 1) { this.quality = Math.min(1, this.quality + 0.06); this.fastFrames = 0; this.resize(); }
+  }
+
+  /** Where the camera wants to be on this screen. */
+  private direct(dt: number) {
+    const u = this.ui.get(), w = this.want, t = this.t;
+    const to = (k: number, pos: P3, look: P3, fov: number) => { w.k = k; w.pos = pos; w.look = look; w.fov = fov; };
+    if (u.screen === 'boot' || u.screen === 'title') to(1, [Math.sin(t * 0.11) * 0.8 - 0.35, 2.55 + Math.sin(t * 0.07) * 0.15, 4.35], [-1.35, 0.78, -0.35], 42);
+    else if (u.screen === 'tour') to(1, [Math.sin(t * 0.09) * 0.7, 4.6, 5.2], [0, 0.6, -0.6], 44);
+    else if (u.screen === 'versus') to(1, [0.3, 1.42, 0.02], [-0.74, 0.92, -1.95], 39);
+    else if (u.screen === 'result') { const s = u.result && !u.result.won && u.result.mode === 'match' ? 1 : 0, p = this.world.playerAt(s as Side), f = s ? -1 : 1; to(1, [p.x + 0.35 * f, 1.42, p.z - 1.95 * f], [p.x + 0.72 * f, 0.94, p.z], 41); }
+    else to(0, w.pos, w.look, 44);
+    const c = this.cam, e = this.cut ? 1 : 1 - Math.exp(-dt * 4.2); this.cut = false;
+    c.k = Math.abs(w.k - c.k) < 0.002 ? w.k : lerp(c.k, w.k, e); for (const i of [0, 1, 2] as const) { c.pos[i] = lerp(c.pos[i], w.pos[i], e); c.look[i] = lerp(c.look[i], w.look[i], e); } c.fov = lerp(c.fov, w.fov, e);
+    this.world.shot(c.k, c.pos, c.look, c.fov);
+  }
+
+  // ---- what happens ------------------------------------------------------------------------------------------------
+
+  private banner(text: string, sub: string, tone: Tone, big = false) { this.ui.set({ banner: { id: this.ids++, text, tone, big, ...(sub ? { sub } : {}) } }); }
+  private say(x: number, y: number, z: number, text: string, tone: Tone, sub = '', big = false) { const p = this.world.stage.screen(x, y, z), { width, height } = this.controls; this.ui.set({ call: { id: this.ids++, x: clamp(p.x, 70, width - 70), y: clamp(p.y, 60, height - 40), text, tone, big, ...(sub ? { sub } : {}) } }); }
+
+  private on(e: GameEvent) {
+    const m = this.match, u = this.ui.get(); this.world.on(e, m); this.sound.on(e, m);
+    if (u.mode === 'demo') return;
+    const n = this.stats;
+    switch (e.type) {
+      case 'ready': this.ui.set({ server: e.server, rally: 0, point: m.gamePoint }); if (e.server === 0 && this.hinted < 2 && !this.lesson) { this.hinted++; this.ui.set({ hint: 'Your serve: thumb down throws the ball, swipe when the ring closes' }); } else this.ui.set({ hint: null }); if (m.gamePoint !== null) this.banner('Match point', m.gamePoint === 0 ? 'Finish it!' : 'Hang in there!', m.gamePoint === 0 ? 'gold' : 'red'); break;
+      case 'hit': {
+        const smash = e.shot === 'smash', clean = e.grade === 'perfect' || e.grade === 'good';
+        if (smash && clean && !this.saved.settings.calm) { this.stop = 0.05 + 0.045 * e.charge; }
+        n.longest = Math.max(n.longest, e.rally); this.ui.set({ rally: e.rally, hint: null });
+        if (e.side !== 0) { if (smash) this.buzz(16); break; }
+        if (e.shot !== 'serve') { n.hits++; n.total++; if (e.grade === 'perfect') n.perfect++; n.off.push(Math.abs(e.e)); this.delay.note(e.e); }
+        n.fastest = Math.max(n.fastest, e.speed); if (smash && clean) n.smashes++;
+        this.buzz(smash ? [22, 18, 38] : e.shot === 'power' ? 26 : e.grade === 'perfect' ? 17 : clean ? 11 : 8);
+        // Beside the player, never a banner: the table has to stay free while the ball is in play.
+        const [text, tone] = GRADES[e.grade], p = m.players[0], out = e.x >= p.x ? 1 : -1; if (smash && clean) this.say(p.x + out * 1.02, 1.05, p.z - 0.05, 'Smash!', 'gold', `${kmh(e.speed)} km/h`, true);
+        else this.say(p.x + out * 0.8, 1.05, p.z - 0.05, text, tone, e.shot === 'serve' ? '' : SHOTS[e.shot] ?? '');
+        if (u.mode === 'rally') { this.harder(n.total); this.ui.set({ best: n.total }); }
+        break;
+      }
+      case 'refined': if (e.side === 0 && e.shot !== e.was && u.call) this.ui.set({ call: { ...u.call, sub: SHOTS[e.shot] ?? '' } }); break;
+      case 'whiff': if (e.side === 0) { const p = m.players[0]; this.buzz([10, 30, 10]); this.say(p.x, 1.35, p.z - 0.3, e.why === 'early' ? 'Too early!' : e.why === 'late' ? 'Too late!' : 'Out of reach!', 'red'); if (e.why !== 'reach') { const sw = p.swing; if (sw && Math.abs(sw.e) < 0.26) this.delay.note(sw.e); } } break;
+      case 'let': this.banner('Let', 'It touched the net. Serve again!', 'white'); break;
+      case 'point': this.point(e); break;
+      case 'over': this.slow = 0.35; this.slowFor = 1.3; this.controls.playing = false; this.later(2600, () => this.finish()); break;
+      default: break;
+    }
+    if (this.lesson?.on(e, m)) this.praise();
+  }
+
+  private point(e: Extract<GameEvent, { type: 'point' }>) {
+    const u = this.ui.get(), won = e.winner === 0; this.ui.set({ score: e.score, point: null }); this.learnLag();
+    if (u.mode === 'lesson') return;
+    if (u.mode === 'rally') { if (won) { this.banner('Winner!', 'The rally goes on', 'gold'); return; } const lives = u.lives - 1; this.buzz([30, 40, 30]); this.ui.set({ lives }); if (lives <= 0) { this.controls.playing = false; this.still = false; this.brains = []; this.later(1400, () => this.finish()); } else this.banner(lives === 1 ? 'Last ball!' : `${lives} balls left`, `${this.stats.total} hits`, 'orange'); return; }
+    if (this.match.phase === 'over') { this.banner(won ? 'You win!' : `${this.rival.short} wins`, `${e.score[0]} : ${e.score[1]}`, won ? 'gold' : 'blue', true); return; }
+    if (won) { const good = e.why === 'ace' ? 'Ace!' : e.by === 'smash' ? 'Smash winner!' : e.rally >= 15 ? 'What a rally!' : e.why === 'winner' ? 'Winner!' : 'Point!'; this.banner(good, e.rally >= 5 ? `${e.rally} shots` : '', 'gold', e.rally >= 15); this.buzz([14, 30, 14]); }
+    else { const [t, sub] = LAST_WORDS[e.why]; this.banner(t || `Point for ${this.rival.short}`, e.why === 'winner' && e.by === 'smash' ? 'Smashed. Keep your shots low!' : sub, 'blue'); this.buzz(34); }
+  }
+
+  private learnLag() { this.match.players[0].help.lag = this.saved.lag = this.delay.learn(); }
+
+  /** The endless rally: the further you get, the wider and faster it plays. */
+  private harder(n: number) { const s = this.brains[0]?.who.skill; if (!s) return; const k = clamp(n / 70); s.place = lerp(0.05, 0.85, k); this.match.players[1].help.tempo = lerp(0.82, 1.12, k) * HELP[this.saved.settings.level].tempo; }
+
+  private finish() {
+    const u = this.ui.get(), n = this.stats, m = this.match, won = m.score[0] > m.score[1], mode = u.mode === 'demo' ? 'match' : u.mode; this.clear(); this.controls.playing = false; void stayAwake(false); this.learnLag();
+    let stars = 0, newStars = false, unlocked: Rival | null = null, racket: Rival | null = null; const before = this.saved.best;
+    if (mode === 'match' && won) { stars = m.score[1] <= 2 ? 3 : m.score[1] <= 4 ? 2 : 1; const had = this.saved.stars[this.rival.id] ?? 0, i = RIVALS.findIndex(r => r.id === this.rival.id); if (!had) { unlocked = RIVALS[i + 1] ?? null; racket = this.rival; } newStars = stars > had; this.saved.stars[this.rival.id] = Math.max(had, stars); }
+    if (mode === 'rally') { this.saved.best = Math.max(before, n.total); this.still = false; }
+    const off = n.off.length ? n.off.reduce((a, b) => a + b, 0) / n.off.length : 0;
+    const result: Result = { won: mode !== 'match' || won, mode, score: [m.score[0], m.score[1]], stars, newStars, unlocked, racket, perfect: n.perfect, hits: n.hits, longest: n.longest, smashes: n.smashes, fastest: kmh(n.fastest), timing: Math.round(off * 1000), total: n.total, best: this.saved.best, record: mode === 'rally' && n.total > before };
+    if (mode === 'rally') { this.world.cast[0]!.play(result.record ? 'cheer' : 'pump', 99); this.world.cast[0]!.feel('happy', 99); if (result.record) { this.world.confetti(); this.sound.cheer(1); } }
+    this.save(); this.ui.set({ screen: 'result', result, banner: null, call: null, hint: null });
+    if (stars) for (let i = 0; i < stars; i++) this.later(500 + i * 380, () => this.sound.star(i));
+  }
+
+  // ---- lessons -----------------------------------------------------------------------------------------------------
+
+  private stepIn() {
+    const l = this.lesson!, s = l.step, m = this.match; m.onlyServer = s.server ?? 1; this.brains = s.style ? [new Brain(m, 1, s.style, this.seed++)] : []; if (l.n) m.again(); this.world.spot(l.spot); this.showLesson();
+    if (s.style) this.ui.set({ rally: 0 });
+  }
+  private showLesson() { const l = this.lesson!, s = l.step; this.ui.set({ lesson: { n: l.n + 1, of: STEPS.length, title: s.title, text: this.controls.moves === 'keys' && s.keys ? s.keys : l.nudge ?? s.text, need: s.need, done: l.done, show: s.show, praise: l.praise > 0 } }); }
+  private learn() {
+    const l = this.lesson!, p = this.match.players[0]; if (l.praise > 0) return;
+    if (l.reach(p.x, p.z)) { this.sound.spot(); this.buzz(12); this.world.fx.confetti(p.x, 0.3, p.z, 12, 0.5); this.world.spot(l.spot); if (l.complete) this.praise(); else this.showLesson(); }
+    const u = this.ui.get().lesson; if (u && (u.done !== l.done || (l.nudge && u.text !== l.nudge && this.controls.moves !== 'keys'))) this.showLesson();
+  }
+  private praise() {
+    const l = this.lesson!; l.praise = 1; this.showLesson(); this.world.spot(null); this.sound.cheer(0.5); this.banner(['Lovely!', 'That is it!', 'Great!', 'You have got it!', 'Brilliant!'][l.n % 5]!, '', 'gold');
+    this.later(1500, () => this.nextStep());
+  }
+  private nextStep() {
+    const l = this.lesson; if (!l) return; l.praise = 0;
+    if (l.next()) return this.stepIn();
+    this.lesson = null; this.saved.learned = true; this.stats.total = 0; this.world.confetti(); this.world.cast[0]!.play('cheer', 99); this.brains = []; this.match.again(); this.finish();
+  }
+  skipStep() { this.sound.click('soft'); this.clear(); const l = this.lesson; if (l) { l.praise = 0; this.nextStep(); } }
+}

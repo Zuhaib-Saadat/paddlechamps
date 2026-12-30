@@ -1,0 +1,45 @@
+// Workshop for looking at the pieces (development only): lab.html?view=cast | faces | poses | table
+import * as THREE from 'three';
+import { Ponger, type Act, type Scene } from '../src/render/ponger.ts';
+import { HERO, type Look } from '../src/render/looks.ts';
+import { MOODS } from '../src/render/face.ts';
+import { Stage } from '../src/render/stage.ts';
+import { Table } from '../src/render/table.ts';
+import { RIVALS } from '../src/roster.ts';
+import { loadFonts } from '../src/app/fonts.ts';
+import { makeArena, type ArenaName } from '../src/render/arenas.ts';
+import { BallView } from '../src/render/ballview.ts';
+import { Cue } from '../src/render/cue.ts';
+
+const q = new URLSearchParams(location.search), view = q.get('view') ?? 'cast';
+const stage = new Stage(document.querySelector('canvas')!);
+stage.light({ sun: '#fff1d8', sunPower: 2.6, from: [-3.2, 7, 3.4], sky: '#dfeaff', ground: '#b08d70', fill: 0.9, back: '#8fb7d9' });
+stage.size(innerWidth, innerHeight, 1);
+await loadFonts();
+const tick: ((dt: number) => void)[] = [];
+if (view !== 'arena') { const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d9a86c' })); floor.receiveShadow = true; stage.scene.add(floor); }
+
+const still = (o: Partial<Scene> = {}): Scene => ({ t: 0, x: 0, z: 0, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, serve: null, ...o });
+const looks: Look[] = [HERO, ...RIVALS.map(r => r.look)];
+const cam = (px: number, py: number, pz: number, lx: number, ly: number, lz: number, fov: number) => { stage.shot = { k: 1, pos: new THREE.Vector3(px, py, pz), look: new THREE.Vector3(lx, ly, lz), fov }; };
+const all: { p: Ponger; s: Scene }[] = [];
+const put = (look: Look, x: number, z: number, turn = Math.PI, o: Partial<Scene> = {}, hand: 1 | -1 = 1) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; const p = new Ponger(look, hand); g.add(p.root); stage.scene.add(g); all.push({ p, s: still(o) }); return p; };
+
+if (view === 'arena') {
+  const a = makeArena((q.get('name') ?? 'hall') as ArenaName); stage.scene.add(a.root, new Table(a.table).root); stage.light(a.light); a.score(3, 2); a.cheer(Number(q.get('cheer') ?? 0));
+  put(looks[0]!, 0.4, 1.95, 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI);
+  const b = new BallView(), c = new Cue(); stage.scene.add(b.root, c.mesh); let t = 0;
+  tick.push(dt => { t += dt; const u = Math.min(1, t / 1.4), x = -0.4 + 0.9 * u, y = 1.05 + 0.3 * Math.sin(u * 3), z = -1.5 + 2.4 * u; b.update(dt, x, y, z, Number(q.get('top') ?? 0.6), Number(q.get('side') ?? 0), 0.7, 1.8, true, stage.camera.position); c.update(dt, { x: 0.75, y: 1.05, z: 1.5, left: 0.24, window: 0.045, reach: true, high: false, held: false, off: 0 }); a.update(dt, x, z, 0.4, t * 1.9); });
+}
+if (view === 'cast') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, Math.PI + (i - 4) * -0.05)); cam(0, 1.5, 7.2, 0, 0.72, 0, 22); }
+if (view === 'faces') { MOODS.forEach((m, i) => { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 3.5) * 0.72, 0); p.feel(m, 99); }); cam(0, 1.35, 4.4, 0, 1.05, 0, 24); }
+if (view === 'acts') { (['cheer', 'pump', 'sulk', 'shrug', 'wave', 'dizzy'] as Act[]).forEach((a, i) => { const p = put(looks[(Number(q.get('who') ?? 0) + i) % 9]!, (i - 2.5) * 1.1, 0); p.play(a, 99); }); cam(0, 1.6, 7, 0, 0.8, 0, 22); }
+if (view === 'back') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, 0)); cam(0, 5.2, 5.6, 0, 0.6, 0, 22); }
+if (view === 'table') { const t = new Table({ top: '#1f6fd0', line: '#ffffff', frame: '#184f9a', leg: '#3a4256', net: '#ffffff' }); stage.scene.add(t.root); put(looks[0]!, Number(q.get('x') ?? 0), Number(q.get('z') ?? 1.95), 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI); }
+
+// Runs ahead without drawing, then draws one picture (?live=1 keeps going).
+const step = (dt: number) => { for (const a of all) { a.s.t += dt; a.p.update(dt, a.s); } for (const f of tick) f(dt); stage.update(dt, 0, Number(q.get('z') ?? 1.95), 0, 0); };
+for (let i = 0; i < Number(q.get('n') ?? 90); i++) step(1 / 60);
+const t0 = performance.now(); stage.render(); console.info('drawn in', Math.round(performance.now() - t0), 'ms', stage.gl.info.render.calls, 'calls', stage.gl.info.render.triangles, 'triangles'); document.title = 'ready';
+if (q.get('live')) { let last = performance.now(); const run = () => { const now = performance.now(); step(Math.min(0.05, (now - last) / 1000)); last = now; stage.render(); requestAnimationFrame(run); }; run(); }
+Object.assign(window, { stage, THREE });

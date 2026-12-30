@@ -1,0 +1,27 @@
+# Pongerchamps: how to work on it
+
+Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why) and the README for the folders and commands.
+
+## House rules
+
+- **Core stays pure.** `src/core` knows no browser, no three.js and no randomness except the seeded `Rng`. It reports events; graphics, sound, vibration, tutorial and network listen to the same ones. New rules go there, with a test.
+- **Both sides are equal.** Everything a player can do goes through the commands of `Match` (`move`, `wind`, `toss`, `swing`, `refine`), whether it comes from a thumb, the computer or a friend's phone. Each side thinks in its own frame: +z is my half, +x is my right. `facing(side)` turns it into world coordinates.
+- **No dice in shots.** The same swipe at the same moment gives the same ball. Difficulty comes from windows, speed and the opponent, never from luck.
+- **The ring must stay honest.** Its moment is fixed `LOCK` seconds before contact. Nothing may move it after that.
+- **Changed a number that shapes difficulty?** Run `npm run balance` before and after and look at the whole table. The tour should get harder step by step.
+- React never touches the 3D scene and the scene never touches React: `game.ts` puts what the menus show into the store.
+- Fast on phones: create nothing per frame, share the one `vinyl` material, stay under 100 draw calls and 250,000 triangles (shadows included). Respect the calm setting.
+- Nothing big over the table while the ball is in play.
+- Styles: 1 `--u` is a hundredth of the picture's height. Use it for every size; the page may be turned by CSS, so never use `vw` or `vh`.
+- Old saves must keep loading: give new values in `save.ts` a default and never rename keys.
+- Jokes come from jobs and hobbies, never from where somebody is from. No real money, no pressure tricks, no tracking.
+- Anything not made here needs a licence that allows it, a line in `CREDITS.md` and its text in `public/licences.txt`.
+- No secrets, names, mail addresses or paths of a computer in files or commit messages.
+
+## Sound
+
+Phone speakers play almost nothing below 400 Hz. Everything that matters (hits, bounces, the smash) needs a voice between 500 and 2500 Hz; deep notes only add weight on headphones.
+
+## Checking
+
+`npm run check && npm test`, then play it. Headless browsers draw in software and are slow: set `window.game.blind = true` to switch drawing off, use `game.advance(dt, now)` to run ahead, and `game.paint(dt, now)` for a single picture. `tools/lab.html?view=cast|faces|acts|back|table|arena` shows parts of the 3D world on their own.

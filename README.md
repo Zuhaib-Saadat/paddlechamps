@@ -1,0 +1,56 @@
+# Pongerchamps
+
+3D arcade table tennis for phones, held sideways. Turn the phone and your player runs, swipe and they hit, hold and they smash. Runs in the browser: nothing to install, no accounts, no tracking.
+
+## How to play
+
+| Phone | What happens | Computer |
+|---|---|---|
+| turn it like a steering wheel | run left and right | A, D |
+| tip it forward or back | step to the table or away from it | W, S |
+| swipe up as the ring closes | drive (topspin); a faster flick is a faster ball | drag the mouse |
+| swipe diagonally | aim | |
+| swipe up in an arc | the ball bends the same way | |
+| swipe down | chop (backspin); short and gentle is a drop shot | |
+| tap | block, the safest answer to a smash; from far back a lob | Space or click |
+| hold, then swipe up | power shot, and a smash when the ring is gold. Mistime it and you miss | |
+
+Timing is everything: on the beat the ball goes exactly where you aimed. Too late and it floats up, an invitation for the other side to smash. Too early and it dives.
+
+Trail colours tell the spin: orange topspin, blue backspin, purple sidespin. A block fails against blue, a chop pops up against orange.
+
+**The tour**: eight opponents, each with one idea to figure out. **Endless rally**: three balls, how many hits? **Learn to play**: two minutes, inside real rallies.
+
+Without a motion sensor (or without permission for it) a stick under the left thumb moves the player. Phones share the sensor only with pages opened over https.
+
+## Working on it
+
+Needs Node 22.15 or newer.
+
+```
+npm install
+npm run dev       # http://127.0.0.1:5195, reloads by itself
+npm run check     # types
+npm test          # rules, physics, gestures, tilt, opponents, network
+npm run balance   # simulated people of different skill against all opponents
+npm run build     # the finished game in dist/
+npm start         # serves dist/ on http://127.0.0.1:8095
+```
+
+`dist/` is a plain folder of files (about 350 kB to download) and runs from any web server or sub-folder. After a change, `npm run build` is enough: the server hands out the new files at once, and open pages get them with the next reload. Add `?all` to the address to unlock every opponent.
+
+Every push to `main` runs the tests, builds the game and publishes it on GitHub Pages. If a test fails, the version online stays.
+
+| Folder | What is in it |
+|---|---|
+| `src/core` | the rules: ball, shots, timing, match, computer opponent. No screen, no browser, 120 steps a second, exactly repeatable |
+| `src/input` | sensor to lean, thumb to stroke, stick and keyboard as fallback |
+| `src/render` | the 3D world: arenas, characters, ball, effects, camera |
+| `src/audio` | sounds and music, made in code |
+| `src/app` | menus, score, settings, tutorial, saved progress (React) |
+| `src/net` | what two phones would tell each other, tested over a simulated bad line. Not reachable from the menu yet |
+| `src/game.ts` | the conductor that connects all of them |
+| `src/roster.ts` | the eight opponents: how they play, look and talk |
+| `tools` | simulated matches, simulated people, and `lab.html`, a page that shows single characters and arenas |
+
+The design and the reasons behind it: [docs/SPEC.md](docs/SPEC.md). Other people's work: [CREDITS.md](CREDITS.md).

@@ -1,0 +1,140 @@
+// From a stroke (what the thumb or the opponent's brain asked for) to a ball in the air.
+// 1. planShot: what the stroke would do if everything went right.
+// 2. grade: how well it was timed.
+// 3. strike: launches the ball, bent away from the plan by bad timing, stretching and the spin it came with.
+// Nothing here is random: the same stroke at the same moment always gives the same ball. That is what makes it learnable.
+import { type Ball } from './ball.ts';
+import { TABLE } from './constants.ts';
+import { clamp, lerp, span } from './math.ts';
+import { aimAt, type Spot } from './solver.ts';
+
+export interface Stroke {
+  kind: 'swipe' | 'tap';
+  /** -1 the far left corner of the other half, +1 the far right one, seen by whoever hits. */
+  aim: number;
+  /** Swiped away from the player (topspin side) or pulled towards them (backspin side). */
+  up: boolean;
+  /** 0 a gentle stroke, 1 a fast flick. */
+  pace: number;
+  /** The bend of the swipe: -1 to the left, +1 to the right. The ball bends the same way. */
+  curve: number;
+  /** 0 not held, 1 fully wound up. */
+  charge: number;
+}
+export const tap = (): Stroke => ({ kind: 'tap', aim: 0, up: true, pace: 0, curve: 0, charge: 0 });
+export const swipe = (o: Partial<Stroke> = {}): Stroke => ({ kind: 'swipe', aim: 0, up: true, pace: 0.4, curve: 0, charge: 0, ...o });
+
+export type ShotKind = 'drive' | 'curve' | 'chop' | 'drop' | 'block' | 'lob' | 'power' | 'smash' | 'serve';
+export type Grade = 'perfect' | 'good' | 'early' | 'late' | 'miss';
+
+/** What the ball is like at the moment it is hit, seen by whoever hits it. */
+export interface Meeting {
+  /** Height of the ball. */
+  y: number;
+  /** Distance of the ball from the net. */
+  z: number;
+  /** How fast it came in, and with which spin (as it left the other racket, -1..1). */
+  speed: number; top: number; side: number;
+  /** 0 comfortable, 1 as far as the arm reaches. */
+  stretch: number;
+  /** +1 hit on the racket side, -1 across the body; tells which way a mistimed ball is pulled. */
+  across: 1 | -1;
+}
+
+export interface Plan { kind: ShotKind; speed: number; top: number; side: number; spot: Spot; clear: number }
+
+export const HOLD = {
+  /** From this much charge on it counts as a power shot. */
+  counts: 0.25,
+  /** The ball has to be about this high for a real smash. Below, the same swing is only a hard drive. */
+  smashY: 1.27,
+} as const;
+
+const EDGE = 0.13, reachX = TABLE.halfW - EDGE;
+
+export function planShot(s: Stroke, m: Meeting, contactX: number): Plan {
+  // A straight swipe goes rather straight ahead; a full diagonal always finds the corner.
+  const x = clamp(s.aim * reachX + contactX * 0.3 * (1 - Math.abs(s.aim)), -reachX, reachX);
+  const at = (depth: number): Spot => ({ x, z: -depth });
+  const bent = Math.abs(s.curve) >= 0.3 ? s.curve : 0;
+  const far = span(m.z, 2.0, 2.7);
+  if (s.kind === 'tap') {
+    if (m.z > 2.05) return { kind: 'lob', speed: 2.75, top: 0.25, side: 0, spot: at(1.1), clear: 0.75 };
+    return { kind: 'block', speed: clamp(2.3 + m.speed * 0.25, 3, 4.3), top: 0.1, side: 0, spot: at(0.85), clear: 0.09 };
+  }
+  if (!s.up) {
+    if (s.pace < 0.22 && !s.charge) return { kind: 'drop', speed: lerp(2.35, 2.9, far), top: -0.6, side: bent * 0.6, spot: at(0.34), clear: 0.05 };
+    return { kind: 'chop', speed: lerp(3.1, 3.7, s.pace) + 0.3 * far, top: -0.8 - 0.2 * s.charge, side: bent * 0.7, spot: at(lerp(0.65, 1.05, s.pace)), clear: 0.06 };
+  }
+  if (s.charge >= HOLD.counts) {
+    const high = span(m.y, 1.0, HOLD.smashY + 0.05);
+    const speed = lerp(5.4, 9.4, s.charge) * lerp(0.66, 1, high);
+    return { kind: m.y >= HOLD.smashY ? 'smash' : 'power', speed, top: lerp(0.65, 0.2, high), side: bent * 0.4, spot: at(1.02), clear: 0.035 };
+  }
+  // Fast balls lend some of their speed to the reply.
+  const lent = clamp((m.speed - 3.6) * 0.12, 0, 0.4);
+  if (bent) return { kind: 'curve', speed: lerp(3.5, 4.5, s.pace) + lent, top: 0.35, side: clamp(bent * 1.15, -1, 1), spot: at(0.95), clear: 0.09 };
+  return { kind: 'drive', speed: lerp(3.5, 5.3, s.pace) + lent, top: lerp(0.5, 0.75, s.pace), side: 0, spot: at(lerp(0.88, 1.08, s.pace)), clear: 0.08 };
+}
+
+export interface Windows { perfect: number; good: number; ok: number }
+
+/** How exact the timing has to be, in seconds before or after the best moment. */
+export function windows(s: Stroke, stretch: number, ease: number): Windows {
+  const k = ease * (1 - 0.25 * stretch);
+  if (s.kind === 'tap') return { perfect: 0.055 * k, good: 0.125 * k, ok: 0.2 * k };
+  if (s.charge >= HOLD.counts) { const n = lerp(1, 0.84, s.charge); return { perfect: 0.037 * k * n, good: 0.08 * k * n, ok: 0.137 * k * n }; }
+  return { perfect: 0.045 * k, good: 0.1 * k, ok: 0.17 * k };
+}
+
+/** `e` is how far off the swing was: negative too early, positive too late. */
+export function gradeOf(e: number, w: Windows): Grade {
+  const a = Math.abs(e);
+  if (a <= w.perfect) return 'perfect';
+  if (a <= w.good) return 'good';
+  return a <= w.ok ? (e < 0 ? 'early' : 'late') : 'miss';
+}
+
+/** How badly the ball is hit: 0 inside the perfect window, 0.3 at the edge of good, 1 where the racket only just touches it. */
+export function badness(e: number, w: Windows): number {
+  const a = Math.abs(e);
+  return a <= w.perfect ? 0 : a <= w.good ? 0.3 * span(a, w.perfect, w.good) : 0.3 + 0.7 * span(a, w.good, w.ok);
+}
+
+// How strongly the incoming spin shows in the reply, by kind of shot: [topspin makes it rise, backspin makes it sink, sidespin pulls it off line].
+// This is the heart of the shot choice. Chops are answered by lifting them or chopping back, never by a plain block; topspin punishes a chop.
+const FEELS: Record<ShotKind, [number, number, number]> = {
+  drive: [0.25, 0.42, 0.7], curve: [0.3, 0.4, 0.5], chop: [1, 0.08, 0.8], drop: [1, 0.1, 0.8], block: [0.3, 1.5, 1],
+  lob: [0.3, 0.3, 0.5], power: [0.2, 0.5, 0.5], smash: [0.1, 0.25, 0.3], serve: [0, 0, 0],
+};
+
+export interface Struck { grade: Grade; plan: Plan; vx: number; vy: number; vz: number; top: number; side: number }
+
+/** Sends the ball away. `ball` and the result are in the hitter's own frame. */
+export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows, boost = 1): Struck {
+  const grade = gradeOf(e, w), clean = grade === 'perfect', plan = planShot(s, m, ball.x);
+  const [rise, sink, pull] = FEELS[plan.kind], tamed = clean ? 0.4 : 1;
+  // Stretching for the ball costs control, though less so with perfect timing.
+  const bad = clamp(badness(e, w) + m.stretch * (clean ? 0.1 : 0.25));
+  const early = e < 0 ? bad : 0, late = e < 0 ? 0 : bad;
+
+  // What makes a weak ball: hit late, at full stretch, or chopped although it came with topspin. It floats, lands in the middle
+  // of the table and sits up nicely. For the other side that is the invitation to smash.
+  const float = clamp(late * 0.95 + m.stretch * (clean ? 0.5 : 0.8) + Math.max(0, m.top) * rise * 0.6 * tamed);
+  plan.speed *= lerp(boost * (clean ? 1.06 : 1), 1, float) * (1 - 0.4 * float); // however hard the opponent plays: a ball that is barely reached is slow
+  plan.spot.z = lerp(plan.spot.z, Math.max(plan.spot.z, -0.72), float);
+  plan.clear += 0.12 * float;
+  plan.top *= 1 - 0.6 * float;
+
+  const L = aimAt(ball, plan.spot, plan.speed, plan.top, plan.side, plan.clear);
+  let { vx, vy, vz } = L;
+  // Backspin makes it drop off the racket, unless the stroke lifts it. Sidespin pulls it off line.
+  if (m.top < 0) vy += m.top * sink * 1.15 * tamed;
+  let yaw = -m.side * pull * 0.13 * tamed;
+  // Too early: the racket comes over the ball, so it dives and is pulled across the body. Too late: it slides away outwards.
+  yaw += m.across * (late * 0.19 - early * 0.17);
+  vy -= early * early * 0.55 / Math.max(0.55, L.time);
+
+  const c = Math.cos(yaw), n = Math.sin(yaw);
+  return { grade, plan, vx: vx * c - vz * n, vy, vz: vx * n + vz * c, top: plan.top, side: plan.side };
+}

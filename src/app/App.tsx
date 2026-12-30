@@ -1,0 +1,181 @@
+// All menus and the scoreboard. Shows what the game puts in the store and passes taps back; it knows nothing about the 3D scene.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Game } from '../game.ts';
+import { ARENAS } from '../render/arenas.ts';
+import { HERO } from '../render/looks.ts';
+import { RIVALS, type Rival } from '../roster.ts';
+import { Back, Ball, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars } from './icons.tsx';
+import type { Settings } from './save.ts';
+import { useUi, type Gesture, type Ui } from './store.ts';
+
+type P = { game: Game };
+const Btn = ({ kind = '', onClick, children, label, disabled }: { kind?: string; onClick: () => void; children: ReactNode; label?: string; disabled?: boolean }) => <button type="button" className={`btn ${kind}`} onClick={onClick} aria-label={label} disabled={disabled}>{children}</button>;
+
+export function App({ game }: P) {
+  const screen = useUi(game.ui, u => u.screen), panel = useUi(game.ui, u => u.panel);
+  return <>
+    {screen === 'boot' && <div className="boot"><Logo /></div>}
+    {screen === 'title' && <Title game={game} />}
+    {screen === 'tour' && <Tour game={game} />}
+    {screen === 'versus' && <Versus game={game} />}
+    {(screen === 'play' || screen === 'grip') && <Hud game={game} />}
+    {screen === 'grip' && !panel && <Grip game={game} />}
+    {screen === 'result' && <ResultCard game={game} />}
+    {panel === 'pause' && <PausePanel game={game} />}
+    {panel === 'settings' && <SettingsPanel game={game} />}
+    {panel === 'shots' && <ShotsPanel game={game} />}
+    {panel === 'sensor' && <SensorPanel game={game} />}
+  </>;
+}
+
+// ---- the title -------------------------------------------------------------------------------------------------------
+
+function Title({ game }: P) {
+  useUi(game.ui, u => u.saved);
+  const { learned, best, stars } = game.saved, next = game.next, sum = Object.values(stars).reduce((a, b) => a + b, 0);
+  const learn = <Btn kind={learned ? '' : 'main'} onClick={() => void game.play('lesson')}><b>Learn to play</b>{!learned && <small>Two minutes, start here</small>}</Btn>;
+  return <div className="screen title">
+    <div className="side">
+      <Logo />
+      <p className="tagline">Turn the phone to run. Swipe to hit.</p>
+      <nav>
+        {!learned && learn}
+        <Btn kind={learned ? 'main' : ''} onClick={() => game.tour()}><b>{learned ? 'Play' : 'The tour'}</b>{learned && <small>{sum === 24 ? 'All stars!' : `Next: ${next.name}`}</small>}</Btn>
+        <div className="row">{learned && learn}<Btn onClick={() => void game.play('rally')}><b>Endless rally</b>{best > 0 && <small>Best: {best}</small>}</Btn></div>
+      </nav>
+    </div>
+    <div className="corner"><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
+  </div>;
+}
+
+// ---- the tour --------------------------------------------------------------------------------------------------------
+
+function Face({ game, who, known }: { game: Game; who: Rival; known: boolean }) {
+  const [url, set] = useState<string | null>(null);
+  // One after the other, so that opening the page does not stutter.
+  useEffect(() => { const t = setTimeout(() => set(game.face(who, known)), 30 + RIVALS.indexOf(who) * 60); return () => clearTimeout(t); }, [game, who, known]);
+  return <div className="face" style={{ background: known ? who.color : '#8b97b8' }}>{url && <img src={url} alt="" draggable={false} />}</div>;
+}
+
+function Tour({ game }: P) {
+  useUi(game.ui, u => u.saved);
+  const row = useRef<HTMLDivElement>(null), next = game.next, [no, setNo] = useState<string | null>(null);
+  useEffect(() => { row.current?.querySelector(`[data-id="${next.id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [next]);
+  const won = RIVALS.filter(r => game.saved.stars[r.id]);
+  return <div className="screen tour">
+    <header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>The tour</h2>
+      <div className="rackets" role="group" aria-label="Your racket">{[null, ...won].map(r => <button type="button" key={r?.id ?? 'hero'} aria-label={r ? `${r.short}'s racket` : 'Your own racket'} aria-pressed={game.saved.racket === (r?.id ?? 'hero')} onClick={() => { game.sound.click('soft'); game.setRacket(r?.id ?? 'hero'); }}><Racket {...(r ?? { look: HERO }).look.racket} /></button>)}{won.length === 0 && <span className="note">Beat an opponent to win their racket</span>}</div>
+    </header>
+    <div className="cards" ref={row} data-scroll>
+      {RIVALS.map((r, i) => { const open = game.unlocked(i), n = game.saved.stars[r.id] ?? 0; return <button type="button" key={r.id} data-id={r.id} className={`card ${open ? '' : 'locked'} ${r === next ? 'next' : ''} ${no === r.id ? 'shake' : ''}`} style={{ '--c': r.color } as React.CSSProperties} onClick={() => { if (open) game.versus(r); else { game.sound.click('no'); setNo(r.id); setTimeout(() => setNo(null), 450); } }}>
+        <Face game={game} who={r} known={open} />{!open && <i className="lock"><Lock /></i>}
+        <strong>{open ? r.short : '???'}</strong><small>{open ? ARENAS[r.arena] : `Beat ${RIVALS[i - 1]!.short} first`}</small>{open && <Stars n={n} />}
+      </button>; })}
+    </div>
+  </div>;
+}
+
+function Versus({ game }: P) {
+  const r = useUi(game.ui, u => u.rival)!, level = game.saved.settings.level, [, redraw] = useState(0);
+  return <div className="screen versus">
+    <div className="side">
+      <p className="where">{ARENAS[r.arena]}</p>
+      <h2 style={{ '--c': r.color } as React.CSSProperties}>{r.name}</h2><p className="job">{r.job}</p>
+      <blockquote>{r.says}</blockquote>
+      <div className="tip"><b>Tip</b> {r.tip}</div>
+      <Pick value={level} options={[['easy', 'Relaxed'], ['normal', 'Normal'], ['pro', 'Pro']]} onPick={v => { game.sound.click('soft'); game.set({ level: v }); redraw(x => x + 1); }} />
+      <div className="row"><Btn kind="round" label="Back" onClick={() => game.back()}><Back /></Btn><Btn kind="main" onClick={() => void game.play('match')}><b>Play to 7</b></Btn></div>
+    </div>
+  </div>;
+}
+
+// ---- during the match ------------------------------------------------------------------------------------------------
+
+const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b></span>;
+
+function Hud({ game }: P) {
+  const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, lives, best } = u;
+  return <div className="hud">
+    {mode === 'match' && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them">{rival?.short}{server === 1 && <Ball />}</span></div>}
+    {mode === 'rally' && <div className="board"><span className="you">Hits</span><Flip n={best} /><span className="lives">{[1, 2, 3].map(i => <i key={i} className={i <= lives ? '' : 'gone'}><Ball /></i>)}</span></div>}
+    {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}
+    <div className="corner">{u.moves === 'tilt' && <Btn kind="round small" label="Set the way I hold the phone now as level" onClick={() => game.recenter()}><Level /></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>
+    {rally >= 4 && mode !== 'lesson' && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
+    {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
+    {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''}`} role="status"><b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
+    {hint && <div className="hint">{hint}</div>}
+    {u.moves === 'stick' && !u.panel && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}
+  </div>;
+}
+
+function LessonCard({ v, game, keys }: { v: NonNullable<Ui['lesson']>; game: Game; keys: boolean }) {
+  return <div className={`lesson ${v.praise ? 'praise' : ''}`} key={v.n}><Move g={v.show} keys={keys} /><div><h3>{v.title}<small>{v.n} of {v.of}</small></h3><p>{v.text}</p><div className="dots">{Array.from({ length: v.need }, (_, i) => <i key={i} className={i < v.done ? 'on' : ''} />)}<button type="button" className="skip" onClick={() => game.skipStep()}>Skip</button></div></div></div>;
+}
+
+function Grip({ game }: P) {
+  const moves = useUi(game.ui, u => u.moves);
+  return <div className="grip"><Move g={moves === 'keys' ? 'up' : 'turn'} /><b>Get ready</b><p>{moves === 'tilt' ? 'Hold the phone the way you like it' : moves === 'stick' ? 'Left thumb moves, right thumb hits' : 'A and D to run, drag the mouse to hit'}</p></div>;
+}
+
+// ---- after the match -------------------------------------------------------------------------------------------------
+
+function ResultCard({ game }: P) {
+  const r = useUi(game.ui, u => u.result), who = useUi(game.ui, u => u.rival); if (!r || !who) return null;
+  const facts: [string, string][] = r.mode === 'rally' ? [['Best ever', String(r.best)], ['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Off the beat by', `${r.timing} ms`]] : [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Off the beat by', `${r.timing} ms`]];
+  return <div className="screen result"><div className="side">
+    <h2>{r.mode === 'lesson' ? 'You are ready!' : r.mode === 'rally' ? (r.record ? 'New record!' : 'Good rally!') : r.won ? 'You win!' : `${who.short} wins`}</h2>
+    {r.mode === 'match' && <><div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{r.won && <span className="stars big">{[1, 2, 3].map(i => <i key={i} className={i <= r.stars ? 'won' : ''} style={{ animationDelay: `${0.2 + i * 0.38}s` }}><Star on={i <= r.stars} /></i>)}</span>}</div><blockquote>{r.won ? who.lost : who.won}</blockquote>{!r.won && <div className="tip"><b>Tip</b> {who.tip}</div>}</>}
+    {r.mode === 'rally' && <div className="final"><Flip n={r.total} /><span className="unit">hits</span></div>}
+    {r.mode === 'lesson' ? <p className="job">Eight opponents are waiting. The first one is an old friend.</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    {r.racket && <div className="prize"><Racket {...r.racket.look.racket} /><span><b>You won {r.racket.short}'s racket</b>{r.unlocked && <small>Next up: {r.unlocked.name}</small>}</span></div>}
+    <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn>
+      {r.mode === 'match' && r.won && who.id !== 'grand' ? <Btn kind="main" onClick={() => game.versus(RIVALS[RIVALS.findIndex(x => x.id === who.id) + 1]!)}><b>Next opponent</b></Btn> : r.mode === 'lesson' ? <Btn kind="main" onClick={() => game.versus(RIVALS[0]!)}><b>First match</b></Btn> : null}
+      {r.mode !== 'lesson' && <Btn kind={r.mode === 'match' && r.won ? '' : 'main'} onClick={() => void game.play(r.mode, true)}><b>{r.mode === 'match' && !r.won ? 'Rematch' : 'Again'}</b></Btn>}
+    </div>
+  </div></div>;
+}
+
+// ---- panels ----------------------------------------------------------------------------------------------------------
+
+function Panel({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {
+  return <div className="veil"><section className={`panel ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}><header><h2>{title}</h2>{onClose && <Btn kind="round small" label="Close" onClick={onClose}>×</Btn>}</header>{children}</section></div>;
+}
+function PausePanel({ game }: P) {
+  return <Panel title="Paused"><div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn><Btn onClick={() => game.panel('shots')}><b>All shots</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn><Btn onClick={() => game.quit()}><b>Leave</b></Btn></div></Panel>;
+}
+function SensorPanel({ game }: P) {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return <Panel title="No motion sensor"><p>{!isSecureContext ? 'Phones only share their motion sensor with secure pages. Open the address that starts with https.' : ios ? 'Without permission for motion the phone cannot steer your player. To be asked again, close this tab and open the game anew.' : 'This browser does not pass on the motion sensor. In Chrome, look under Site settings, Motion sensors.'}</p><div className="stack"><Btn kind="main" onClick={() => game.sensorSkip()}><b>Play with a thumb stick</b></Btn><Btn onClick={() => void game.sensorAgain()}><b>Try the sensor again</b></Btn></div></Panel>;
+}
+
+export const SHOT_LIST: [Gesture, string, string, string][] = [
+  ['up', 'Drive', 'Swipe up. Faster flick, faster ball', '#ff9a2e'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
+  ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'],
+];
+function ShotsPanel({ game }: P) {
+  return <Panel title="All shots" wide onClose={() => game.closePanel()}><div className="shots" data-scroll>{SHOT_LIST.map(([g, name, text, c]) => <div key={name}><Move g={g} /><span><b style={{ color: c }}>{name}</b>{text}</span></div>)}</div><p className="foot">Trail colours: <b style={{ color: '#ff9a2e' }}>orange topspin</b> · <b style={{ color: '#36c5ff' }}>blue backspin</b> · <b style={{ color: '#c77dff' }}>purple sidespin</b>. A block fails against blue, a chop pops up against orange.</p></Panel>;
+}
+
+function Pick<T extends string | number | boolean>({ value, options, onPick }: { value: T; options: [T, string][]; onPick: (v: T) => void }) {
+  return <div className="pick" role="group">{options.map(([v, name]) => <button type="button" key={String(v)} aria-pressed={v === value} onClick={() => onPick(v)}>{name}</button>)}</div>;
+}
+const Row = ({ name, note, children }: { name: string; note?: string; children: ReactNode }) => <div className="set"><span>{name}{note && <small>{note}</small>}</span>{children}</div>;
+function SettingsPanel({ game }: P) {
+  const [s, set] = useState<Settings>({ ...game.saved.settings }), moves = useUi(game.ui, u => u.moves);
+  const put = (o: Partial<Settings>) => { game.set(o); set({ ...game.saved.settings }); game.sound.click('soft'); }, near = (v: number) => [0, 0.3, 0.5, 0.8].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+  return <Panel title="Settings" wide onClose={() => game.closePanel()}><div className="sets" data-scroll>
+    <Row name="Difficulty" note="Timing and speed"><Pick value={s.level} options={[['easy', 'Relaxed'], ['normal', 'Normal'], ['pro', 'Pro']]} onPick={level => put({ level })} /></Row>
+    <Row name="Footwork help" note="Feet find the ball"><Pick value={s.feet} options={[['full', 'Full'], ['some', 'Some'], ['none', 'None']]} onPick={feet => put({ feet })} /></Row>
+    {moves !== 'keys' && <><Row name="Tilt" note="High: small turns"><Pick value={s.tilt} options={[['low', 'Low'], ['mid', 'Medium'], ['high', 'High']]} onPick={tilt => put({ tilt })} /></Row>
+      <Row name="Turning the phone" note={s.style === 'lean' ? 'Level: middle' : 'Level: stand still'}><Pick value={s.style} options={[['lean', 'Is a place'], ['steer', 'Is a speed']]} onPick={style => put({ style })} /></Row></>}
+    <Row name="Swipe length"><Pick value={s.swipe} options={[['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]} onPick={swipe => put({ swipe })} /></Row>
+    <Row name="Timing ring" note="Or gone in long rallies"><Pick value={s.ring} options={[['on', 'On'], ['fade', 'Fading'], ['off', 'Off']]} onPick={ring => put({ ring })} /></Row>
+    <Row name="Racket hand"><Pick value={s.hand} options={[['left', 'Left'], ['right', 'Right']]} onPick={hand => put({ hand })} /></Row>
+    <Row name="Sounds"><Pick value={near(s.sound)} options={[[0, 'Off'], [0.3, 'Low'], [0.5, 'Mid'], [0.8, 'Loud']]} onPick={sound => put({ sound })} /></Row>
+    <Row name="Music"><Pick value={near(s.music)} options={[[0, 'Off'], [0.3, 'Low'], [0.5, 'Mid'], [0.8, 'Loud']]} onPick={music => put({ music })} /></Row>
+    <Row name="Vibration"><Pick value={s.buzz} options={[[true, 'On'], [false, 'Off']]} onPick={buzz => put({ buzz })} /></Row>
+    <Row name="Calm picture" note="No shaking"><Pick value={s.calm} options={[[false, 'Off'], [true, 'On']]} onPick={calm => put({ calm })} /></Row>
+    <Row name="Picture" note="Auto stays smooth"><Pick value={s.picture} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]} onPick={picture => put({ picture })} /></Row>
+    <p className="foot">Everything stays on this phone. <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
+  </div></Panel>;
+}

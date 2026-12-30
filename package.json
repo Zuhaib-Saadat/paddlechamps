@@ -1,0 +1,31 @@
+{
+  "name": "pongerchamps",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5195",
+    "check": "tsc -p tsconfig.json",
+    "test": "node --import ./tools/ts.mjs --test --test-timeout=60000 \"test/*.test.ts\"",
+    "build": "tsc -p tsconfig.json && vite build",
+    "start": "node server.mjs",
+    "balance": "node --import ./tools/ts.mjs tools/balance.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
