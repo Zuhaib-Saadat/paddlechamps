@@ -60,7 +60,7 @@ function Face({ game, who, known }: { game: Game; who: Rival; known: boolean }) 
 function Tour({ game }: P) {
   useUi(game.ui, u => u.saved);
   const row = useRef<HTMLDivElement>(null), next = game.next, [no, setNo] = useState<string | null>(null);
-  useEffect(() => { row.current?.querySelector(`[data-id="${next.id}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [next]);
+  useEffect(() => { row.current?.querySelector(`[data-id="${next.id}"]`)?.scrollIntoView({ inline: 'center', block: 'center' }); }, [next]);
   const won = RIVALS.filter(r => game.saved.stars[r.id]);
   return <div className="screen tour">
     <header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>The tour</h2>

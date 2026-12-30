@@ -1,6 +1,6 @@
 # Pongerchamps
 
-3D arcade table tennis for phones, held sideways. Turn the phone and your player runs, swipe and they hit, hold and they smash. Runs in the browser: nothing to install, no accounts, no tracking.
+3D arcade table tennis for phones, held upright in one hand. Turn the phone and your player runs, swipe and they hit, hold and they smash. Runs in the browser: nothing to install, no accounts, no tracking.
 
 ## How to play
 
@@ -21,7 +21,7 @@ Trail colours tell the spin: orange topspin, blue backspin, purple sidespin. A b
 
 **The tour**: eight opponents, each with one idea to figure out. **Endless rally**: three balls, how many hits? **Learn to play**: two minutes, inside real rallies.
 
-Without a motion sensor (or without permission for it) a stick under the left thumb moves the player. Phones share the sensor only with pages opened over https.
+One hand is enough: the hand turns the phone, its thumb swipes anywhere on the lower part of the screen. Without a motion sensor (or without permission for it) a stick under the other thumb moves the player. Phones share the sensor only with pages opened over https.
 
 ## Working on it
 

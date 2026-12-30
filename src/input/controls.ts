@@ -1,7 +1,7 @@
 // Everything the player does, from whatever they have: tilt and thumb on a phone, a stick when there is no sensor, keys and mouse on a computer.
 import { clamp } from '../core/math.ts';
 import { Thumb, type ThumbEvent } from './gesture.ts';
-import { Tilt, skyward } from './tilt.ts';
+import { Tilt } from './tilt.ts';
 
 export type Moves = 'tilt' | 'stick' | 'keys';
 type Asks = { requestPermission?: () => Promise<'granted' | 'denied'> };
@@ -15,25 +15,24 @@ export class Controls {
   /** Whether the thumb plays at the moment. Off in menus. */
   playing = false;
   stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
-  /** The picture is turned by CSS because the phone did not turn it: 0, 90 or 270 degrees. */
+  /** The picture is turned back by CSS because the phone turned the page: 0, 90 or 270 degrees. */
   turned: 0 | 90 | 270 = 0;
   width = 1; height = 1;
+  /** Higher than wide, as on every phone. Computers show the wide picture. */
+  tall = false;
   /** Called with every sample of a swipe, for drawing the thumb's trail. */
   onInk: (x: number, y: number, start: boolean) => void = () => {};
   onLayout: () => void = () => {};
   private box: HTMLElement;
   private keys = new Set<string>();
   private sensed = 0;
-  private wrongUp = 0;
-  private flip = 0;
-  private lastSense = 0;
 
   constructor(box: HTMLElement, onThumb: (e: ThumbEvent) => void) {
-    this.box = box; this.thumb = new Thumb(onThumb);
+    this.box = box; this.thumb = new Thumb(e => { if (e.type === 'press' || e.type === 'tap') this.tilt.steady(e.t, 0.08); else if (e.type === 'swing') this.tilt.steady(e.t, 0.2); onThumb(e); });
     const raw = 'onpointerrawupdate' in window;
     box.addEventListener('pointerdown', this.down); addEventListener(raw ? 'pointerrawupdate' : 'pointermove', this.move as EventListener);
     addEventListener('pointerup', this.up); addEventListener('pointercancel', this.cancel);
-    box.addEventListener('contextmenu', e => e.preventDefault()); box.addEventListener('touchstart', e => { if (!isButton(e.target)) e.preventDefault(); }, { passive: false }); box.addEventListener('touchmove', e => { if (!canScroll(e.target)) e.preventDefault(); }, { passive: false });
+    box.addEventListener('contextmenu', e => e.preventDefault()); box.addEventListener('touchstart', e => { if (e.cancelable && !isButton(e.target)) e.preventDefault(); }, { passive: false }); box.addEventListener('touchmove', e => { if (e.cancelable && !canScroll(e.target)) e.preventDefault(); }, { passive: false });
     addEventListener('keydown', e => { if (e.repeat) return; this.keys.add(e.code); if (this.playing && e.code === 'Space') { e.preventDefault(); const t = e.timeStamp / 1000; onThumb({ type: 'press', t }); onThumb({ type: 'tap', t }); } });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.thumb.clear(); this.stick = null; });
     addEventListener('resize', this.layout); screen.orientation?.addEventListener?.('change', () => { this.layout(); this.recenter(); });
@@ -60,26 +59,20 @@ export class Controls {
 
   private sense = (e: DeviceOrientationEvent) => {
     if (e.beta === null || e.gamma === null) return;
-    this.sensed++; const t = e.timeStamp / 1000, dt = Math.min(0.1, t - this.lastSense); this.lastSense = t;
-    const natural = screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0;
-    // Which edge is up according to gravity? If the picture is upside down for a while, believe gravity.
-    const up = skyward(e.beta, e.gamma);
-    if (this.turned && Math.abs(up.x) > 0.35) { const want = up.x > 0 ? 90 : 270; if (want !== this.turned) { this.wrongUp += dt; if (this.wrongUp > 0.6) { this.turned = want; this.wrongUp = 0; this.layout(); this.recenter(); } } else this.wrongUp = 0; }
-    let angle = (natural + this.turned + this.flip + 720) % 360;
-    if (!this.turned) { const a = angle * Math.PI / 180, dot = up.x * Math.sin(a) + up.y * Math.cos(a); if (dot < -0.4) { this.wrongUp += dt; if (this.wrongUp > 0.8) { this.flip = (this.flip + 180) % 360; this.wrongUp = 0; this.recenter(); angle = (angle + 180) % 360; } } else this.wrongUp = 0; }
-    this.tilt.feed(e.alpha, e.beta, e.gamma, angle, t);
+    this.sensed++;
+    this.tilt.feed(e.alpha, e.beta, e.gamma, (natural() + this.turned) % 360, e.timeStamp / 1000);
   };
 
   // ---- the screen --------------------------------------------------------------------------------------------------
 
-  /** Lays the game out sideways, also when the phone insists on showing the page upright. */
+  /** A phone is always played upright. If it turns the page while the player steers, the picture is turned back and stays where it is. */
   layout = () => {
-    const w = innerWidth, h = innerHeight, upright = h > w && matchMedia('(pointer: coarse)').matches;
-    if (!upright) this.turned = 0; else if (!this.turned) this.turned = 90;
-    this.width = upright ? h : w; this.height = upright ? w : h;
+    const w = innerWidth, h = innerHeight, phone = matchMedia('(pointer: coarse)').matches && Math.min(w, h) < 600, back = phone && w > h;
+    this.turned = !back ? 0 : natural() === 270 ? 90 : 270;
+    this.width = back ? h : w; this.height = back ? w : h; this.tall = this.height > this.width;
     const s = this.box.style; s.width = `${this.width}px`; s.height = `${this.height}px`; s.transformOrigin = '0 0';
     s.transform = this.turned === 90 ? `translate(${w}px, 0) rotate(90deg)` : this.turned === 270 ? `translate(0, ${h}px) rotate(-90deg)` : 'none';
-    document.documentElement.dataset.turned = String(this.turned);
+    const d = document.documentElement.dataset; d.turned = String(this.turned); d.shape = this.tall ? 'tall' : 'wide';
     this.onLayout();
   };
   /** From page coordinates to the player's view of the picture. */
@@ -111,14 +104,16 @@ export class Controls {
     this.lean.x += clamp(x - this.lean.x, -go, go); this.lean.y += clamp(y - this.lean.y, -go, go);
   }
 }
+/** How far the browser has turned the page against the phone's upright position. */
+const natural = () => ((screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) + 360) % 360;
 const isButton = (t: EventTarget | null) => t instanceof Element && !!t.closest('button, a, input, label, [data-ui]');
 const canScroll = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-scroll], input');
 
-/** Fullscreen and sideways where the browser lets us. Never fails loudly: the game also runs without. */
+/** Fullscreen and fixed upright where the browser lets us. Never fails loudly: the game also runs without. */
 export async function goFullscreen() {
   if (!matchMedia('(pointer: coarse)').matches) return;
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* not allowed here */ }
-  try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'); } catch { /* the picture is turned by CSS instead */ }
+  try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('portrait'); } catch { /* the picture is turned back by CSS instead */ }
 }
 
 let lock: { release(): Promise<void> } | null = null;

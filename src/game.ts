@@ -109,7 +109,7 @@ export class Game {
 
   /** The computer plays itself behind the menu. */
   demo() {
-    this.clear(); const a = this.next, others = RIVALS.filter(r => r !== a), b = others[Math.floor(Math.random() * others.length)]!;
+    this.clear(); this.world.stage.room(false); const a = this.next, others = RIVALS.filter(r => r !== a), b = others[Math.floor(Math.random() * others.length)]!;
     this.lesson = null; this.world.spot(null); this.world.you = this.sound.you = null; this.controls.playing = false; void stayAwake(false);
     this.world.setArena(a.arena); this.sound.arena(a.arena); this.world.setPlayer(0, b.look); this.world.setPlayer(1, a.look);
     this.match = new Match({ endless: true }); const calm = (r: Rival): Style => ({ ...r.style, skill: { ...r.style.skill, slip: 0.05, legs: 2, react: 0.2, read: 0.9 } });
@@ -142,7 +142,7 @@ export class Game {
   sensorSkip() { this.controls.useStick(); this.ui.set({ panel: null, moves: this.controls.moves }); this.begin(this.pending); }
 
   private begin(mode: 'match' | 'rally' | 'lesson') {
-    this.clear(); void stayAwake(true); const s = this.saved.settings, help = { feet: FEET[s.feet], ease: HELP[s.level].ease, lag: this.saved.lag }, first = (Math.random() < 0.5 ? 0 : 1) as Side;
+    this.clear(); this.world.stage.room(mode === 'lesson'); void stayAwake(true); const s = this.saved.settings, help = { feet: FEET[s.feet], ease: HELP[s.level].ease, lag: this.saved.lag }, first = (Math.random() < 0.5 ? 0 : 1) as Side;
     this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [], total: 0 }; this.hinted = 0; this.lesson = null; this.world.spot(null); this.spotX = 0; this.cut = false;
     const r = mode === 'match' ? this.rival : findRival(mode === 'rally' ? 'brick' : 'gramps'); this.rival = r;
     if (mode !== 'match') { this.world.setArena(r.arena); this.sound.arena(r.arena); this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look); this.cut = true; }
@@ -246,7 +246,12 @@ export class Game {
   private direct(dt: number) {
     const u = this.ui.get(), w = this.want, t = this.t;
     const to = (k: number, pos: P3, look: P3, fov: number) => { w.k = k; w.pos = pos; w.look = look; w.fov = fov; };
-    if (u.screen === 'boot' || u.screen === 'title') to(1, [Math.sin(t * 0.11) * 0.8 - 0.35, 2.55 + Math.sin(t * 0.07) * 0.15, 4.35], [-1.35, 0.78, -0.35], 42);
+    // Upright: who it is about in the upper half, the buttons below, where the thumb is.
+    if (this.controls.tall && u.screen !== 'play' && u.screen !== 'grip') {
+      if (u.screen === 'versus') to(1, [0.12, 1.55, 0.95], [0, 0.4, -1.95], 52);
+      else if (u.screen === 'result') { const s = u.result && !u.result.won && u.result.mode === 'match' ? 1 : 0, p = this.world.playerAt(s as Side), f = s ? -1 : 1; to(1, [p.x + 0.2 * f, 1.55, p.z - 2.9 * f], [p.x, 0.4, p.z], 52); }
+      else to(1, [Math.sin(t * 0.11) * 0.7, 5.6 + Math.sin(t * 0.07) * 0.2, 5.5], [0, 0.5, 0.35], 56);
+    } else if (u.screen === 'boot' || u.screen === 'title') to(1, [Math.sin(t * 0.11) * 0.8 - 0.35, 2.55 + Math.sin(t * 0.07) * 0.15, 4.35], [-1.35, 0.78, -0.35], 42);
     else if (u.screen === 'tour') to(1, [Math.sin(t * 0.09) * 0.7, 4.6, 5.2], [0, 0.6, -0.6], 44);
     else if (u.screen === 'versus') to(1, [0.3, 1.42, 0.02], [-0.74, 0.92, -1.95], 39);
     else if (u.screen === 'result') { const s = u.result && !u.result.won && u.result.mode === 'match' ? 1 : 0, p = this.world.playerAt(s as Side), f = s ? -1 : 1; to(1, [p.x + 0.35 * f, 1.42, p.z - 1.95 * f], [p.x + 0.72 * f, 0.94, p.z], 41); }

@@ -4,10 +4,18 @@ import { clamp } from '../core/math.ts';
 
 export interface Light { sun: THREE.ColorRepresentation; sunPower: number; from: [number, number, number]; sky: THREE.ColorRepresentation; ground: THREE.ColorRepresentation; fill: number; back: THREE.ColorRepresentation }
 
-/** Degrees the camera looks down (90 would be straight from above), and how wide the lens is. */
-const PITCH = 44, FOV = 44;
+/**
+ * How the table is put on the picture. pitch: degrees the camera looks down (90 would be straight from above); fov: how wide the lens
+ * is, from top to bottom; top and low: where the opponent's head and your hips go (1 is the upper edge, -1 the lower one); side: how
+ * much room there is next to the middle; follow: how far the camera runs along with you.
+ * Upright, the lower part stays free: that is where the thumb is.
+ */
+interface Frame { pitch: number; fov: number; top: number; low: number; side: number; follow: number }
+const WIDE: Frame = { pitch: 44, fov: 44, top: 0.985, low: -0.985, side: 1.95, follow: 0.16 };
+const TALL: Frame = { pitch: 56, fov: 58, top: 0.76, low: -0.42, side: 1.4, follow: 0.34 };
+const CARD: Frame = { ...TALL, top: 0.5, low: -0.62 };
 /** What has to be on the picture: the opponent's head at the top, you down to the hips, the way to the sides. */
-const TOP = new THREE.Vector3(0, 1.45, -2), LOW = new THREE.Vector3(0, 0.42, 2.12), SIDE = new THREE.Vector3(1.95, 0.8, 1.75);
+const TOP = new THREE.Vector3(0, 1.45, -2), LOW = new THREE.Vector3(0, 0.42, 2.12), SIDE = new THREE.Vector3(0, 0.8, 1.75);
 /** Standing at the very back. The camera moves back with the player. */
 const BACK = 3.05;
 interface Home { dist: number; z: number }
@@ -15,7 +23,10 @@ interface Home { dist: number; z: number }
 export class Stage {
   readonly gl: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV, 2, 0.5, 40);
+  readonly camera = new THREE.PerspectiveCamera(WIDE.fov, 2, 0.5, 40);
+  private frame = WIDE;
+  /** Leaves room for a card with text above the opponent. Only needed upright; the wide picture has room beside the table. */
+  private card = false;
   readonly sun = new THREE.DirectionalLight('#fff', 2);
   readonly hemi = new THREE.HemisphereLight('#fff', '#888', 1);
   /** Lights up faces when the camera comes close in menus. Always there, because adding a light later would mean new shaders. */
@@ -30,7 +41,7 @@ export class Stage {
   private joltT = 0;
   calm = false;
   /** Lets menus and big moments take over the camera: 0 the game's own place, 1 completely theirs. */
-  shot: { k: number; pos: THREE.Vector3; look: THREE.Vector3; fov: number } = { k: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: FOV };
+  shot: { k: number; pos: THREE.Vector3; look: THREE.Vector3; fov: number } = { k: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: WIDE.fov };
   width = 1; height = 1;
   private scale = 1;
 
@@ -69,29 +80,30 @@ export class Stage {
     this.width = w; this.height = h; this.scale = quality;
     this.gl.setPixelRatio(clamp(Math.min(devicePixelRatio || 1, 2) * quality, 0.5, 2));
     this.gl.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    this.camera.aspect = w / h; this.frame = h > w ? (this.card ? CARD : TALL) : WIDE;
     this.frameTable();
   }
+  room(card: boolean) { if (card === this.card) return; this.card = card; this.size(this.width, this.height); }
   get quality() { return this.scale; }
 
   private place(dist: number, z: number, pos = this.at, look = this.look) {
-    const a = PITCH * Math.PI / 180;
+    const a = this.frame.pitch * Math.PI / 180;
     look.set(0, 0.7, z);
     pos.set(0, 0.7 + Math.sin(a) * dist, z + Math.cos(a) * dist);
   }
   /** As close as possible while everybody still fits on the picture, on any shape of screen. */
-  private frameTable() { this.home = this.fit(LOW.z); this.homeBack = this.fit(BACK); this.camera.fov = FOV; }
+  private frameTable() { this.home = this.fit(LOW.z); this.homeBack = this.fit(BACK); this.camera.fov = this.frame.fov; }
   private fit(lowZ: number): Home {
-    const c = this.camera, p = new THREE.Vector3(), low = LOW.clone().setZ(lowZ), side = SIDE.clone().setZ(Math.max(SIDE.z, lowZ - 0.35)); c.fov = FOV;
+    const c = this.camera, f = this.frame, p = new THREE.Vector3(), low = LOW.clone().setZ(lowZ), side = SIDE.clone().setX(f.side).setZ(Math.max(SIDE.z, lowZ - 0.35)); c.fov = f.fov;
     const at = (v: THREE.Vector3) => p.copy(v).project(c), home: Home = { dist: 0, z: 0 };
     const fits = (dist: number) => {
       let a = -4, b = 4;
       for (let i = 0; i < 22; i++) { // centre it between top and bottom
         home.z = (a + b) / 2; this.place(dist, home.z); c.position.copy(this.at); c.lookAt(this.look); c.updateProjectionMatrix(); c.updateMatrixWorld();
-        if (0.985 - at(TOP).y > at(low).y + 0.985) a = home.z; else b = home.z;
+        if (f.top - at(TOP).y > at(low).y - f.low) a = home.z; else b = home.z;
       }
       home.dist = dist;
-      return at(TOP).y - at(low).y <= 1.97 && Math.abs(at(side).x) <= 0.97;
+      return at(TOP).y - at(low).y <= f.top - f.low && Math.abs(at(side).x) <= 0.97;
     };
     let lo = 2.5, hi = 18;
     for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
@@ -105,7 +117,7 @@ export class Stage {
   /** playerX, playerZ, ballX: the camera leans a little the way the action goes. zoom: 0..1 closer for tense moments. */
   update(dt: number, playerX: number, playerZ: number, ballX: number, zoom: number) {
     const w = this.sway;
-    w.x += (playerX * 0.16 + ballX * 0.06 - w.x) * (1 - Math.exp(-dt * 5));
+    w.x += (playerX * this.frame.follow + ballX * 0.06 - w.x) * (1 - Math.exp(-dt * 5));
     w.back += (clamp((playerZ - 2) / (BACK - 2 - 0.05)) - w.back) * (1 - Math.exp(-dt * 6));
     w.zoom += (zoom - w.zoom) * (1 - Math.exp(-dt * 1.5));
     this.place((this.home.dist + (this.homeBack.dist - this.home.dist) * w.back) * (1 - 0.045 * w.zoom), this.home.z + (this.homeBack.z - this.home.z) * w.back);
@@ -116,7 +128,7 @@ export class Stage {
       if (f < 0.002) this.jolt = 0;
     }
     const c = this.camera, s = this.shot;
-    if (s.k > 0) { const e = s.k * s.k * (3 - 2 * s.k); this.at.lerp(s.pos, e); this.look.lerp(s.look, e); c.fov = FOV + (s.fov - FOV) * e; } else c.fov = FOV;
+    if (s.k > 0) { const e = s.k * s.k * (3 - 2 * s.k); this.at.lerp(s.pos, e); this.look.lerp(s.look, e); c.fov = this.frame.fov + (s.fov - this.frame.fov) * e; } else c.fov = this.frame.fov;
     c.position.copy(this.at); c.lookAt(this.look); c.updateProjectionMatrix();
     this.lamp.intensity = 1.35 * s.k; this.lamp.position.copy(this.at).add(UP); this.lamp.target.position.copy(this.look);
   }

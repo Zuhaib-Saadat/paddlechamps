@@ -30,9 +30,6 @@ function toward(a: Quat, b: Quat, k: number): Quat {
   return q.map(v => v / n) as Quat;
 }
 
-/** How far the sky is along the phone's x and y axis: tells which edge of the phone is up. */
-export const skyward = (beta: number, gamma: number) => ({ x: -Math.cos(beta / DEG) * Math.sin(gamma / DEG), y: Math.sin(beta / DEG) });
-
 export interface TiltOptions {
   /** Degrees of steering for the full way to one side. */
   side: number;
@@ -52,9 +49,13 @@ export class Tilt {
   private start = 0;
   private t = 0;
   private stuck = 0;
+  private steadyTill = 0;
   /** Turned far away for seconds: that is not a lean any more, but a new way of holding the phone. */
   private regrip = false;
   constructor(o: Partial<TiltOptions> = {}) { this.o = { side: 17, tip: 13, dead: 1.2, ...o }; }
+
+  /** The thumb is swiping and rocks the phone that the same hand is holding. For a moment only slow movements count. */
+  steady(t: number, secs: number) { this.steadyTill = Math.max(this.steadyTill, t + secs); }
 
   /** The next moment decides what counts as the natural grip. */
   recenter() { this.zero = null; this.n = 0; this.x = this.y = this.sideDeg = this.tipDeg = 0; this.stuck = 0; this.regrip = false; }
@@ -74,7 +75,7 @@ export class Tilt {
     this.n = 10;
     const [side, tip] = this.measure(q, angle);
     // Look a touch ahead: makes up for the delay between moving the hands and seeing the result.
-    const ease = Math.min(1, dt / 0.028), vs = (side - this.sideDeg) / dt, vt = (tip - this.tipDeg) / dt;
+    const rocked = t < this.steadyTill, ease = Math.min(1, dt / (rocked ? 0.2 : 0.028)), vs = rocked ? 0 : (side - this.sideDeg) / dt, vt = rocked ? 0 : (tip - this.tipDeg) / dt;
     this.sideDeg = side; this.tipDeg = tip;
     const ahead = 0.02, tx = this.shape(side + clampTo(vs * ahead, 4), this.o.side), ty = this.shape(tip + clampTo(vt * ahead, 4), this.o.tip);
     this.x += (tx - this.x) * ease; this.y += (ty - this.y) * ease;

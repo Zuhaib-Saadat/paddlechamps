@@ -1,14 +1,14 @@
 # Pongerchamps: development specification
 
-A 3D arcade table tennis game for phones, held sideways and played with the whole hand: turning and tipping the phone moves your player, the thumb swings the racket. It should be understood in one minute and still be worth getting better at after a month.
+A 3D arcade table tennis game for phones, held upright and played with one hand: turning and tipping the phone moves your player, the thumb of the same hand swings the racket. It should be understood in one minute and still be worth getting better at after a month.
 
 ## 1. Decisions
 
 | Question | Decided by the owner | What it means here |
 |---|---|---|
 | Visuals | Fully 3D, stylised | three.js; characters, table and arenas are modelled in code, friendly and toy-like, a little inspired by Wii Sports |
-| Camera | Bird's eye, slightly angled | 44 degrees down, behind your player, who is always visible down to the hips. Steeper makes the table small on a wide phone screen, flatter hides distances |
-| Orientation | Landscape | Your player at the bottom, the opponent at the top; both lower corners stay free for the thumbs |
+| Camera | Bird's eye, slightly angled | 56 degrees down, behind your player. The table is long, and so is the screen. The camera runs along a little, so that everything can be drawn larger |
+| Orientation | Upright | Easy to play with one hand. The court fills the upper two thirds; the lower third is only floor, so the thumb never covers the ball, the ring or your player. Menus have their buttons at the bottom. Computers show a wide picture (44 degrees). The first version was landscape; the owner changed that on 2026-12-30 |
 | Controls | Motion and touch | Turn = left/right, tip = forward/back, thumb = shots, hold = power |
 | Opponent | Both | The computer now. The match rules treat both sides alike and report events, so a friend's phone can take the other side later (section 9) |
 | Physics | Hybrid | Real flight, spin, bounce and net, with lighter gravity and an aim solver: a well-timed ball always lands where it was aimed |
@@ -35,11 +35,12 @@ Everything in the game serves these four steps.
 
 - **The tilt is a place, not a speed.** Turn 17 degrees and your player runs to the right edge and stays; level the phone and they return to the middle. This is quicker and more exact than steering, and coming back to the middle after each shot is what good players do anyway. A setting offers steering instead.
 - The natural grip is learned in a quarter of a second at the start and follows slow changes of posture. Small tremors (1.2 degrees) do nothing. Three sensitivities. A button recentres.
-- Works lying flat, upright, or in between, and whichever way round the phone is held.
-- The table has its real length but is wider than a real one (2.1 m instead of 1.5 m): running sideways is what turning the phone is for, and a phone held sideways has the room.
+- Works lying flat, upright, or in between. If the phone turns the page while the player steers, the picture is turned back and stays where it is.
+- **One hand does both.** A swiping thumb rocks the phone it is held by. For a fifth of a second after a swipe sets off only slow movements count, so a shot does not push the player away from the ball.
+- The table has its real length but is wider than a real one (2.1 m instead of 1.5 m): running sideways is what turning the phone is for.
 - Going forward and back matters: short balls die unless you step in, fast ones give you more time if you step back.
 - **Footwork help**: the feet cover the last bit to the ball by themselves (full, some, none).
-- No sensor, or no permission: a stick under the left thumb. On a computer: keys and mouse.
+- No sensor, or no permission: a stick under the left thumb, and the right thumb hits. On a computer: keys and mouse.
 
 ## 4. Shots
 

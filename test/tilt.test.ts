@@ -66,3 +66,20 @@ test('a phone lying still that sends hardly any samples still learns its grip', 
   for (let i = 1; i <= 8; i++) T.feed(...sensor(45, 90, [['z', -17]]), 90, 3 + i / 60);
   assert.ok(T.x > 0.8, String(T.x));
 });
+
+test('a thumb that rocks the phone while swiping hardly moves the player', () => {
+  const rock = (steady: boolean) => {
+    const T = hold(0, 50, []); let t = 9, most = 0; T.feed(...sensor(50, 0, []), 0, t);
+    if (steady) T.steady(t, 0.2);
+    for (let i = 1; i <= 24; i++) { const k = i <= 9 ? Math.sin(i / 9 * Math.PI) : 0; T.feed(...sensor(50, 0, [['x', -7 * k], ['z', 6 * k]]), 0, t += 1 / 60); most = Math.max(most, Math.abs(T.x), Math.abs(T.y)); }
+    return most;
+  };
+  const free = rock(false), steady = rock(true);
+  assert.ok(steady < 0.22 && steady < free * 0.45, `${steady} against ${free}`);
+});
+
+test('steering during a swipe arrives a moment later, but it arrives', () => {
+  const T = hold(0, 50, []); let t = 9; T.feed(...sensor(50, 0, []), 0, t); T.steady(t, 0.2);
+  for (let i = 0; i < 18; i++) T.feed(...sensor(50, 0, [['z', -17]]), 0, t += 1 / 60);
+  assert.ok(T.x > 0.9, String(T.x));
+});
