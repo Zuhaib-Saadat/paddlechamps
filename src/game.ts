@@ -124,7 +124,7 @@ export class Game {
     if (s.picture !== 'auto') this.quality = s.picture === 'sharp' ? 1 : 0.62;
     this.resize();
   }
-  private resize() { if (!this.world) return; const { width, height } = this.controls; this.world.stage.size(width, height, this.quality); this.ink.size(width, height); }
+  private resize() { if (!this.world) return; const { width, height } = this.controls; this.world.stage.size(width, height, this.quality, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0); this.ink.size(width, height); }
   hero(): Look { const r = RIVALS.find(x => x.id === this.saved.racket); return r ? { ...HERO, racket: r.look.racket } : HERO; }
   setRacket(id: string) { this.saved.racket = id; this.save(); this.world.setPlayer(0, this.hero(), this.hand); }
   private get hand(): 1 | -1 { return this.saved.settings.hand === 'left' ? -1 : 1; }

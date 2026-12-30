@@ -116,7 +116,7 @@ const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b>
 
 function Hud({ game }: P) {
   const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run, zone } = u;
-  return <div className="hud">
+  return <div className={`hud ${lesson ? 'teach' : ''}`}>
     {mode === 'match' && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them">{rival?.short}{server === 1 && <Ball />}</span></div>}
     {run && <RunBoard r={run} />}
     {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}

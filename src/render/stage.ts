@@ -13,7 +13,8 @@ export interface Light { sun: THREE.ColorRepresentation; sunPower: number; from:
 interface Frame { pitch: number; fov: number; top: number; low: number; side: number; follow: number }
 const WIDE: Frame = { pitch: 44, fov: 44, top: 0.985, low: -0.985, side: 1.95, follow: 0.16 };
 const TALL: Frame = { pitch: 56, fov: 58, top: 0.76, low: -0.42, side: 1.4, follow: 0.34 };
-const CARD: Frame = { ...TALL, top: 0.5, low: -0.62 };
+/** In the lessons a card is at the top, about this many hundredths of the picture's width high with its margin. */
+const CARD: Frame = { ...TALL, low: -0.62 }, CARD_HIGH = 55;
 /** What has to be on the picture: the opponent's head at the top, you down to the hips, the way to the sides. */
 const TOP = new THREE.Vector3(0, 1.45, -2), LOW = new THREE.Vector3(0, 0.42, 2.12), SIDE = new THREE.Vector3(0, 0.8, 1.75);
 /** Standing at the very back. The camera moves back with the player. */
@@ -76,13 +77,15 @@ export class Stage {
   }
 
   /** w and h in CSS pixels; quality 1 is as sharp as makes sense on a phone. */
-  size(w: number, h: number, quality = this.scale) {
-    this.width = w; this.height = h; this.scale = quality;
+  /** inset: how much of the top belongs to a camera cutout or a status bar. Everything written there moves down, and the table with it. */
+  size(w: number, h: number, quality = this.scale, inset = this.inset) {
+    this.width = w; this.height = h; this.inset = inset; this.scale = quality;
     this.gl.setPixelRatio(clamp(Math.min(devicePixelRatio || 1, 2) * quality, 0.5, 2));
     this.gl.setSize(w, h, false);
-    this.camera.aspect = w / h; this.frame = h > w ? (this.card ? CARD : TALL) : WIDE;
+    this.camera.aspect = w / h; const down = 2 * inset / h; this.frame = h <= w ? WIDE : this.card ? { ...CARD, top: Math.max(0.2, 1 - 2 * CARD_HIGH / 100 * w / h - down), low: Math.max(-0.72, CARD.low - down) } : { ...TALL, top: TALL.top - down, low: TALL.low - down };
     this.frameTable();
   }
+  private inset = 0;
   room(card: boolean) { if (card === this.card) return; this.card = card; this.size(this.width, this.height); }
   get quality() { return this.scale; }
 
