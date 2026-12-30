@@ -116,12 +116,14 @@ function RunBoard({ r }: { r: RunView }) {
   </div>;
 }
 
+/** How well two phones hear each other: green, yellow, red. */
+const pace = (ms: number) => (ms > 250 ? 'slow' : ms > 160 ? 'fair' : '');
 export const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b></span>;
 
 function Hud({ game }: P) {
   const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run, zone } = u;
   return <div className={`hud ${lesson ? 'teach' : ''}`}>
-    {(mode === 'match' || mode === 'friend') && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them"><b>{rival?.short}</b>{server === 1 && <Ball />}</span>{mode === 'friend' && u.trip > 0 && <i className={`ms ${u.trip > 250 ? 'slow' : ''}`}>{u.trip} ms</i>}</div>}
+    {(mode === 'match' || mode === 'friend') && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them"><b>{rival?.short}</b>{server === 1 && <Ball />}</span>{mode === 'friend' && u.trip > 0 && <i className={`ms ${pace(u.trip)}`}>{u.trip} ms</i>}</div>}
     {run && <RunBoard r={run} />}
     {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}
     <div className="corner">{u.moves === 'tilt' && <Btn kind="level" label="Recentre: set the way I hold the phone now as the middle" onClick={() => game.recenter()}><Level /><b>Recentre</b></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>

@@ -84,7 +84,7 @@ export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
 }
 
 export function OnlineResult({ game, r, who }: P & { r: Result; who: Rival }) {
-  const c = useUi(game.ui, u => u.club), foe = c?.foe, same = foe?.name === who.short, facts: [string, string][] = [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Off the beat by', `${r.timing} ms`]], me = c?.room?.people.find(p => p.id === c.you), run = c?.room?.streak.id === c?.you ? c?.room?.streak.n ?? 0 : 0;
+  const c = useUi(game.ui, u => u.club), trip = useUi(game.ui, u => u.trip), foe = c?.foe, same = foe?.name === who.short, facts: [string, string][] = [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Connection', trip ? `${trip} ms` : '-']], me = c?.room?.people.find(p => p.id === c.you), run = c?.room?.streak.id === c?.you ? c?.room?.streak.n ?? 0 : 0;
   return <div className="screen result"><div className="side">
     <h2>{r.won ? 'You win!' : `${who.short} wins`}</h2>
     <div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{me && me.wins > 0 && <span className="wins"><Crown />{me.wins}{run > 1 && <small>{run} in a row</small>}</span>}</div>
