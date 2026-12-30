@@ -7,6 +7,7 @@ import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
+import { PRETEND_SECS } from './ads.ts';
 import { sum } from './journal.ts';
 import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
 
@@ -28,8 +29,8 @@ export function App({ game }: P) {
     {panel === 'shots' && <ShotsPanel game={game} />}
     {panel === 'sensor' && <SensorPanel game={game} />}
     {panel === 'log' && <LogPanel game={game} />}
-    {panel === 'second' && <Panel title="One more ball?"><p>Watch an advert and play on from here: score, multiplier and opponent stay. Once per run.</p><div className="stack"><Btn kind="main" onClick={() => void game.second(true)}><b>Watch and play on</b></Btn><Btn onClick={() => void game.second(false)}><b>No, show my result</b></Btn></div></Panel>}
-    {panel === 'advert' && <Panel title="Advert"><p>A real one would play here. Three seconds, then the rally goes on.</p></Panel>}
+    {panel === 'second' && <Panel title="One more ball?"><p>Watch an advert and play on from here: score, multiplier and opponent stay. Once per run.</p><div className="stack"><Btn kind="main" onClick={() => void game.second(true)}><b>Watch and play on</b></Btn><Btn onClick={() => void game.second(false)}><b>{screen !== 'title' ? 'No, show my result' : 'No thanks'}</b></Btn></div></Panel>}
+    {panel === 'advert' && <PretendAd game={game} />}
   </>;
 }
 
@@ -45,7 +46,7 @@ function Title({ game }: P) {
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
         <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? 'Eleven small lessons' : 'New? Three minutes'}</small></Btn></div>
-        {game.lab && <Btn onClick={() => game.panel('log')}><b>Run log</b></Btn>}
+        {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
       </nav>
     </div>
     <div className="corner"><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
@@ -192,12 +193,21 @@ function SensorPanel({ game }: P) {
   return <Panel title="No motion sensor"><p>{!isSecureContext ? 'Phones only share their motion sensor with secure pages. Open the address that starts with https.' : ios ? 'Without permission for motion the phone cannot steer your player. To be asked again, close this tab and open the game anew.' : 'This browser does not pass on the motion sensor. In Chrome, look under Site settings, Motion sensors.'}</p><div className="stack"><Btn kind="main" onClick={() => game.sensorSkip()}><b>Play with a thumb stick</b></Btn><Btn onClick={() => void game.sensorAgain()}><b>Try the sensor again</b></Btn></div></Panel>;
 }
 
+/** Covers everything, as a real one would. Closing it early means no extra ball. */
+function PretendAd({ game }: P) {
+  const who = RIVALS[1]!, [left, set] = useState(PRETEND_SECS);
+  useEffect(() => { const t = setInterval(() => set(n => Math.max(0, n - 1)), 1000); return () => clearInterval(t); }, []);
+  return <div className="advert"><div className="top"><span>Pretend ad · {left} s</span><Btn kind="round" label="Close without the extra ball" onClick={() => game.closeAd()}>✕</Btn></div>
+    <Face game={game} who={who} known /><h2>Polly's Parcels</h2><p>We always ring twice.</p><small>Your advert would play here.</small><i className="bar" style={{ animationDuration: `${PRETEND_SECS}s` }} /></div>;
+}
+
 /** For whoever works on the difficulty: what the director did in the last runs, and the numbers to copy. */
 function LogPanel({ game }: P) {
-  const [copied, set] = useState(false), l = game.journal.list, s = sum(l), pct = (n: number) => `${Math.round(n * 100)}%`, MOODS = { open: 'generous', even: 'even', stiff: 'stiff' };
+  const [copied, set] = useState(false), [sure, ask] = useState(false), l = game.journal.list, s = sum(l), pct = (n: number) => `${Math.round(n * 100)}%`, MOODS = { open: 'generous', even: 'even', stiff: 'stiff' };
   return <Panel title="Run log" wide onClose={() => game.closePanel()}><p>{l.length ? `${s.runs} runs, half of them longer than ${Math.round(s.secs)} s. Records ${pct(s.records)}, close ${pct(s.close)}, given up ${pct(s.quit)}, another run within 15 minutes ${pct(s.again)}.` : 'No runs yet.'}</p>
     <div className="log" data-scroll><table><thead><tr><th>Mood</th><th>Score</th><th>Of record</th><th>Beaten</th><th>Form</th><th>Opponents</th></tr></thead><tbody>{l.slice(-30).reverse().map(e => <tr key={e.from}><td>{MOODS[e.mood]}</td><td>{points(e.score)}</td><td>{e.goal ? pct(e.score / e.goal) : '-'}</td><td>{e.beaten}{e.end === 'quit' ? ' (left)' : ''}</td><td>{e.form}</td><td>{e.push.map(p => (p > 0 ? '+' : '') + Math.round(p * 100)).join(' ')}</td></tr>)}</tbody></table></div>
-    {l.length > 0 && <Btn onClick={() => void navigator.clipboard?.writeText(JSON.stringify(l)).then(() => set(true), () => {})}><b>{copied ? 'Copied' : 'Copy all numbers'}</b></Btn>}</Panel>;
+    {l.length > 0 && <Btn onClick={() => void navigator.clipboard?.writeText(JSON.stringify(l)).then(() => set(true), () => {})}><b>{copied ? 'Copied' : 'Copy all numbers'}</b></Btn>}
+    {l.length > 0 && <Btn onClick={() => { if (sure) game.journal.clear(); ask(!sure); }}><b>{sure ? 'Really? Tap again' : 'Forget these runs'}</b></Btn>}</Panel>;
 }
 
 export const SHOT_LIST: [Gesture, string, string, string][] = [

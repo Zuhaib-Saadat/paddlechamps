@@ -17,7 +17,7 @@ export type Mood = 'open' | 'even' | 'stiff';
 export interface Past { score: number; /** The record at the time, 0 if there was none. */ goal: number; beaten: number; mood: Mood }
 
 export const RULES = {
-  id: 'a1',
+  id: 'a2',
   /** Form: how many opponents this player usually beats, the latest runs counting most. `low` gets the gentlest start, `high` the hardest. */
   form: { runs: 8, fade: 0.78, low: 1.5, high: 11 },
   /** The first opponents play worse for a beginner and better for a good player. By opponent number `until` it no longer matters. */
@@ -27,8 +27,11 @@ export const RULES = {
     even: { weight: 0.5, push: -0.05, ease: 1, stretch: 0.35 },
     stiff: { weight: 0.25, push: 0.1, ease: 1, stretch: 0.6 },
   },
-  /** After so many runs in a row below this part of what this player usually scores the next one is generous. The first runs are never stiff. */
-  relief: { runs: 2, below: 0.6 }, newcomer: 4,
+  /** After so many bad runs in a row the next one is generous. Bad: below this part of what this player usually scores, or hardly a trace of the record.
+   *  The second matters when every run goes wrong: then bad looks usual. */
+  relief: { runs: 2, below: 0.6, record: 0.12 },
+  /** No stiff run for a newcomer, nor after a run that ended below this part of the record. */
+  newcomer: 4, ready: 0.25,
   /** So many runs without a record make a generous one three times as likely. */
   drought: 7,
   /** Beating one after the other without losing a ball makes them play better, step by step; a lost ball makes the same opponent ease off. */
@@ -53,9 +56,9 @@ const isRecord = (p: Past) => p.score > p.goal;
 
 /** The mood of the next run: chance, but with a memory. */
 export function moodOf(past: readonly Past[], dice: number, rules: Rules = RULES): Mood {
-  const last = past.at(-1), { runs } = rules.relief, mid = usual(past, rules); if (past.length > runs && past.slice(-runs).every(p => p.score < mid * rules.relief.below)) return 'open';
+  const last = past.at(-1), { runs } = rules.relief, mid = usual(past, rules), bad = (p: Past) => (past.length > runs && p.score < mid * rules.relief.below) || p.score < p.goal * rules.relief.record; if (past.length >= runs && past.slice(-runs).every(bad)) return 'open';
   let dry = 0; for (let i = past.length - 1; i >= 0 && !isRecord(past[i]!); i--) dry++;
-  const w = { open: rules.mood.open.weight * (dry >= rules.drought ? 3 : 1), even: rules.mood.even.weight, stiff: past.length < rules.newcomer || last?.mood === 'stiff' ? 0 : rules.mood.stiff.weight };
+  const w = { open: rules.mood.open.weight * (dry >= rules.drought ? 3 : 1), even: rules.mood.even.weight, stiff: past.length < rules.newcomer || last?.mood === 'stiff' || (last && last.score < last.goal * rules.ready) ? 0 : rules.mood.stiff.weight };
   if (last && isRecord(last) && last.goal > 0) w.open = 0; // a new record wants to be defended first
   let pick = dice * (w.open + w.even + w.stiff); return (pick -= w.open) < 0 ? 'open' : (pick -= w.even) < 0 ? 'even' : 'stiff';
 }

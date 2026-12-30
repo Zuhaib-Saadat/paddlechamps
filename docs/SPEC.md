@@ -149,21 +149,21 @@ One ball, one opponent after the other, one number to beat: your own. There are 
 | It looks at | and does this |
 |---|---|
 | Form: opponents beaten in the last 8 runs | A good player meets better first opponents, a beginner gentler ones and a wider ring. Fades out by the tenth |
-| Mood of the run: generous (1 in 4), even (2 in 4), stiff (1 in 4) | Generous: weaker opponents, a wider ring, and nobody fights for the record. After two bad runs in a row it always comes, after seven runs without a record three times as often. Never two stiff runs in a row, none in the first four, and no generous one right after a new record |
+| Mood of the run: generous (1 in 4), even (2 in 4), stiff (1 in 4) | Generous: weaker opponents, a wider ring, and nobody fights for the record. After two bad runs in a row it always comes (bad: under 60% of the usual score, or under 12% of the record), after seven runs without a record three times as often. Never two stiff runs in a row, none in the first four or after a run below a quarter of the record, and no generous one right after a new record |
 | Flow | Beating several without losing a ball makes them better, a lost ball makes the same one ease off |
 | Lifeline: last or last but one ball, still far from the record | They ease off, so that a bad start can still become a good run |
 | Final stretch: 75% to 125% of the record | In even and stiff runs they play better and better, hardest from 90% to 105%. At 90% the screen says it: "They dig in" |
 | Beyond 110% of the old record | Better and better, so that records grow in steps and the new one can be chased again |
 
-All of it are numbers in one table (`RULES`) with a name. Every run is written into a journal on the phone, with the name of the rules, the mood, how each opponent was set, where balls were lost, and when the next run began. That is what will be needed once there are real players: compare two sets of rules by how many come back, and send better ones without a new version. Until then simulated people play whole careers against it (`npm run balance:career`):
+All of it are numbers in one table (`RULES`) with a name. Every run is written into a journal on the phone, with the name of the rules, the mood, how each opponent was set, where and how balls were lost, and when the next run began. That is what will be needed once there are real players: compare two sets of rules by how many come back, and send better ones without a new version. Until then simulated people play whole careers against it (`npm run balance:career`):
 
 | From the 13th run on, simulated | First day | Warmed up | Good |
 |---|---|---|---|
-| A new record | 3% | 10% | 13% |
-| Close: at least 75% of it (from the 6th run on) | 9% | 10% | 21% |
+| A new record | 5% | 13% | 13% |
+| Close: at least 75% of it (from the 6th run on) | 6% | 10% | 24% |
 | A new record is this many times the old one | 1.6 | 1.3 | 1.1 |
 
-**What was taken from Block Blast, and what was not.** Taken: easier runs after weak ones, moods, the squeeze around the record, rules as data, measuring whether another run follows. Not taken: its rule that looks at the price of the loaded advert and then deals pieces that cannot be placed, shortly before a rescue is offered for watching it. Here every ball stays playable, and the difficulty does not know that adverts exist. The place for them is ready and empty (`src/app/ads.ts`): after the last ball, once per run, one more ball for watching. It is asked only in runs that got somewhere, has no countdown, and is never shown while there is no advert.
+**What was taken from Block Blast, and what was not.** Taken: easier runs after weak ones, moods, the squeeze around the record, rules as data, measuring whether another run follows. Not taken: its rule that looks at the price of the loaded advert and then deals pieces that cannot be placed, shortly before a rescue is offered for watching it. Here every ball stays playable, and the difficulty does not know that adverts exist. The place for them is ready and empty (`src/app/ads.ts`): after the last ball, once per run, one more ball for watching. It is asked only in runs that got somewhere, has no countdown, and is never shown while there is no advert. With `?ads` in the address a pretend advert takes the place: it is offered after every run, and the title has a button to look at it.
 
 | First run on *Normal*, simulated, half of them get at least | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|

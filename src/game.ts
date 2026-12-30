@@ -52,11 +52,14 @@ export class Game {
   private lesson: Lesson | null = null;
   private run: Run | null = null; private road = new Road(1); private stop1: Stop | null = null;
   /** Decides how hard the opponents of this run play, and what is written down about it. */
-  private boss = new Director([], 0, 1); private notes = { from: 0, push: [] as number[], falls: [] as number[], second: 'none' as Entry['second'] };
+  private boss = new Director([], 0, 1); private notes = { from: 0, push: [] as number[], falls: [] as number[], second: 'none' as Entry['second'], lost: [] as string[] };
   readonly journal = new Journal();
-  readonly ads: Ads = new URLSearchParams(location.search).has('ads') ? PRETEND : NONE;
-  /** For whoever works on the difficulty: shows the journal (address with ?lab). */
-  readonly lab = new URLSearchParams(location.search).has('lab');
+  private trying = new URLSearchParams(location.search).has('ads');
+  readonly ads: Ads = this.trying ? PRETEND : NONE;
+  /** For whoever works on the difficulty: shows the journal (address with ?lab or ?ads). */
+  readonly lab = this.trying || new URLSearchParams(location.search).has('lab');
+  /** Closes an advert before its end. */
+  private shut: () => void = () => {};
   /** The easiest difficulty this run was played on: that is where its record belongs. */
   private runLevel: Level = 'normal';
   /** Things to build ahead of time, one at a time, whenever nobody is waiting for the ball. */
@@ -174,7 +177,7 @@ export class Game {
   private begin(mode: 'match' | 'rally' | 'lesson') {
     this.clear(); this.world.stage.room(mode === 'lesson'); void stayAwake(true); const s = this.saved.settings, help = { feet: FEET[s.feet], ease: HELP[s.level].ease, lag: this.saved.lag }, first = (Math.random() < 0.5 ? 0 : 1) as Side;
     this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = this.nudged = 0; this.lesson = null; this.world.spot(null); this.spotX = 0; this.cut = false;
-    this.run = null; this.stop1 = null; if (mode === 'rally') { this.road = new Road(this.seed++, this.saved.played === 0); this.stop1 = this.road.stop(1); this.runLevel = s.level; this.run = new Run(this.record?.score ?? 0); this.boss = new Director(this.journal.past(s.level, this.record), this.run.goal, this.seed++); this.notes = { from: Date.now() / 1000, push: [], falls: [], second: 'none' }; help.ease *= this.boss.ease(1); }
+    this.run = null; this.stop1 = null; if (mode === 'rally') { this.road = new Road(this.seed++, this.saved.played === 0); this.stop1 = this.road.stop(1); this.runLevel = s.level; this.run = new Run(this.record?.score ?? 0); this.boss = new Director(this.journal.past(s.level, this.record), this.run.goal, this.seed++); this.notes = { from: Date.now() / 1000, push: [], falls: [], second: 'none', lost: [] }; help.ease *= this.boss.ease(1); }
     const r = mode === 'match' ? this.rival : this.stop1?.rival ?? findRival('gramps'); this.rival = r;
     if (mode !== 'match') { if (this.stop1) { this.world.go(this.stop1.place); this.sound.arena(PLACES[this.stop1.place].arena); this.ahead(3); this.ahead(2); } else { this.world.setArena(r.arena); this.sound.arena(r.arena); } this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look); this.cut = true; }
     this.match = new Match({ help: [help, {}], hands: [this.hand, 1], ...(mode === 'match' ? { first } : mode === 'rally' ? { relay: true, server: 1 as Side } : { endless: true, server: 1 as Side }) });
@@ -369,7 +372,7 @@ export class Game {
         break;
       }
       case 'refined': if (e.side === 0 && e.shot !== e.was && u.call) this.ui.set({ call: { ...u.call, sub: SHOTS[e.shot] ?? '' } }); break;
-      case 'whiff': if (e.side === 0) { const p = m.players[0]; this.buzz([10, 30, 10]); this.say(p.x, 1.35, p.z - 0.3, e.why === 'early' ? 'Too early!' : e.why === 'late' ? 'Too late!' : 'Out of reach!', 'red'); if (e.why !== 'reach') { const sw = p.swing; if (sw && Math.abs(sw.e) < 0.26) this.delay.note(sw.e); } } break;
+      case 'whiff': if (e.side === 0) { this.missed = e.why; const p = m.players[0]; this.buzz([10, 30, 10]); this.say(p.x, 1.35, p.z - 0.3, e.why === 'early' ? 'Too early!' : e.why === 'late' ? 'Too late!' : 'Out of reach!', 'red'); if (e.why !== 'reach') { const sw = p.swing; if (sw && Math.abs(sw.e) < 0.26) this.delay.note(sw.e); } } break;
       case 'let': this.banner('Let', 'It touched the net. Serve again!', 'white'); break;
       case 'enter': if (this.run) this.enter(); break;
       case 'point': this.point(e); break;
@@ -379,12 +382,16 @@ export class Game {
     if (this.lesson?.on(e, m)) this.praise();
   }
 
+  /** Why the last swing met nothing, or null if there was none for this ball. */
+  private missed: string | null = null;
+
   private point(e: Extract<GameEvent, { type: 'point' }>) {
+    if (this.run && e.winner === 1) this.notes.lost.push(`${e.why === 'out' || e.why === 'net' || e.why === 'short' ? e.why : this.missed ?? 'idle'} ${e.rally}`); this.missed = null;
     const u = this.ui.get(), won = e.winner === 0; this.ui.set({ score: e.score, point: null }); this.learnLag();
     if (u.mode === 'lesson') return;
     if (this.run) {
       if (won) return this.beat(e); const left = this.run.balls; this.buzz([30, 40, 30]); const [t] = LAST_WORDS[e.why];
-      if (left <= 0) { this.controls.playing = false; this.brains = []; this.banner('Rally over', '', 'orange', true); this.later(1500, () => { if (this.run!.used || !this.ads.ready() || !worth(this.run!.score, this.run!.goal, this.run!.beaten)) return this.finish(); this.notes.second = 'no'; this.still = true; this.ui.set({ panel: 'second' }); }); } else this.banner(t || `Point for ${this.rival.short}`, left === 1 ? 'Last ball. The run goes on!' : `${left} balls left`, 'orange'); return;
+      if (left <= 0) { this.controls.playing = false; this.brains = []; this.banner('Rally over', '', 'orange', true); this.later(1500, () => { if (this.run!.used || !this.ads.ready() || !(this.trying || worth(this.run!.score, this.run!.goal, this.run!.beaten))) return this.finish(); this.notes.second = 'no'; this.still = true; this.ui.set({ panel: 'second' }); }); } else this.banner(t || `Point for ${this.rival.short}`, left === 1 ? 'Last ball. The run goes on!' : `${left} balls left`, 'orange'); return;
     }
     if (this.match.phase === 'over') { this.banner(won ? 'You win!' : `${this.rival.short} wins`, `${e.score[0]} : ${e.score[1]}`, won ? 'gold' : 'blue', true); return; }
     if (won) { const good = e.why === 'ace' ? 'Ace!' : e.by === 'smash' ? 'Smash winner!' : e.rally >= 15 ? 'What a rally!' : e.why === 'winner' ? 'Winner!' : 'Point!'; this.banner(good, e.rally >= 5 ? `${e.rally} shots` : '', 'gold', e.rally >= 15); this.buzz([14, 30, 14]); }
@@ -395,14 +402,19 @@ export class Game {
 
   /** One more ball? Only ever asked when there is an advert to watch for it. */
   async second(yes: boolean) {
-    if (this.ui.get().panel !== 'second') return; this.sound.click(yes ? 'yes' : 'no'); if (!yes) { this.ui.set({ panel: null }); return this.finish(); }
-    this.ui.set({ panel: 'advert' }); const seen = await this.ads.show(); if (this.ui.get().panel !== 'advert') return; this.ui.set({ panel: null });
-    if (!seen || !this.run?.second()) return this.finish();
+    if (this.ui.get().panel !== 'second') return; this.sound.click(yes ? 'yes' : 'no'); if (!yes) { this.ui.set({ panel: null }); if (this.run) this.finish(); return; }
+    this.ui.set({ panel: 'advert' }); const ads = this.run ? this.ads : PRETEND, seen = await Promise.race([ads.show(), new Promise<boolean>(ok => { this.shut = () => ok(false); })]); if (this.ui.get().panel !== 'advert') return; this.ui.set({ panel: null });
+    if (!this.run) return; // it was only a look at it, from the title
+    if (!seen || !this.run.second()) return this.finish();
     this.notes.second = 'yes'; this.brains = [this.meet(this.stop1!)]; this.ui.set({ screen: 'grip', banner: null, run: this.view() }); this.grip(() => this.banner('Last ball!', 'The run goes on', 'gold'));
   }
 
+  closeAd() { this.shut(); }
+  /** Shows the offer and the pretend advert without playing for it. */
+  tryAd() { this.sound.click(); this.ui.set({ panel: 'second' }); }
+
   private note(end: Entry['end']) {
-    const r = this.run!, n = this.stats, b = this.boss; this.journal.add({ from: Math.round(this.notes.from), till: Math.round(Date.now() / 1000), rules: b.rules.id, level: this.runLevel, mood: b.mood, form: Math.round(b.form * 10) / 10, goal: r.goal, score: r.score, beaten: r.beaten, returns: r.returns, streak: r.longest, mult: r.best, secs: Math.round(this.match.t), hits: n.hits, perfect: n.perfect, push: this.notes.push, falls: this.notes.falls, end, second: this.notes.second });
+    const r = this.run!, n = this.stats, b = this.boss; this.journal.add({ from: Math.round(this.notes.from), till: Math.round(Date.now() / 1000), rules: b.rules.id, level: this.runLevel, mood: b.mood, form: Math.round(b.form * 10) / 10, goal: r.goal, score: r.score, beaten: r.beaten, returns: r.returns, streak: r.longest, mult: r.best, secs: Math.round(this.match.t), hits: n.hits, perfect: n.perfect, push: this.notes.push, falls: this.notes.falls, lost: this.notes.lost, end, second: this.notes.second });
   }
 
   /** Files the run and says what was new about it. */

@@ -13,7 +13,7 @@ import { RIVALS } from '../src/roster.ts';
 import { Human, PEOPLE } from '../tools/human.ts';
 
 const disk = new Map<string, string>();
-Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) }, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) }, configurable: true });
 const run = (score: number, goal = 10000, beaten = 6, mood: Mood = 'even'): Past => ({ score, goal, beaten, mood });
 /** A director in a certain mood, for a player with this history. */
 const boss = (mood: Mood, past: Past[] = Array.from({ length: 6 }, () => run(8000)), goal = 10000) => { for (let seed = 1; seed < 400; seed++) { const d = new Director(past, goal, seed); if (d.mood === mood) return d; } return assert.fail(`never ${mood}`); };
@@ -33,6 +33,11 @@ test('moods: a gift after bad runs and in a long drought, never two stiff ones i
   assert.ok(share(normal, 'open') > 0.15 && share(normal, 'even') > 0.4 && share(normal, 'stiff') > 0.15);
   assert.equal(share([...normal, run(1000), run(2000)], 'open'), 1); assert.equal(share([...normal, run(9000, 10000, 6, 'stiff')], 'stiff'), 0); assert.equal(share([], 'stiff'), 0); assert.equal(share([run(100), run(120)], 'stiff'), 0);
   assert.ok(share(Array.from({ length: RULES.drought + 1 }, () => run(8000)), 'open') > share(normal, 'open') * 1.6); assert.equal(share([...normal, run(12000)], 'open'), 0, 'a new record is defended first');
+});
+test('a row of disasters is answered with a gift and never with a stiff run, even when disaster has become usual', () => {
+  // From a real log: record 6298, then these. The fifth run came out stiff.
+  const log = [run(470, 6298, 2), run(20, 6298, 0), run(182, 6298, 1, 'open'), run(200, 6298, 1)]; for (const n of [2, 3, 4]) for (let d = 0; d < 1; d += 0.02) assert.equal(moodOf(log.slice(0, n), d), 'open');
+  const after = [...log, run(1200, 6298, 3)]; for (let d = 0; d < 1; d += 0.02) assert.notEqual(moodOf(after, d), 'stiff');
 });
 test('a good player meets better first opponents than a beginner, and later it is the same for both', () => {
   const low = boss('even', Array.from({ length: 6 }, () => run(8000, 10000, 1))), high = boss('even', Array.from({ length: 6 }, () => run(8000, 10000, 15)));
@@ -66,6 +71,10 @@ test('the journal survives closing the game, keeps the last 200 runs and drops w
   disk.clear(); const j = new Journal(); assert.deepEqual(j.list, []); j.add(entry()); j.add(entry({ score: 5, end: 'quit' })); assert.deepEqual(new Journal().list, j.list);
   for (let i = 0; i < 230; i++) j.add(entry({ from: i })); assert.equal(new Journal().list.length, 200); assert.equal(new Journal().list.at(-1)!.from, 229);
   disk.set('pongerchamps-runs', '{oops'); assert.deepEqual(new Journal().list, []); assert.deepEqual(read([null, 3, {}, entry({ mood: 'evil' as Mood }), entry({ score: -1 }), entry({ push: ['x'] as never }), entry()]), [entry()]); assert.deepEqual(read('x'), []);
+});
+test('runs from before there were reasons for lost balls stay readable, and forgetting them empties the journal', () => {
+  const e = entry({ lost: ['late 5', 'idle 1', 'out 7'] }); assert.deepEqual(read([entry(), e]), [entry(), e]); assert.deepEqual(read([entry({ lost: [3] as never })]), []);
+  disk.clear(); const j = new Journal(); j.add(e); j.clear(); assert.deepEqual(new Journal().list, []);
 });
 test('the director sees finished runs of the same difficulty, and an old record counts as experience', () => {
   disk.clear(); const j = new Journal(), best = { score: 9000, returns: 80, streak: 30, mult: 7, beaten: 10 }; assert.deepEqual(j.past('normal', null), []); assert.equal(formOf(j.past('normal', best)), 7);

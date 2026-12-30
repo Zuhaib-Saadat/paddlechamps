@@ -14,6 +14,8 @@ export interface Entry {
   secs: number; hits: number; perfect: number;
   /** How much better or worse each opponent played than normal, and against which ones a ball was lost. */
   push: number[]; falls: number[];
+  /** How each of those balls was lost, and after how many shots: "late 5". idle: no swing at all. Runs from before rules a2 do not have it. */
+  lost?: string[];
   /** Played to the end, or given up. */
   end: 'over' | 'quit';
   /** One more ball: not offered, declined, taken. */
@@ -24,13 +26,15 @@ const KEY = 'pongerchamps-runs', MOST = 200, MOODS: readonly unknown[] = ['open'
 /** Accepts only what is whole: a broken line is left out and never stops the game. */
 export function read(x: unknown): Entry[] {
   if (!Array.isArray(x)) return []; const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0, list = (v: unknown) => Array.isArray(v) && v.every(n => typeof n === 'number' && Number.isFinite(n));
-  return x.filter((e): e is Entry => !!e && typeof e === 'object' && [e.from, e.till, e.form, e.goal, e.score, e.beaten, e.returns, e.streak, e.mult, e.secs, e.hits, e.perfect].every(num) && list(e.push) && list(e.falls) && MOODS.includes(e.mood) && ['easy', 'normal', 'pro'].includes(e.level) && ['over', 'quit'].includes(e.end) && ['none', 'no', 'yes'].includes(e.second) && typeof e.rules === 'string').slice(-MOST);
+  return x.filter((e): e is Entry => !!e && typeof e === 'object' && [e.from, e.till, e.form, e.goal, e.score, e.beaten, e.returns, e.streak, e.mult, e.secs, e.hits, e.perfect].every(num) && list(e.push) && list(e.falls) && MOODS.includes(e.mood) && ['easy', 'normal', 'pro'].includes(e.level) && ['over', 'quit'].includes(e.end) && ['none', 'no', 'yes'].includes(e.second) && typeof e.rules === 'string' && (e.lost === undefined || (Array.isArray(e.lost) && e.lost.every((w: unknown) => typeof w === 'string')))).slice(-MOST);
 }
 
 export class Journal {
   list: Entry[] = [];
   constructor() { try { this.list = read(JSON.parse(localStorage.getItem(KEY) ?? '[]')); } catch { /* starts empty */ } }
   add(e: Entry) { this.list = [...this.list, e].slice(-MOST); try { localStorage.setItem(KEY, JSON.stringify(this.list)); } catch { /* private mode */ } }
+
+  clear() { this.list = []; try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
 
   /** The finished runs on one difficulty, for the director. Whoever has a record from before there was a journal is not a beginner. */
   past(level: Level, record: Best | null): Past[] {

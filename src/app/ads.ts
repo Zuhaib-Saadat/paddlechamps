@@ -8,8 +8,10 @@ export interface Ads {
   show(): Promise<boolean>;
 }
 export const NONE: Ads = { ready: () => false, show: () => Promise.resolve(false) };
-/** Stands in for a real one while trying it out (address with ?ads). */
-export const PRETEND: Ads = { ready: () => true, show: () => new Promise(ok => setTimeout(() => ok(true), 3000)) };
+/** Seconds the pretend advert takes. */
+export const PRETEND_SECS = 5;
+/** Stands in for a real one while trying it out (address with ?ads: offered after every run). */
+export const PRETEND: Ads = { ready: () => true, show: () => new Promise(ok => setTimeout(() => ok(true), PRETEND_SECS * 1000)) };
 
 /** Is it worth asking? Only for a run that got somewhere: nobody wants to rescue the first minute. */
 export const worth = (score: number, goal: number, beaten: number) => beaten >= 3 || (goal > 0 && score >= goal * 0.5);
