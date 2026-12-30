@@ -83,6 +83,11 @@ export class Ponger {
   private swoosh = new Swoosh();
   /** Seen from above and behind, a smaller head leaves the view free to body and racket. */
   headSize = 1;
+  /** 1 in menus and portraits, smaller at the table (see SMALL). The racket still meets the ball: only the body around it changes. */
+  size = 1;
+  /** 1 here, 0 gone: whoever is beaten in the endless rally shrinks away. */
+  here = 1;
+  get scale() { return this.look.tall * this.size; }
   private hands: THREE.Mesh[] = [];
   private shoes: THREE.Mesh[] = [];
   private tail: THREE.Group | null = null;
@@ -172,15 +177,15 @@ export class Ponger {
   }
 
   /** Comes back after a while: nothing of the last time is left. */
-  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.swingAt = -1; this.free = 9; this.headSize = 1; this.root.scale.setScalar(this.look.tall); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
+  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.swingAt = -1; this.free = 9; this.headSize = this.here = 1; this.root.scale.setScalar(this.scale); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
   /** Something happened that shows on the whole body. */
   play(kind: Act, len = 1.7) { this.act = { kind, t: 0, len }; }
   feel(m: Mood, secs = 0.6) { this.mood = m; this.moodFor = secs; }
 
   update(dt: number, s: Scene) {
     this.time += dt;
-    const scale = this.look.tall, h = this.hand;
-    this.root.position.set(s.x, 0, s.z);
+    const scale = this.scale, h = this.hand;
+    this.root.position.set(s.x, 0, s.z); this.root.scale.setScalar(scale * this.here);
     this.flow.x += (s.vx - this.flow.x) * Math.min(1, dt * 12); this.flow.z += (s.vz - this.flow.z) * Math.min(1, dt * 12);
     const wild = this.move(dt, s, h, scale), legs = this.legs; legs.update(dt, s, scale); this.free = s.swing && s.t < s.swing.contact ? 0 : this.free + dt;
     const over = Math.min(1, legs.tilt * 1.6), axis = AXIS.set(legs.dz, 0, -legs.dx); TILT.setFromAxisAngle(axis, legs.tilt);
@@ -291,8 +296,8 @@ export class Ponger {
       else { mirror(WAVE, h, W); W.off.x += Math.sin(a * 11) * 0.11; }
       rate = 11;
     } else if (s.serve !== null) {
-      mirror(SERVE.hold, h, W);
-      if (s.serve >= 0) { const up = clamp(s.serve / 0.16), k = smooth(clamp((s.serve - 0.1) / 0.36)); mirror(SERVE.back, h, SCRATCH); mix(W, SCRATCH, k, W); W.off.y = lerp(TOSS.y - 0.075, 1.24, Math.sin(up * Math.PI / 2)); }
+      mirror(SERVE.hold, h, W); W.off.multiplyScalar(1 / scale); // the hand stays under the ball, whatever the size
+      if (s.serve >= 0) { const up = clamp(s.serve / 0.16), k = smooth(clamp((s.serve - 0.1) / 0.36)); mirror(SERVE.back, h, SCRATCH); mix(W, SCRATCH, k, W); W.off.y = lerp((TOSS.y - 0.075) / scale, 1.24 / scale, Math.sin(up * Math.PI / 2)); }
       rate = s.serve >= 0 ? 24 : 12;
     } else if (s.inc) {
       // The ball is coming: turn towards the side it will be on and take the racket back in good time.

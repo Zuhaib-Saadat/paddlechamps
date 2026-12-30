@@ -18,6 +18,9 @@ import { Table } from './table.ts';
 interface Place { x: number; z: number }
 const V = THREE.Vector3;
 
+/** How big the players are during play. The table is wider than a real one, and next to it people of the usual size look like giants. */
+const SMALL = clamp(Number(new URLSearchParams(location.search).get('size')) || 0.87, 0.6, 1.2);
+
 export class World {
   readonly stage: Stage;
   readonly ball = new BallView();
@@ -147,6 +150,7 @@ export class World {
       const p = m.players[side], q = facing(side), s = this.scenes[side];
       s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
       s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      who.size = lerp(SMALL, 1, this.stage.shot.k);
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       who.update(d, s);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
@@ -164,7 +168,7 @@ export class World {
   /** Beaten: spins away while the arena folds up like a pop-up book. */
   private leave(who: Ponger, m: Match, t: number) {
     const n = this.turn; if (!n || m.phase !== 'relay') { if (this.turn && m.phase !== 'relay') this.turn = null; return; }
-    const k = clamp((t - n.at - RELAY.up) / (RELAY.enter - RELAY.up)); who.root.scale.setScalar(who.look.tall * Math.max(0.01, 1 - k ** 3)); who.root.rotation.y = k * k * 9;
+    const k = clamp((t - n.at - RELAY.up) / (RELAY.enter - RELAY.up)); who.here = Math.max(0.01, 1 - k ** 3); who.root.rotation.y = k * k * 9;
     this.arena.root.scale.y = Math.max(0.02, 1 - k ** 2.4);
   }
 

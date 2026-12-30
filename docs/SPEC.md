@@ -182,6 +182,7 @@ On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 
 - Rounded, soft, bright; no dark outlines (that is Whabbam!'s look). The sport's own things are the design: table blue with white lines, orange ball, red and black rubber, and the umpire's flip-card scoreboard for all numbers.
 - Characters with big heads, bendy arms and faces that react. They get ready, wind up, stretch, celebrate and sulk. The racket leaves a streak in the colour of the spin. Shots on the run become a lunge; a late dash or a ball far away becomes a dive with a landing. That is only for the eye: reach and timing come from the rules. Arms may stretch, legs never do.
+- At the table the players are drawn at 87% of their size in the menus, or they would look like giants next to the wide table. It is only for the eye: reach and speed stay the same. An experiment of 2026-12-30; if it does not feel right, the owner wants the narrower table and closer view of commit c1a1304 back.
 - Six arenas: village hall, forest deck, rooftop disco, pier beach, the Ponger Dome, and Orbit Station with the Earth under its floor windows. Hall, forest and beach also exist in the evening. In the endless rally the next one is built while the ball is not in play, so changing over costs no time. The audience follows the ball with its heads.
 - Nothing big is written over the table while the ball is in play.
 - Every hit is felt: sound, ring, spark, a short buzz, a breath of stillness on a smash. A *calm picture* setting turns shaking and flashes down.
