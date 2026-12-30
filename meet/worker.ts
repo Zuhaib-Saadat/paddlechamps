@@ -66,9 +66,11 @@ export class Rooms {
   async webSocketMessage(ws: Sock, raw: string | ArrayBuffer) {
     const id = this.who(ws), now = Date.now() / 1000; if (!id || typeof raw !== 'string') return;
     // A match needs about 25 messages a second.
-    const c = this.count.get(ws) ?? { t: now, n: 0 }; if (now - c.t > 2) { c.t = now; c.n = 0; } c.n++; this.count.set(ws, c); if (raw.length > 700 || c.n > 240) { ws.close(4002, 'too much'); return; }
+    const c = this.count.get(ws) ?? { t: now, n: 0 }; if (now - c.t > 2) { c.t = now; c.n = 0; } c.n++; this.count.set(ws, c); if (raw.length > 6000 || c.n > 240) { ws.close(4002, 'too much'); return; }
     let m: Record<string, unknown>; try { m = JSON.parse(raw) as typeof m; } catch { return; } if (typeof m !== 'object' || m === null) return;
     if ('room' in m) return; // only this place speaks like that
+    // Two phones in a lobby introduce themselves to each other, see src/net/direct.ts. Nothing else needs to be long.
+    if (m.k === 'rtc') { if (this.room.d.kind !== 'lobby') return; } else if (raw.length > 700) { ws.close(4002, 'too much'); return; }
     if (!('to' in m)) {
       // First of all to the other player. The stands come after that, and nobody waits for them.
       const r = this.room.rival(id), w = r && this.sock(r.id); if (w) say(w, raw); if (!r || !SEEN.has(m.k as string)) return;

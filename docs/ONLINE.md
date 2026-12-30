@@ -11,11 +11,19 @@
 |---|---|
 | `src/net/online.ts` | One rally: what the two phones tell each other. Each phone judges its own racket and every ball that flies towards its own player |
 | `src/net/duel.ts` | One match: ready, pause, broken line, reload, rematch. After every interruption the point is played again, from a score both agree on |
+| `src/net/wire.ts` | Two ways to the other phone at once: the first copy of everything counts |
+| `src/net/direct.ts` | The direct way from phone to phone (WebRTC) |
 | `src/net/watch.ts` | The stands: plays the match of two others again from what they tell each other |
 | `src/net/meeting.ts` | The line to the meeting place. Repairs itself |
 | `src/app/club.ts` | The lobby or the stranger as this phone sees it |
 | `meet/room.ts` | The line of a lobby, without any network, so that it can be tested |
 | `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
+
+**Two ways at once.** Through the meeting place a message travels phone, server, phone, and one lost packet holds up everything behind it. On mobile data that was 450 ms and stutters (first real report, 2026-12-30). So in a lobby the two phones also open a direct way. Everything goes both ways and the first copy counts; hits and points are numbered, come out in order and only once, and are repeated on the direct way every 50 ms until they are confirmed. Nobody has to notice when the direct way closes, and it is opened again, four tries in all. Some mobile networks do not let phones reach each other; then the meeting place does it alone. The result card says which one it was: "90 ms, direct" or "450 ms, by server".
+
+On the direct way both phones learn each other's internet address. That is fine among people who have sent each other a link, but **never between strangers**: a random match always goes through the meeting place. The address of a phone as seen from outside comes from Cloudflare's free STUN server. A relay that is close to both players (TURN, for example Cloudflare's) would help where the direct way does not open, and strangers too, without showing any address. It needs a key of its own and is not built.
+
+**When an answer is late** the ball lingers at the opponent's racket instead of flying on and jumping back. When a throw and a serve arrive together after a hiccup, the serve waits until there was as much warning as there was over there.
 
 **Watching costs the players nothing.** Those who watch send nothing to the players. The meeting place passes every message of a match on to the other player first and to the stands after that. In the stands the ball flies a little slower on its way to each player, by as much as that player's answers usually need, so that it is just there when the answer comes. Whoever comes in late, loses the line or puts the phone away begins again with the next serve, from the score of the meeting place.
 

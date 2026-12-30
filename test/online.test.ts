@@ -8,11 +8,14 @@ import { Match } from '../src/core/match.ts';
 import { Duel, TO, isOver, serverAt } from '../src/net/duel.ts';
 import { loop, type Link } from '../src/net/link.ts';
 import { VERSION, read } from '../src/net/online.ts';
+import { Wire, type FastHost } from '../src/net/wire.ts';
 
 const who = (slip: number): Player => ({ skill: { react: 0.25, legs: 1.6, slip, read: 0.8, place: 0.5, tempo: 1, power: 0.8 }, taste: { drive: 4, curve: 1, chop: 1, drop: 0.3, block: 0.5, lob: 0.2, hard: 0.6, smash: 2 }, habit: { back: 0.3, serveChop: 0.4, serveCurve: 0.4 } });
 
 /** One phone with somebody who plays, pauses now and then and always comes back. */
 class Phone {
+  /** Seconds between the throw and the serve, as sent and as seen. */
+  sent: number[] = []; seen: number[] = []; private tossAt = [0, 0];
   duel: Duel; m: Match | null = null; brain: Brain | null = null; over: [number, number][] = []; points: string[] = []; gaps: number[] = []; starts: { n: number; score: string; server: Side }[] = []; holds: string[] = [];
   /** When they are ready again, or null while nothing is needed. */
   back: number | null = null; paused = false; done = false;
@@ -33,23 +36,27 @@ class Phone {
   }
   step() {
     if (!this.duel.playing) return; const m = this.m!; this.duel.step(); this.brain!.step(); m.step();
-    for (const e of m.drain()) { this.duel.on(e); if (e.type === 'point') this.points.push(e.score.join()); if (e.type === 'over') { this.done = true; this.over.push([...e.score]); } }
+    for (const e of m.drain()) { this.duel.on(e); if (e.type === 'toss') this.tossAt[e.side] = m.t; if (e.type === 'hit' && e.shot === 'serve') (e.side ? this.seen : this.sent).push(m.t - this.tossAt[e.side]!); if (e.type === 'point') this.points.push(e.score.join()); if (e.type === 'over') { this.done = true; this.over.push([...e.score]); } }
   }
 }
-interface Trouble { delay: number; jitter: number; seed: number; pauses?: number; cuts?: number; most?: number }
-function play({ delay, jitter, seed, pauses = 0, cuts = 0, most = 1500 }: Trouble) {
-  const r = new Rng(seed), line = loop({ delay, jitter, random: () => r.next() }); let t = 0, joinAt = 0.1;
-  const a = new Phone(line.a, () => t, seed + 1), b = new Phone(line.b, () => t, seed + 2), both = [a, b];
+/** A direct way that loses packets and lets them overtake each other. It opens after a while and may close again. */
+interface Air { delay: number; jitter: number; loss: number; open: number; shut?: number }
+interface Trouble { delay: number; jitter: number; seed: number; loss?: number; pauses?: number; cuts?: number; most?: number; air?: Air }
+function play({ delay, jitter, seed, loss = 0, pauses = 0, cuts = 0, most = 1500, air }: Trouble) {
+  const r = new Rng(seed), line = loop({ delay, jitter, loss, random: () => r.next() }), sky: { due: number; to: number; g: number; text: string }[] = [], hosts: (FastHost | null)[] = [null, null]; let t = 0, joinAt = 0.1, g = 0;
+  const up = () => !!air && t > air.open && !(air.shut && t > air.shut);
+  const wires = air ? [line.a, line.b].map((l, i) => new Wire(l, () => t, (_lead, host) => { hosts[i] = host; return { get open() { return up(); }, send(text) { if (up() && r.next() >= air.loss) sky.push({ due: t + air.delay + r.next() * air.jitter, to: 1 - i, g, text }); }, signal() {}, tick() {}, close() {} }; })) : null;
+  const a = new Phone(wires?.[0] ?? line.a, () => t, seed + 1), b = new Phone(wires?.[1] ?? line.b, () => t, seed + 2), both = [a, b];
   for (; t < most && !(a.done && b.done); t += STEP) {
-    if (joinAt && t >= joinAt) { joinAt = 0; a.duel.joined(0); b.duel.joined(1); }
+    if (joinAt && t >= joinAt) { joinAt = 0; g++; wires?.forEach((w, i) => w.meet(g, i === 0)); a.duel.joined(0); b.duel.joined(1); }
     const was = both.map(x => (x.duel.playing && x.m!.phase === 'rally' && x.m!.hitter === 0 ? { ...x.m!.ball } : null));
-    line.tick(t);
+    line.tick(t); wires?.forEach(w => w.tick()); for (let i = 0; i < sky.length; i++) if (sky[i]!.due <= t) { const x = sky.splice(i--, 1)[0]!; if (x.g === g) hosts[x.to]!.text(x.text); }
     // Where the ball jumps to when the answer arrives.
     both.forEach((x, i) => { const w = was[i], b = x.m?.ball; if (w && b && x.duel.playing && x.m!.phase === 'rally' && x.m!.hitter === 1) x.gaps.push(Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z)); });
     for (const x of both) { x.live(t); x.step(); if (!x.paused && x.m && !x.done && r.next() < pauses * STEP) x.pause(r.next() < 0.5 ? 'pause' : 'away'); }
     if (!joinAt && r.next() < cuts * STEP) { line.cut(); a.duel.lost(); b.duel.lost(); joinAt = t + 0.3 + r.next() * 2; }
   }
-  return { a, b, t };
+  return { a, b, t, wires };
 }
 const mirror = (s: string) => s.split(',').reverse().join();
 function agree(o: ReturnType<typeof play>, note: string) {
@@ -64,6 +71,30 @@ for (const [name, delay, jitter] of [['a good line', 0.02, 0.005], ['a slow, une
     // Hidden by the flash of the hit as long as it is small.
     gaps.sort((x, y) => x - y); const usual = gaps[Math.floor(gaps.length / 2)]!; assert.ok(gaps.length > 40); assert.ok(usual > 0.001, 'measured nothing'); assert.ok(usual < (delay > 0.1 ? 0.5 : 0.2), `usual jump ${usual.toFixed(2)} m`);
   });
+
+test('with a direct way next to a bad long one, every point still counts once, and the ball hardly jumps', () => {
+  const gaps: number[] = [], long: number[] = [];
+  for (let seed = 1; seed <= 6; seed++) {
+    const bad = { delay: 0.225, jitter: 0.03, loss: 0.05, seed: seed * 17 }, o = play({ ...bad, air: { delay: 0.04, jitter: 0.03, loss: 0.2, open: 0.5 } }); agree(o, `seed ${seed}`); assert.deepEqual(o.a.points, o.b.points.map(mirror)); assert.equal(o.a.starts.length, 1);
+    assert.ok(o.a.duel.trip < 0.16, `measured ${o.a.duel.trip}`); assert.ok(o.wires![0]!.direct); gaps.push(...o.a.gaps, ...o.b.gaps); const p = play(bad); agree(p, `seed ${seed}, long way only`); long.push(...p.a.gaps, ...p.b.gaps);
+  }
+  const at = (l: number[], q: number) => [...l].sort((x, y) => x - y)[Math.floor(l.length * q)]!;
+  assert.ok(at(gaps, 0.5) < 0.2 && at(gaps, 0.9) < 0.45, `direct: ${at(gaps, 0.5).toFixed(2)} and ${at(gaps, 0.9).toFixed(2)} m`); assert.ok(at(long, 0.5) < 0.5 && at(long, 0.9) < 1.1, `long way: ${at(long, 0.5).toFixed(2)} and ${at(long, 0.9).toFixed(2)} m`);
+});
+
+test('the direct way may open late, close in the middle of a rally or break together with everything else', () => {
+  for (let seed = 1; seed <= 12; seed++) { const o = play({ delay: 0.12, jitter: 0.03, loss: 0.03, seed: seed * 19, air: { delay: 0.03, jitter: 0.05, loss: 0.3, open: seed * 4, shut: seed * 4 + 25 }, ...(seed % 2 ? { pauses: 0.04, cuts: 0.02, most: 3000 } : {}) }); agree(o, `seed ${seed * 19}`); assert.equal(o.wires![0]!.direct, false); if (seed % 2 === 0) assert.deepEqual(o.a.points, o.b.points.map(mirror)); }
+});
+
+test('a serve never comes without warning, however much the line stutters', () => {
+  let n = 0; for (let seed = 1; seed <= 6; seed++) { const o = play({ delay: 0.2, jitter: 0.03, loss: 0.08, seed: seed * 23 }), least = Math.min(...o.a.sent, ...o.b.sent); for (const s of [...o.a.seen, ...o.b.seen]) { n++; assert.ok(s > least - 0.05, `${s.toFixed(2)} s, sent with ${least.toFixed(2)}`); } } assert.ok(n > 50);
+});
+
+test('what comes from another meeting, twice or as rubbish does no harm', () => {
+  let t = 0, host!: FastHost; const got: unknown[] = [], relay: Link = { send() {}, close() {}, onMessage() {} }, w = new Wire(relay, () => t, (_l, h) => { host = h; return { open: true, send() {}, signal() {}, tick() {}, close() {} }; }); w.onMessage = m => got.push((m as { n: number }).n);
+  w.meet(4, true); const m = (n: number, g = 4) => ({ k: 'point', g, i: n, n }); relay.onMessage(m(1)); relay.onMessage(m(1)); relay.onMessage(m(9, 3)); host.text(JSON.stringify([1, m(3)])); assert.deepEqual(got, [1]); host.text(JSON.stringify([1, m(2), m(3)])); relay.onMessage(m(2)); relay.onMessage(m(4)); assert.deepEqual(got, [1, 2, 3, 4]);
+  for (const x of ['', '{', '7', 'null', '[]', '["a"]', '[1,null,4,[]]', '[-1,{}]', `[${'1,'.repeat(200)}1]`]) host.text(x); for (const x of [null, 5, [], 'x']) relay.onMessage(x); assert.equal(got.length, 4); t = 9; assert.equal(w.direct, false);
+});
 
 test('pauses at the worst moments and broken lines never lose a point or stop the match for good', () => {
   let holds = 0, again = 0;

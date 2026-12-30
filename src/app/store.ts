@@ -41,12 +41,12 @@ export interface Ui {
   /** Something that a friend has just written. */
   bubble: Bubble | null;
   /** Playing online: the lobby, and while a match is held up, why. */
-  club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number;
+  club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number; /** The phones talk to each other without the meeting place in between. */ direct: boolean;
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, club: null, wait: null, trip: 0, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, club: null, wait: null, trip: 0, direct: false, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

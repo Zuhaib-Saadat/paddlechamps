@@ -77,6 +77,9 @@ export class Duel {
     if (!this.playing && !this.mine) return; this.score = this.tally(); this.e++; this.playing = false; this.mine = this.theirs = null; this.net = null; this.say({ k: 'hold', e: this.e, why });
   }
 
+  /** The way to the other phone has changed: what was measured on the old one means nothing now. */
+  measure() { this.trips = []; this.nextPing = 0; }
+
   /** Seconds since they were last heard. */
   get silence() { return this.other ? this.now() - this.heard : 0; }
   private tally(): Tally { const s = this.playing ? this.m!.score : this.score; return [s[0], s[1]]; }

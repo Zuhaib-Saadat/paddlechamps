@@ -12,9 +12,12 @@ import type { Grade, ShotKind } from '../core/shots.ts';
 export const VERSION = 2;
 const SHOTS: readonly string[] = ['drive', 'curve', 'chop', 'drop', 'block', 'lob', 'power', 'smash', 'serve'] satisfies ShotKind[], GRADES: readonly string[] = ['perfect', 'good', 'early', 'late', 'miss'] satisfies Grade[];
 const WHYS = ['winner', 'ace', 'missed', 'out', 'net', 'short'], MISSES = ['early', 'late', 'reach'];
+/** Seconds. */
+const LINGER = 1;
 export type Tally = [me: number, you: number];
 /** Belongs to a running match. */
-export type Heard = Parameters<Match['hears']>[0] | { k: 'score'; score: Tally };
+type Told = Parameters<Match['hears']>[0];
+export type Heard = Exclude<Told, { k: 'hit' }> | (Extract<Told, { k: 'hit' }> & { /** For a serve: seconds since the ball was thrown up. */ since?: number }) | { k: 'score'; score: Tally };
 /** Belongs to the meeting: who is there, who is ready, who needs a moment. `e` counts the interruptions, see duel.ts. */
 export type Talk = { k: 'hi'; v: number; look: string; hand: 1 | -1; e: number; n: number; score: Tally } | { k: 'set'; e: number; n: number; score: Tally } | { k: 'hold'; e: number; why: 'pause' | 'away' | 'sync' } | { k: 'ping' | 'pong'; t: number };
 const TALK: readonly string[] = ['hi', 'set', 'hold', 'ping', 'pong'] satisfies Talk['k'][];
@@ -34,7 +37,7 @@ export function read(x: unknown): Heard | Talk | null {
       const b = o.ball as Record<string, unknown> | null; if (typeof b !== 'object' || b === null || !one(o.shot, SHOTS) || !one(o.grade, GRADES)) return null;
       const v = [num(b.x, -4, 4), num(b.y, 0, 4), num(b.z, -1, 5), num(b.vx, -20, 20), num(b.vy, -20, 20), num(b.vz, -20, 0), num(b.top, -2, 2), num(b.side, -2, 2), num(o.charge, 0, 1), num(o.stretch, 0, 1), num(o.rally, 1, 1e6)]; if (v.includes(null)) return null;
       const [bx, y, z, vx, vy, vz, top, side, charge, stretch, rally] = v as number[]; const ball: Ball = { x: bx!, y: y!, z: z!, vx: vx!, vy: vy!, vz: vz!, top: top!, side: side! };
-      return { k: 'hit', ball, shot: o.shot as ShotKind, grade: o.grade as Grade, charge: charge!, stretch: stretch!, rally: rally!, more: o.more === true };
+      return { k: 'hit', ball, shot: o.shot as ShotKind, grade: o.grade as Grade, charge: charge!, stretch: stretch!, rally: rally!, more: o.more === true, ...(o.shot === 'serve' ? { since: num(o.since, 0, 1.5) ?? 0 } : {}) };
     }
     case 'score': { const s = tally(o.score); return s && { k: 'score', score: s }; }
     // Only the version is needed from somebody with another one: everything else may have changed.
@@ -50,7 +53,9 @@ export class Online {
   /** Seconds for there and back. Measured by the duel. */
   trip = 0.1;
   private m: Match; private send: (m: Heard) => void; private now: () => number;
-  private nextPose = 0; private lastPose = '';
+  private nextPose = 0; private lastPose = ''; private tossAt = 0; private lateAt = 0;
+  /** Has arrived, but too early. */
+  private kept: Heard[] = [];
 
   constructor(match: Match, send: (m: Heard) => void, now: () => number) {
     this.m = match; this.send = send; this.now = now; match.remote = 1; match.legsOf[1] = 7; // the other player's feet follow their messages closely
@@ -58,6 +63,7 @@ export class Online {
 
   /** Before every step of the match. */
   step() {
+    while (this.kept.length && !this.early(this.kept[0]!)) this.apply(this.kept.shift()!); this.hover();
     const t = this.now(), p = this.m.players[0]; if (t < this.nextPose) return; this.nextPose = t + 0.05;
     const lead = 0.06, msg = { k: 'pose', x: +clamp(p.x + p.vx * lead, -3, 3).toFixed(3), z: +clamp(p.z + p.vz * lead, 0, 5).toFixed(3), charge: p.winding ? +clamp(p.charge, 0.01, 1).toFixed(2) : 0 } as const, text = JSON.stringify(msg); if (text !== this.lastPose) { this.lastPose = text; this.send(msg); }
   }
@@ -66,9 +72,9 @@ export class Online {
   on(e: GameEvent) {
     const m = this.m;
     switch (e.type) {
-      case 'toss': case 'catch': if (e.side === 0) this.send({ k: e.type }); break;
+      case 'toss': case 'catch': if (e.side === 0) { this.tossAt = m.t; this.send({ k: e.type }); } break;
       case 'whiff': if (e.side === 0) this.send({ k: 'miss', why: e.why }); break;
-      case 'hit': if (e.side === 0) { this.send({ k: 'hit', ball: { ...m.ball }, shot: e.shot, grade: e.grade, charge: e.charge, stretch: e.stretch, rally: e.rally, more: false }); this.last = e; this.slow(); } break;
+      case 'hit': if (e.side === 0) { this.send({ k: 'hit', ball: { ...m.ball }, shot: e.shot, grade: e.grade, charge: e.charge, stretch: e.stretch, rally: e.rally, more: false, ...(e.shot === 'serve' ? { since: +(m.t - this.tossAt).toFixed(3) } : {}) }); this.last = e; this.slow(); } break;
       case 'refined': if (e.side === 0 && this.last) { const l = this.last; this.send({ k: 'hit', ball: { ...m.ball }, shot: e.shot, grade: l.grade, charge: l.charge, stretch: l.stretch, rally: l.rally, more: true }); this.slow(); } break;
       // Only what was decided here: a ball that flew to this player.
       case 'let': if (m.hitter === 1) this.send({ k: 'let' }); break;
@@ -79,7 +85,22 @@ export class Online {
   private last: Extract<GameEvent, { type: 'hit' }> | null = null;
 
   /** Stretches the flight of the ball that has just left, by the time the answer will need. */
-  private slow() { const m = this.m; m.away = 1; const inc = m.incoming[1], fly = inc ? Math.max(0.3, inc.t - m.t) : 0.9; m.away = clamp(fly / (fly + this.trip), 0.6, 1); }
+  private slow() { const m = this.m; m.away = 1; this.lateAt = 0; const inc = m.incoming[1], fly = inc ? Math.max(0.3, inc.t - m.t) : 0.9; m.away = clamp(fly / (fly + this.trip), 0.6, 1); }
 
-  hear(msg: Heard) { if (msg.k === 'score') { this.m.score[0] = msg.score[1]; this.m.score[1] = msg.score[0]; } else this.m.hears(msg); }
+  /** The answer is late, as it often is on a long way: the ball lingers at their racket for a moment instead of flying on and jumping back. */
+  private hover() {
+    const m = this.m, inc = m.incoming[1]; if (m.phase !== 'rally' || m.hitter !== 0 || this.trip < 0.15) return;
+    if (!this.lateAt) { if (inc && m.t >= inc.t) { this.lateAt = m.t; m.away = 0.12; } } else if (m.away < 1 && m.t > this.lateAt + LINGER) m.away = 1;
+  }
+
+  /** After a hiccup of the line the throw and the serve arrive together. Then the serve waits, so that there is as much warning as there was over there. */
+  private early(msg: Heard) { const m = this.m; return msg.k === 'hit' && m.phase === 'serve' && m.tossT !== null && m.t < m.tossT + (msg.since ?? 0) - 0.02; }
+
+  hear(msg: Heard) {
+    if (msg.k !== 'pose' && (this.kept.length || this.early(msg))) this.kept.push(msg); else this.apply(msg);
+  }
+  private apply(msg: Heard) {
+    if (msg.k === 'score') { this.m.score[0] = msg.score[1]; this.m.score[1] = msg.score[0]; return; }
+    if (msg.k === 'miss') this.lateAt = this.m.away = 1; this.m.hears(msg);
+  }
 }

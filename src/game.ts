@@ -525,7 +525,7 @@ export class Game {
   /** Once per picture while online: gets this player ready whenever that is what the match waits for. */
   private keepUp(dt: number) {
     const c = this.club!, u = this.ui.get(), d = c.duel; c.beat(); if (this.show) return this.look(); if (u.mode !== 'friend' || !d) return;
-    if (u.screen === 'play') { const ms = Math.round(d.trip * 100) * 10; if (ms !== u.trip) this.ui.set({ trip: ms }); return; }
+    if (u.screen === 'play') { const ms = Math.max(10, Math.round(d.trip * 100) * 10); if (ms !== u.trip || c.direct !== u.direct) this.ui.set({ trip: ms, direct: c.direct }); return; }
     if (u.screen !== 'grip') return;
     const wait: Wait = d.gap ? 'version' : c.now.state === 'offline' ? 'line' : !c.foe?.here || (!d.other && this.why) ? 'theirline' : d.away ? 'pause' : this.gripping || !d.mine ? 'grip' : 'them'; if (wait !== u.wait) this.ui.set({ wait });
     if (u.panel || d.gap || !d.other || d.mine || d.away || d.playing || this.gripping) return;

@@ -3,6 +3,8 @@ import type { Side } from '../core/constants.ts';
 import { Duel, type Hooks } from '../net/duel.ts';
 import { Meeting, type FromRoom, type PersonView, type RoomView, type Talk } from '../net/meeting.ts';
 import { VERSION } from '../net/online.ts';
+import { Direct, canDirect } from '../net/direct.ts';
+import { Wire } from '../net/wire.ts';
 
 /** Where the phones meet. Set when the game is built; without it the game has no online mode. */
 export const MEET: string = (import.meta.env?.VITE_MEET ?? '').replace(/^http/, 'ws').replace(/\/$/, '');
@@ -40,7 +42,7 @@ export class Club {
   duel: Duel | null = null;
   readonly kind: 'lobby' | 'random';
   code: string | null;
-  private line: Meeting; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 };
+  private line: Meeting; private wire: Wire | null = null; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 };
   private result: { pair: number; won: boolean } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false; private looking = false;
 
   constructor(kind: 'lobby' | 'random', code: string | null, name: string, me: () => { look: string; hand: 1 | -1 }, host: Host) {
@@ -59,6 +61,8 @@ export class Club {
   get room() { return this.view.room; }
   get state() { return this.view.state; }
   get place() { return this.view.place; }
+  /** The phones talk to each other without the meeting place in between. */
+  get direct() { return !!this.wire?.direct; }
 
   private lineUp(up: boolean) { if (up && this.looking) this.line.send({ to: 'watch', on: true }); if (!up) { this.duel?.lost(); this.view.state = this.view.room || this.kind === 'random' ? 'offline' : 'connecting'; } this.host.news(); }
 
@@ -81,11 +85,13 @@ export class Club {
     const v = this.view, i = r.people.findIndex(p => p.id === r.you), plays = i >= 0 && i < 2 && r.people.length > 1;
     if (this.kind === 'random') r = { ...r, people: r.people.map(p => ({ ...p, name: nick(this.code! + p.id) })) };
     v.room = r; v.you = r.you; v.place = Math.max(0, i - 1); v.state = this.kind === 'random' && !plays ? (this.pair >= 0 || v.state === 'left' ? 'left' : 'connecting') : 'open';
-    if (!plays) { this.pair = this.meet = -1; this.duel = null; return this.swap(null); }
+    if (!plays) { this.pair = this.meet = -1; this.duel = null; this.wire?.shut(); return this.swap(null); }
     const foe = r.people[1 - i]!; this.aloneAt = 0;
-    if (r.pair !== this.pair) { this.pair = r.pair; this.meet = -1; this.result = null; this.duel = new Duel(this.line, () => performance.now() / 1000, this.me(), this.host); this.swap(foe); } else v.foe = foe;
+    if (r.pair !== this.pair) { this.pair = r.pair; this.meet = -1; this.result = null; this.wire?.shut();
+      // A stranger must not learn this phone's address, so there everything goes through the meeting place.
+      const now = () => performance.now() / 1000, w = this.wire = new Wire(this.line, now, this.kind === 'lobby' && canDirect() ? (lead, host) => new Direct(lead, host) : null), d = this.duel = new Duel(w, now, this.me(), this.host); w.onWay = () => d.measure(); this.swap(foe); } else v.foe = foe;
     if (this.result && r.rest) this.result = null;
-    if (!foe.here) { if (this.duel!.other) this.duel!.lost(); } else if (r.meet !== this.meet) { this.meet = r.meet; this.duel!.joined(i as Side); if (this.result) this.tellResult(); }
+    if (!foe.here) { if (this.duel!.other) this.duel!.lost(); } else if (r.meet !== this.meet) { this.meet = r.meet; this.wire!.meet(r.meet, i === 0); this.duel!.joined(i as Side); if (this.result) this.tellResult(); }
   }
   private swap(foe: PersonView | null) { const was = this.view.foe?.name ?? null; this.view.foe = foe; if (foe || was) this.host.swapped(foe, was); }
 
@@ -106,12 +112,12 @@ export class Club {
 
   /** Once per picture. */
   beat() {
-    const d = this.duel, t = performance.now(); d?.beat();
+    const d = this.duel, t = performance.now(); this.wire?.tick(); d?.beat();
     if (d && d.silence > 6 && t - this.deafAt > 5000 && !document.hidden) { this.deafAt = t; this.tell('deaf'); }
     // Paired up with somebody who never came.
     if (this.kind === 'random' && this.aloneAt && t - this.aloneAt > 12000) this.another();
   }
   /** Looks for somebody else. */
-  another() { this.line.send({ to: 'leave' }); this.line.close(); this.code = null; this.aloneAt = 0; this.pair = this.meet = -1; this.duel = null; Object.assign(this.view, { state: 'connecting', room: null, foe: null, chat: [] }); if (!this.shut) this.line = this.dial(true); this.host.news(); }
-  leave() { this.shut = true; this.line.send({ to: 'leave' }); this.line.close(); this.duel = null; }
+  another() { this.wire?.shut(); this.line.send({ to: 'leave' }); this.line.close(); this.code = null; this.aloneAt = 0; this.pair = this.meet = -1; this.duel = null; Object.assign(this.view, { state: 'connecting', room: null, foe: null, chat: [] }); if (!this.shut) this.line = this.dial(true); this.host.news(); }
+  leave() { this.shut = true; this.wire?.shut(); this.line.send({ to: 'leave' }); this.line.close(); this.duel = null; }
 }
