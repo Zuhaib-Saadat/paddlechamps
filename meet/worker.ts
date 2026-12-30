@@ -1,0 +1,103 @@
+// The place where phones meet, for Cloudflare Workers. One Durable Object per lobby passes messages on between the two who play,
+// and one more pairs up people who look for anybody. Keeps nothing but the line of a lobby, and forgets that an hour after the last one left.
+import { Room, cleanChat, cleanName, type Data, type Kind } from './room.ts';
+
+// The few things used here, so that no package is needed for their types.
+interface Sock extends WebSocket { serializeAttachment(x: unknown): void; deserializeAttachment(): unknown }
+interface Ctx { acceptWebSocket(ws: Sock): void; getWebSockets(): Sock[]; setWebSocketAutoResponse(p: unknown): void; getWebSocketAutoResponseTimestamp(ws: Sock): Date | null; blockConcurrencyWhile(f: () => Promise<void>): void; storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void>; deleteAll(): Promise<void>; setAlarm(t: number): Promise<void> } }
+interface Space { idFromName(s: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }
+interface Env { ROOMS: Space; QUEUE: Space; /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */ ORIGINS?: string }
+declare const WebSocketPair: new () => { 0: Sock; 1: Sock };
+declare const WebSocketRequestResponsePair: new (a: string, b: string) => unknown;
+
+const CODE = /^[a-z0-9]{6,16}$/, KEY = /^[a-f0-9]{32}$/;
+/** Phones send this now and then to notice a broken line. It is answered without waking anything up. */
+const PULSE = '.', DEAF = 9;
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url), [, what, code, more] = url.pathname.split('/');
+    if (url.pathname === '/') return new Response('Pongerchamps: the phones meet here.\n');
+    if (!code || more !== undefined || !CODE.test(code) || !KEY.test(url.searchParams.get('key') ?? '')) return new Response('not found', { status: 404 });
+    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
+    const from = env.ORIGINS?.split(',').map(s => s.trim().toLowerCase()).filter(Boolean); if (from?.length && !from.includes((req.headers.get('origin') ?? '').toLowerCase())) return new Response('no', { status: 403 });
+    if (what === 'lobby' || what === 'random') return env.ROOMS.get(env.ROOMS.idFromName(`${what}/${code}`)).fetch(req);
+    if (what === 'queue') return env.QUEUE.get(env.QUEUE.idFromName(code)).fetch(req);
+    return new Response('not found', { status: 404 });
+  },
+};
+
+const open = (ws: Sock) => ws.readyState === 1;
+const say = (ws: Sock, m: unknown) => { try { ws.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch { /* it is just closing */ } };
+const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket: ws } as ResponseInit);
+
+export class Rooms {
+  private ctx: Ctx; private room!: Room; private known = false;
+  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private count = new WeakMap<Sock, { t: number; n: number }>();
+  constructor(ctx: Ctx) {
+    this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE));
+    ctx.blockConcurrencyWhile(async () => { const d = await ctx.storage.get<Data>('room'); if (d) { this.room = new Room(d.kind, d); this.known = true; } });
+  }
+  private who(ws: Sock) { return ws.deserializeAttachment() as string | null; }
+  private sock(id: string) { return this.ctx.getWebSockets().find(w => open(w) && this.who(w) === id); }
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url), kind = url.pathname.split('/')[1] as Kind, q = url.searchParams, now = Date.now() / 1000, pair = new WebSocketPair(), ws = pair[1];
+    if (!this.known) { this.room = new Room(kind); this.known = true; }
+    const p = this.room.join(q.get('key')!, cleanName(q.get('name') ?? ''), q.get('make') === '1', now); this.ctx.acceptWebSocket(ws);
+    if (typeof p === 'string') { say(ws, { room: 'sorry', why: p }); ws.close(4000, p); return switching(pair[0]); }
+    // The same phone again: the old line is dead or belongs to a forgotten tab.
+    for (const w of this.ctx.getWebSockets()) if (w !== ws && this.who(w) === p.id) { w.serializeAttachment(null); try { w.close(4001, 'elsewhere'); } catch { /* was closed already */ } }
+    ws.serializeAttachment(p.id); if (this.chat.length) say(ws, { room: 'talk', all: true, chat: this.chat });
+    await this.tell(now); return switching(pair[0]);
+  }
+
+  /** Everybody learns how things stand, and it is written down. */
+  private async tell(now: number) { for (const w of this.ctx.getWebSockets()) { const id = this.who(w); if (id && open(w)) say(w, this.room.view(id)); } await this.ctx.storage.put('room', this.room.d); await this.ctx.storage.setAlarm(this.room.next(now) * 1000); }
+
+  async webSocketMessage(ws: Sock, raw: string | ArrayBuffer) {
+    const id = this.who(ws), now = Date.now() / 1000; if (!id || typeof raw !== 'string') return;
+    // A match needs about 25 messages a second.
+    const c = this.count.get(ws) ?? { t: now, n: 0 }; if (now - c.t > 2) { c.t = now; c.n = 0; } c.n++; this.count.set(ws, c); if (raw.length > 700 || c.n > 240) { ws.close(4002, 'too much'); return; }
+    let m: Record<string, unknown>; try { m = JSON.parse(raw) as typeof m; } catch { return; } if (typeof m !== 'object' || m === null) return;
+    if ('room' in m) return; // only this place speaks like that
+    if (!('to' in m)) { const r = this.room.rival(id), w = r && this.sock(r.id); if (w) say(w, raw); return; }
+    const pair = Number(m.pair), num = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 100 ? (v as number) : 0);
+    switch (m.to) {
+      case 'chat': {
+        const p = this.room.find(id), text = cleanChat(String(m.text ?? '')); if (!p || !text || this.room.d.kind !== 'lobby' || now - (this.talked.get(id) ?? 0) < 0.7) return; this.talked.set(id, now);
+        const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 30) this.chat.shift(); for (const w of this.ctx.getWebSockets()) if (this.who(w) && open(w)) say(w, { room: 'talk', chat: [line] }); return;
+      }
+      case 'name': { const p = this.room.find(id); if (!p) return; p.name = cleanName(String(m.name ?? '')); return this.tell(now); }
+      case 'score': if (this.room.scored(id, pair, num(m.me), num(m.you))) for (const w of this.ctx.getWebSockets()) if (this.who(w) && open(w)) say(w, { room: 'score', pair, score: this.room.d.score }); return;
+      case 'ready': this.room.ready(id, pair, m.on !== false, now); return this.tell(now);
+      case 'start': this.room.started(id, pair); return this.tell(now);
+      case 'over': this.room.over(id, pair, m.won === true, now); return this.tell(now);
+      // Somebody hears nothing from the other player any more. Does this place still hear them?
+      case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { w.serializeAttachment(null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
+      case 'leave': ws.serializeAttachment(null); this.room.leave(id, now); ws.close(4000, 'bye'); return this.tell(now);
+    }
+  }
+  async webSocketClose(ws: Sock, code: number) { const id = this.who(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* closed already */ } if (!id) return; ws.serializeAttachment(null); const now = Date.now() / 1000; this.room.away(id, now); await this.tell(now); }
+  async webSocketError(ws: Sock) { await this.webSocketClose(ws, 1006); }
+  async alarm() { const now = Date.now() / 1000; if (!this.known || this.room.dead(now)) { this.known = false; await this.ctx.storage.deleteAll(); return; } this.room.tick(now); await this.tell(now); }
+}
+
+/** People who would play anybody. The first two who are really there get the address of a room of their own. */
+export class Queue {
+  private ctx: Ctx;
+  constructor(ctx: Ctx) { this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE)); }
+  async fetch(req: Request): Promise<Response> {
+    const key = new URL(req.url).searchParams.get('key')!, pair = new WebSocketPair(), ws = pair[1], now = Date.now(); this.ctx.acceptWebSocket(ws);
+    const others = this.ctx.getWebSockets().filter(w => w !== ws && open(w)).map(w => ({ w, a: w.deserializeAttachment() as { key: string; t: number } | null })).sort((x, y) => (x.a?.t ?? 0) - (y.a?.t ?? 0));
+    for (const { w, a } of others) {
+      if (!a || a.key === key) { w.close(4001, 'elsewhere'); continue; }
+      if (now - Math.max(a.t, this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime() ?? 0) > DEAF * 1000) { w.close(4003, 'silent'); continue; }
+      const code = [...crypto.getRandomValues(new Uint8Array(12))].map(b => (b % 36).toString(36)).join(''); for (const x of [w, ws]) { x.serializeAttachment(null); say(x, { room: 'match', code }); x.close(4000, 'match'); }
+      return switching(pair[0]);
+    }
+    ws.serializeAttachment({ key, t: now }); say(ws, { room: 'looking' }); return switching(pair[0]);
+  }
+  webSocketMessage() { /* nothing to say here */ }
+  webSocketClose(ws: Sock) { try { ws.close(1000); } catch { /* closed already */ } }
+}

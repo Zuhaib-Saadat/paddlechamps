@@ -5,14 +5,15 @@ import { heat } from '../core/heat.ts';
 import { points, type Game } from '../game.ts';
 import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
+import { Online, Lobby, OnlineResult, Waiting } from './Online.tsx';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
 import { sum } from './journal.ts';
 import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
 
-type P = { game: Game };
-const Btn = ({ kind = '', onClick, children, label, disabled }: { kind?: string; onClick: () => void; children: ReactNode; label?: string; disabled?: boolean }) => <button type="button" className={`btn ${kind}`} onClick={onClick} aria-label={label} disabled={disabled}>{children}</button>;
+export type P = { game: Game };
+export const Btn = ({ kind = '', onClick, children, label, disabled }: { kind?: string; onClick: () => void; children: ReactNode; label?: string; disabled?: boolean }) => <button type="button" className={`btn ${kind}`} onClick={onClick} aria-label={label} disabled={disabled}>{children}</button>;
 
 export function App({ game }: P) {
   const screen = useUi(game.ui, u => u.screen), panel = useUi(game.ui, u => u.panel);
@@ -20,6 +21,8 @@ export function App({ game }: P) {
     {screen === 'boot' && <div className="boot"><Logo /></div>}
     {screen === 'title' && <Title game={game} />}
     {screen === 'tour' && <Tour game={game} />}
+    {screen === 'online' && <Online game={game} />}
+    {screen === 'lobby' && <Lobby game={game} />}
     {screen === 'versus' && <Versus game={game} />}
     {(screen === 'play' || screen === 'grip') && <Hud game={game} />}
     {screen === 'grip' && !panel && <Grip game={game} />}
@@ -45,6 +48,7 @@ function Title({ game }: P) {
       <p className="tagline">Turn the phone to run. Swipe to hit.</p>
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
+        {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>With friends, or against anybody</small></Btn>}
         <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? 'Eleven small lessons' : 'New? Three minutes'}</small></Btn></div>
         {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
       </nav>
@@ -55,7 +59,7 @@ function Title({ game }: P) {
 
 // ---- the tour --------------------------------------------------------------------------------------------------------
 
-function Face({ game, who, known }: { game: Game; who: Rival; known: boolean }) {
+export function Face({ game, who, known }: { game: Game; who: Rival; known: boolean }) {
   const [url, set] = useState<string | null>(null);
   // One after the other, so that opening the page does not stutter.
   useEffect(() => { const t = setTimeout(() => set(game.face(who, known)), 30 + RIVALS.indexOf(who) * 60); return () => clearTimeout(t); }, [game, who, known]);
@@ -112,16 +116,16 @@ function RunBoard({ r }: { r: RunView }) {
   </div>;
 }
 
-const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b></span>;
+export const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b></span>;
 
 function Hud({ game }: P) {
   const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run, zone } = u;
   return <div className={`hud ${lesson ? 'teach' : ''}`}>
-    {mode === 'match' && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them">{rival?.short}{server === 1 && <Ball />}</span></div>}
+    {(mode === 'match' || mode === 'friend') && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them"><b>{rival?.short}</b>{server === 1 && <Ball />}</span>{mode === 'friend' && u.trip > 0 && <i className={`ms ${u.trip > 250 ? 'slow' : ''}`}>{u.trip} ms</i>}</div>}
     {run && <RunBoard r={run} />}
     {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}
     <div className="corner">{u.moves === 'tilt' && <Btn kind="level" label="Recentre: set the way I hold the phone now as the middle" onClick={() => game.recenter()}><Level /><b>Recentre</b></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>
-    {rally >= 4 && mode === 'match' && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
+    {rally >= 4 && (mode === 'match' || mode === 'friend') && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
     {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
     {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
     {zone && !u.panel && <Zone nudge={zone === 'nudge'} stick={u.moves === 'stick'} />}
@@ -138,7 +142,8 @@ function LessonCard({ v, game, keys }: { v: NonNullable<Ui['lesson']>; game: Gam
 }
 
 function Grip({ game }: P) {
-  const moves = useUi(game.ui, u => u.moves), centring = useUi(game.ui, u => u.centring);
+  const wait = useUi(game.ui, u => u.wait), moves = useUi(game.ui, u => u.moves), centring = useUi(game.ui, u => u.centring);
+  if (wait && wait !== 'grip') return <Waiting game={game} wait={wait} />;
   if (centring) return <div className="grip"><Move g="turn" /><b>Hold still</b><p>This becomes the middle</p></div>;
   return <>{moves !== 'keys' && <Zone stick={moves === 'stick'} />}<div className="grip"><Move g={moves === 'keys' ? 'up' : 'turn'} /><b>Get ready</b><p>{moves === 'tilt' ? 'Hold the phone level, tipped back as you like it' : moves === 'stick' ? 'Left thumb moves, right thumb hits' : 'A and D to run, drag the mouse to hit'}</p></div></>;
 }
@@ -167,7 +172,7 @@ function RunCard({ game, r, who }: { game: Game; r: RunResult; who: Rival }) {
 
 function ResultCard({ game }: P) {
   const r = useUi(game.ui, u => u.result), who = useUi(game.ui, u => u.rival); if (!r || !who) return null;
-  if (r.run) return <RunCard game={game} r={r.run} who={who} />;
+  if (r.run) return <RunCard game={game} r={r.run} who={who} />; if (r.mode === 'friend') return <OnlineResult game={game} r={r} who={who} />;
   const facts: [string, string][] = [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Off the beat by', `${r.timing} ms`]];
   return <div className="screen result"><div className="side">
     <h2>{r.mode === 'lesson' ? 'You are ready!' : r.won ? 'You win!' : `${who.short} wins`}</h2>
@@ -187,7 +192,8 @@ function Panel({ title, onClose, children, wide }: { title: string; onClose?: ()
   return <div className="veil"><section className={`panel ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}><header><h2>{title}</h2>{onClose && <Btn kind="round small" label="Close" onClick={onClose}>×</Btn>}</header>{children}</section></div>;
 }
 function PausePanel({ game }: P) {
-  return <Panel title="Paused">{game.controls.moves === 'tilt' && <p>The middle is set again when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn><Btn onClick={() => game.panel('shots')}><b>All shots</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn><Btn onClick={() => game.quit()}><b>Leave</b></Btn></div></Panel>;
+  const friend = useUi(game.ui, u => u.mode) === 'friend';
+  return <Panel title="Paused">{friend && <p>The other player is waiting. The point is played again.</p>}{game.controls.moves === 'tilt' && <p>The middle is set again when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn><Btn onClick={() => game.panel('shots')}><b>All shots</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn><Btn onClick={() => game.quit()}><b>{friend ? 'Leave the match' : 'Leave'}</b></Btn></div></Panel>;
 }
 function SensorPanel({ game }: P) {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -240,6 +246,6 @@ function SettingsPanel({ game }: P) {
     <Row name="Vibration"><Pick value={s.buzz} options={[[true, 'On'], [false, 'Off']]} onPick={buzz => put({ buzz })} /></Row>
     <Row name="Calm picture" note="No shaking"><Pick value={s.calm} options={[[false, 'Off'], [true, 'On']]} onPick={calm => put({ calm })} /></Row>
     <Row name="Picture" note="Auto stays smooth"><Pick value={s.picture} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]} onPick={picture => put({ picture })} /></Row>
-    <p className="foot">Everything stays on this phone. <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
+    <p className="foot">Everything stays on this phone{game.online && ', except what the other players need when you play online'}. <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
   </div></Panel>;
 }

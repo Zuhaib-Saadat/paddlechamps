@@ -1,0 +1,58 @@
+// The line of a lobby: winner stays, nobody blocks the others, and nobody loses their place because of a bad line.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { MOST, Room, WAIT, cleanChat, cleanName, type Person } from '../meet/room.ts';
+import { Rng } from '../src/core/math.ts';
+
+const key = (n: number) => String(n).padStart(32, '0'), names = (r: Room) => r.d.people.map(p => p.name).join(' ');
+function lobby(...who: string[]) { const r = new Room('lobby'); who.forEach((n, i) => r.join(key(i), n, i === 0, i)); return r; }
+const get = (r: Room, name: string) => r.d.people.find(p => p.name === name)!;
+function match(r: Room, winner: string, now = 100) { const w = get(r, winner); r.started(w.id, r.d.pair); r.over(w.id, r.d.pair, true, now); }
+
+test('the winner stays and the loser goes to the end of the line', () => {
+  const r = lobby('Ann', 'Bob', 'Cat', 'Dan'); assert.equal(names(r), 'Ann Bob Cat Dan'); const first = r.d.pair;
+  match(r, 'Bob'); assert.equal(names(r), 'Bob Cat Dan Ann'); assert.ok(r.d.pair > first); assert.equal(r.d.rest, false);
+  match(r, 'Bob'); assert.equal(names(r), 'Bob Dan Ann Cat'); assert.deepEqual(r.d.streak, { id: get(r, 'Bob').id, n: 2 });
+  match(r, 'Dan'); assert.equal(names(r), 'Dan Ann Cat Bob'); assert.equal(r.d.streak.n, 1); assert.equal(get(r, 'Bob').wins, 2);
+});
+test('both report the end, but it counts once', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'), pair = r.d.pair, a = get(r, 'Ann'), b = get(r, 'Bob'); r.started(a.id, pair); r.over(a.id, pair, true, 9); r.over(b.id, pair, false, 9); r.over(a.id, pair, true, 9);
+  assert.equal(names(r), 'Ann Cat Bob'); assert.equal(a.wins, 1); r.over(a.id, r.d.pair, true, 9); assert.equal(a.wins, 1, 'a match that never began cannot end');
+});
+test('with two there is no line: they stay together for a rematch, until a third one comes', () => {
+  const r = lobby('Ann', 'Bob'), pair = r.d.pair; match(r, 'Bob'); assert.equal(r.d.pair, pair); assert.ok(r.d.rest);
+  r.join(key(7), 'Cat', false, 50); assert.equal(names(r), 'Bob Cat Ann'); assert.ok(r.d.pair > pair); assert.equal(r.d.rest, false);
+  const s = lobby('Ann', 'Bob'); match(s, 'Bob'); s.started(get(s, 'Ann').id, s.d.pair); s.join(key(7), 'Cat', false, 50); assert.equal(names(s), 'Ann Bob Cat', 'a running rematch is not interrupted');
+});
+test('a broken line keeps the place, for a while', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'), pair = r.d.pair, meet = r.d.meet, b = get(r, 'Bob'); r.started(b.id, pair); r.away(b.id, 100); assert.equal(r.d.pair, pair);
+  assert.equal(r.next(100), 100 + WAIT.player); r.tick(100 + WAIT.player - 1); assert.equal(names(r), 'Ann Bob Cat'); const back = r.join(key(1), 'Bob', false, 120) as Person; assert.equal(back.id, b.id); assert.equal(r.d.pair, pair); assert.ok(r.d.meet > meet);
+  r.away(b.id, 200); assert.ok(r.tick(200 + WAIT.player)); assert.equal(names(r), 'Ann Cat Bob'); assert.ok(r.d.pair > pair);
+});
+test('whoever does not start keeps nobody waiting', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'); r.ready(get(r, 'Ann').id, r.d.pair); assert.ok(!r.tick(30)); assert.ok(r.tick(1 + WAIT.ready)); assert.equal(names(r), 'Ann Cat Bob');
+  const alone = lobby('Ann', 'Bob'); assert.ok(!alone.tick(1000), 'nobody waits, so there is no hurry');
+});
+test('somebody who leaves in the middle of a match makes room', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'); r.started(get(r, 'Ann').id, r.d.pair); r.leave(get(r, 'Ann').id, 20); assert.equal(names(r), 'Bob Cat'); assert.equal(r.d.started, false); r.leave(get(r, 'Cat').id, 21); r.leave(get(r, 'Bob').id, 22); assert.ok(!r.dead(23)); assert.ok(r.dead(23 + WAIT.room));
+});
+test('a closed or a full lobby says so', () => {
+  assert.equal(new Room('lobby').join(key(1), 'Ann', false, 0), 'gone'); const r = new Room('lobby'); for (let i = 0; i < MOST.lobby; i++) assert.notEqual(typeof r.join(key(i), `P${i}`, true, 0), 'string'); assert.equal(r.join(key(99), 'Late', true, 0), 'full'); assert.notEqual(r.join(key(3), 'P3', false, 0), 'full');
+  const q = new Room('random'); q.join(key(1), 'a', true, 0); q.join(key(2), 'b', true, 0); assert.equal(q.join(key(3), 'c', true, 0), 'full');
+});
+test('nobody gets to see the keys of the others', () => { const r = lobby('Ann', 'Bob'); assert.ok(!JSON.stringify(r.view('p1')).includes(key(1))); });
+test('names and messages are cut to size', () => { assert.equal(cleanName('  \u0000\u202eA very long name indeed '), 'A very long na'); assert.equal(cleanName(' \n '), 'Player'); assert.equal(cleanChat('x'.repeat(500)).length, 120); assert.equal(cleanChat('hi\n\nthere'), 'hi there'); });
+test('whatever happens: the players come first, nobody is there twice, and the room never gets stuck', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const g = new Rng(seed), r = new Room('lobby'); let now = 0; r.join(key(0), 'P0', true, 0);
+    for (let i = 0; i < 400; i++) {
+      now += g.next() * 20; const n = Math.floor(g.next() * 10), p = r.d.people[Math.floor(g.next() * r.d.people.length)], k = g.next(), pair = r.d.pair, two = r.d.people.slice(0, 2).map(x => x.id).sort().join();
+      if (k < 0.25) r.join(key(n), `P${n}`, true, now); else if (!p) continue; else if (k < 0.4) r.away(p.id, now); else if (k < 0.48) r.leave(p.id, now); else if (k < 0.65) r.ready(p.id, pair); else if (k < 0.8) r.started(p.id, pair); else r.over(p.id, pair, g.next() < 0.5, now);
+      assert.ok(r.next(now) > now); if (g.next() < 0.5) r.tick(now);
+      const l = r.d.people; assert.equal(new Set(l.map(x => x.id)).size, l.length); assert.equal(new Set(l.map(x => x.key)).size, l.length); assert.ok(l.length <= MOST.lobby);
+      if (l.length > 1) assert.equal(r.d.pair !== pair, two !== l.slice(0, 2).map(x => x.id).sort().join(), 'a new pair always gets a new number');
+    }
+    // Left alone, whoever is there gets to play.
+    for (let i = 0; i < 5; i++) { now = r.next(now) + 0.1; r.tick(now); } const here = r.d.people.filter(x => x.here); if (here.length > 2) assert.ok(r.d.people[0]!.here && r.d.people[1]!.here, `seed ${seed}: ${JSON.stringify(r.d.people)}`);
+  }
+});

@@ -70,6 +70,7 @@ export class Controls {
 
   /** A phone is always played upright. If it turns the page while the player steers, the picture is turned back and stays where it is. */
   layout = () => {
+    if (document.activeElement instanceof HTMLInputElement) return; // the keyboard takes room away, but nobody has turned the phone
     const w = innerWidth, h = innerHeight, phone = matchMedia('(pointer: coarse)').matches && Math.min(w, h) < 600, back = phone && w > h;
     this.turned = !back ? 0 : natural() === 270 ? 90 : 270;
     this.width = back ? h : w; this.height = back ? w : h; this.tall = this.height > this.width;

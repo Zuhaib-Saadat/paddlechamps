@@ -22,3 +22,5 @@ export const HERO: Look = {
   shirt: '#ff7a1a', shirt2: '#ffffff', pattern: 'band', shorts: '#1c3f8f', socks: '#ffffff', shoes: '#ffffff',
   racket: { front: '#e2263c', back: '#20222b', wood: '#d9a25f' }, extras: { headband: '#ffffff', knot: '#ffffff', wristband: '#ffffff' }, tall: 1, wide: 1, belly: 0,
 };
+/** Whoever plays from another phone: the same hero in other clothes, so that nobody mixes the two up. */
+export const FRIEND: Look = { ...HERO, hair: { style: 'quiff', color: '#2b2f45' }, brows: { color: '#22263a', thick: 1.1 }, shirt: '#8b4fe0', shorts: '#23264a', racket: { front: '#1f8fe0', back: '#20222b', wood: '#d9a25f' }, extras: { headband: '#ffd23e', knot: '#ffd23e', wristband: '#ffd23e' } };

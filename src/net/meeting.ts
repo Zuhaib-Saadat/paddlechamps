@@ -1,0 +1,64 @@
+// The line to the place where phones meet (meet/worker.ts). Repairs itself: phones lose their connection all the time, and browsers
+// cut it while the player is in another app sending the invitation.
+import type { Link } from './link.ts';
+
+export interface PersonView { id: string; name: string; here: boolean; ready: boolean; wins: number }
+export interface RoomView { kind: 'lobby' | 'random'; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; people: PersonView[] }
+export interface Talk { from: string; name: string; text: string }
+export type FromRoom = ({ room: 'state' } & RoomView) | { room: 'score'; pair: number; score: [number, number] } | { room: 'talk'; all: boolean; chat: Talk[] } | { room: 'match'; code: string } | { room: 'looking' } | { room: 'sorry'; why: 'gone' | 'full' | 'elsewhere' };
+
+const PULSE = '.', EVERY = 2000, DEAF = 6500;
+const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null, str = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : ''), int = (x: unknown) => (Number.isInteger(x) && Math.abs(x as number) < 1e9 ? (x as number) : 0);
+const two = (x: unknown): [number, number] => (Array.isArray(x) ? [int(x[0]), int(x[1])] : [0, 0]);
+
+/** Turns what the meeting place says into something the game can rely on, or null. */
+export function hear(m: unknown): FromRoom | null {
+  if (!obj(m)) return null;
+  switch (m.room) {
+    case 'state': { const s = obj(m.streak) ? m.streak : {}; if (!Array.isArray(m.people)) return null; return { room: 'state', kind: m.kind === 'random' ? 'random' : 'lobby', you: str(m.you, 20), pair: int(m.pair), meet: int(m.meet), rest: m.rest === true, started: m.started === true, streak: { id: str(s.id, 20), n: int(s.n) }, score: two(m.score), people: m.people.slice(0, 20).filter(obj).map(p => ({ id: str(p.id, 20), name: str(p.name, 20) || 'Player', here: p.here === true, ready: p.ready === true, wins: int(p.wins) })) }; }
+    case 'score': return { room: 'score', pair: int(m.pair), score: two(m.score) };
+    case 'talk': return Array.isArray(m.chat) ? { room: 'talk', all: m.all === true, chat: m.chat.slice(-30).filter(obj).map(c => ({ from: str(c.from, 20), name: str(c.name, 20), text: str(c.text, 140) })) } : null;
+    case 'match': return typeof m.code === 'string' && /^[a-z0-9]{6,16}$/.test(m.code) ? { room: 'match', code: m.code } : null;
+    case 'looking': return { room: 'looking' };
+    case 'sorry': return { room: 'sorry', why: m.why === 'full' ? 'full' : m.why === 'elsewhere' ? 'elsewhere' : 'gone' };
+    default: return null;
+  }
+}
+
+export class Meeting implements Link {
+  /** From the other player. */
+  onMessage: (m: unknown) => void = () => {};
+  /** From the meeting place itself. */
+  onRoom: (m: FromRoom) => void = () => {};
+  onLine: (up: boolean) => void = () => {};
+  up = false;
+  private ws: WebSocket | null = null; private url: () => string; private heard = 0; private tries = 0; private over = false;
+  private again: ReturnType<typeof setTimeout> | undefined; private pulse: ReturnType<typeof setInterval>;
+
+  constructor(url: () => string) {
+    this.url = url; this.pulse = setInterval(() => this.check(), EVERY);
+    document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake); this.open();
+  }
+
+  private open() {
+    clearTimeout(this.again); this.drop(); this.heard = performance.now(); let ws: WebSocket;
+    try { ws = new WebSocket(this.url()); } catch { return this.retry(); }
+    this.ws = ws;
+    ws.onopen = () => { this.heard = performance.now(); this.tries = 0; this.up = true; this.onLine(true); };
+    ws.onmessage = e => {
+      this.heard = performance.now(); if (e.data === PULSE || typeof e.data !== 'string') return; let m: unknown; try { m = JSON.parse(e.data); } catch { return; }
+      if (!obj(m) || !('room' in m)) return this.onMessage(m); const r = hear(m); if (!r) return; if (r.room === 'sorry' || r.room === 'match') this.close(); this.onRoom(r);
+    };
+    ws.onclose = e => { if (this.ws !== ws) return; if (e.code === 4001) { this.close(); this.onRoom({ room: 'sorry', why: 'elsewhere' }); } else this.retry(); };
+    ws.onerror = () => { /* onclose follows */ };
+  }
+  /** Lets go of the socket without listening to it any longer: a dead line can take minutes to notice that it is dead. */
+  private drop() { const w = this.ws; this.ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch { /* was never open */ } } }
+  private retry() { this.drop(); if (this.over) return; if (this.up) { this.up = false; this.onLine(false); } clearTimeout(this.again); this.again = setTimeout(() => this.open(), Math.min(4000, 300 * 2 ** this.tries++)); }
+  private check() { if (document.hidden) return; if (this.ws && performance.now() - this.heard > DEAF) return this.retry(); if (this.ws?.readyState === 1) this.ws.send(PULSE); }
+  /** Back from another app: find out at once whether the line is still there. */
+  private wake = () => { if (document.hidden || this.over) return; this.tries = 0; if (!this.ws || this.ws.readyState > 1) this.open(); else { this.heard = Math.max(this.heard, performance.now() - DEAF + 2500); this.check(); } };
+
+  send(m: unknown) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  close() { if (this.over) return; this.over = true; this.up = false; clearTimeout(this.again); clearInterval(this.pulse); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); this.drop(); }
+}

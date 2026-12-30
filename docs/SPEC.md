@@ -10,7 +10,7 @@ A 3D arcade table tennis game for phones, held upright and played with one hand:
 | Camera | Bird's eye, slightly angled | 56 degrees down, behind your player. The table is long, and so is the screen. The camera runs along a little, so that everything can be drawn larger |
 | Orientation | Upright | Easy to play with one hand. The court fills the upper two thirds; the lower third is only floor, so the thumb never covers the ball, the ring or your player. Menus have their buttons at the bottom. Computers show a wide picture (44 degrees). The first version was landscape; the owner changed that on 2026-12-30 |
 | Controls | Motion and touch | Turn = left/right, tip = forward/back, thumb = shots, hold = power |
-| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so a friend's phone can take the other side later (section 10) |
+| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so another phone can take the other side (section 10) |
 | Main attraction | Endless rally | Since 2026-12-30: first on the title screen, built around chasing your own record. Whoever you beat is replaced by the next one while the ball stays in the air. The tour and the lessons come second |
 | Physics | Hybrid | Real flight, spin, bounce and net, with lighter gravity and an aim solver: a well-timed ball always lands where it was aimed |
 | Platform | Mobile browser | No app store, no install. Android Chrome first, iPhone Safari second |
@@ -202,7 +202,7 @@ src/net     what two phones would tell each other, and a match that runs on it
 
 `core` reports events (`hit`, `bounce`, `point`...). Graphics, sound, vibration, tutorial and network all listen to the same ones.
 
-**Online play is prepared, not switched on.** Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line. Still needed: a place where two players meet, and the owner's decision where that runs.
+**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
 
 ## 11. Order of work
 
@@ -212,7 +212,8 @@ src/net     what two phones would tell each other, and a match that runs on it
 4. Score, menus, calibration, tutorial, settings, sound
 5. Network layer
 6. **Play test on a real phone**, then tune from what it feels like
-7. Later, if wanted: online matches, clothes and rackets, more arenas, comparing records
+7. Online: lobby and random opponent (built 2026-12-30, waiting for the first play test between real phones)
+8. Later, if wanted: watching a match live from the lobby, two against two, clothes and rackets, more arenas, comparing records
 
 ## 12. How it is tested
 

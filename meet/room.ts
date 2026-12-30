@@ -1,0 +1,82 @@
+// Who is in a lobby, who plays and who comes next. Winner stays: the first two of the line play, the loser goes to its end.
+// Knows no network and no clock of its own, so that it can be tested; worker.ts gives it both.
+
+export interface Person { id: string; /** Only this person's phone knows it: with it they get their place back. */ key: string; name: string; here: boolean; /** Has tapped "Play". */ ready: boolean; wins: number; /** Since when they are away, or in the pair. */ since: number }
+export type Kind = 'lobby' | 'random';
+export interface Data { kind: Kind; people: Person[]; /** Changes with every new pair of players. */ pair: number; /** Changes whenever both players are newly on the line. */ meet: number; /** The match is over and the next one has not begun. */ rest: boolean; started: boolean; /** Matches in a row won by the first one. */ streak: { id: string; n: number }; score: [number, number]; ids: number; empty: number }
+/** What everybody may know. */
+export interface View { room: 'state'; kind: Kind; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; people: { id: string; name: string; here: boolean; ready: boolean; wins: number }[] }
+export type Sorry = 'gone' | 'full';
+
+export const MOST = { lobby: 8, random: 2 } as const;
+/** Seconds: a player who is away while others wait; a player who does not tap "Play" while others wait; somebody in the line who is away; a room with nobody in it. */
+export const WAIT = { player: 40, ready: 60, line: 600, room: 3600 } as const;
+
+const clean = (s: string, most: number) => [...s.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, most).join('').trim();
+export const cleanName = (s: string) => clean(s, 14) || 'Player';
+export const cleanChat = (s: string) => clean(s, 120);
+
+export class Room {
+  d: Data;
+  constructor(kind: Kind, d?: Data) { this.d = d ?? { kind, people: [], pair: 0, meet: 0, rest: false, started: false, streak: { id: '', n: 0 }, score: [0, 0], ids: 0, empty: 0 }; }
+
+  private get two(): [Person, Person] | null { const [a, b] = this.d.people; return a && b ? [a, b] : null; }
+  private waiting() { return this.d.people.slice(2).filter(p => p.here); }
+  find(id: string) { return this.d.people.find(p => p.id === id); }
+  /** The one this player plays against, or null for somebody who only waits. */
+  rival(id: string): Person | null { const t = this.two; return !t ? null : t[0].id === id ? t[1] : t[1].id === id ? t[0] : null; }
+
+  /** Lets somebody in, or back in. `make`: opens the lobby if there is none. */
+  join(key: string, name: string, make: boolean, now: number): Person | Sorry {
+    const d = this.d, old = d.people.find(p => p.key === key);
+    if (old) { old.here = true; old.name = name; old.since = now; if (this.rival(old.id)?.here) d.meet++; return old; }
+    if (!d.people.length && !make) return 'gone'; if (d.people.length >= MOST[d.kind]) return 'full';
+    const p: Person = { id: `p${++d.ids}`, key, name, here: true, ready: false, wins: 0, since: now };
+    this.change(now, () => { d.people.push(p); if (d.rest && d.people.length > 2) this.turn(); }); return p;
+  }
+  /** The line broke. Their place is kept for a while. */
+  away(id: string, now: number) { const p = this.find(id); if (p?.here) { p.here = false; p.since = now; } if (!this.d.people.some(x => x.here)) this.d.empty = now; }
+  leave(id: string, now: number) { this.change(now, () => { this.d.people = this.d.people.filter(p => p.id !== id); }); if (!this.d.people.some(x => x.here)) this.d.empty = now; }
+  ready(id: string, pair: number, on = true, now = 0) { const p = this.find(id); if (!p || pair !== this.d.pair || !this.rival(id) || p.ready === on) return; p.ready = on; if (!on) p.since = now; }
+  started(id: string, pair: number) { const d = this.d; if (pair !== d.pair || !this.rival(id)) return; if (d.rest || !d.started) d.score = [0, 0]; d.rest = false; d.started = true; }
+  /** The score as this player sees it. */
+  scored(id: string, pair: number, me: number, you: number): boolean { const d = this.d; if (pair !== d.pair || !this.rival(id)) return false; d.score = d.people[0]!.id === id ? [me, you] : [you, me]; return true; }
+  /** Both players report the end; the first report counts. */
+  over(id: string, pair: number, won: boolean, now: number) {
+    const d = this.d, other = this.rival(id); if (pair !== d.pair || !other || d.rest || !d.started) return;
+    const w = won ? this.find(id)! : other; w.wins++; d.streak = d.streak.id === w.id ? { id: w.id, n: d.streak.n + 1 } : { id: w.id, n: 1 }; d.rest = true; d.started = false; for (const p of d.people) p.ready = false;
+    if (this.waiting().length) this.change(now, () => this.turn());
+  }
+  /** Winner first, then the next one who is there, the loser last. */
+  private turn() {
+    const d = this.d, t = this.two!, w = d.streak.id === t[1].id ? t[1] : t[0], l = w === t[0] ? t[1] : t[0], next = this.waiting()[0]; if (!next) return;
+    d.people = [w, next, ...d.people.filter(p => p !== w && p !== l && p !== next), l];
+  }
+  /** Does something to the line and notices whether two others play now. */
+  private change(now: number, f: () => void) {
+    const d = this.d, was = this.two?.map(p => p.id).sort().join(); f(); const t = this.two, is = t?.map(p => p.id).sort().join();
+    if (was === is) return; d.pair++; d.rest = d.started = false; d.score = [0, 0]; for (const p of d.people) p.ready = false;
+    if (t) { for (const p of t) if (p.here) p.since = now; if (t[0].here && t[1].here) d.meet++; }
+  }
+
+  /** Deadlines: whoever keeps the others waiting loses their turn. Returns whether anything has changed. */
+  tick(now: number): boolean {
+    const d = this.d, before = JSON.stringify(d.people.map(p => p.id));
+    this.change(now, () => {
+      d.people = d.people.filter((p, i) => p.here || now - p.since < (i < 2 && d.kind === 'lobby' ? WAIT.room : d.kind === 'random' ? WAIT.player : WAIT.line));
+      for (const p of this.two ?? []) { const next = this.waiting()[0], late = !p.here ? now - p.since >= WAIT.player : !d.started && !p.ready && now - p.since >= WAIT.ready; if (next && late) { const i = d.people.indexOf(p); d.people = d.people.filter(x => x !== p && x !== next); d.people.splice(i, 0, next); d.people.push(p); } }
+    });
+    return before !== JSON.stringify(d.people.map(p => p.id));
+  }
+  /** When to look at the deadlines again. */
+  next(now: number): number {
+    const d = this.d; if (!d.people.some(p => p.here)) return Math.max(now + 1, d.empty + WAIT.room);
+    let t = now + WAIT.room; const w = this.waiting().length > 0;
+    d.people.forEach((p, i) => { if (!p.here) t = Math.min(t, p.since + (d.kind === 'random' || (i < 2 && w) ? WAIT.player : i < 2 ? WAIT.room : WAIT.line)); else if (i < 2 && w && !d.started && !p.ready) t = Math.min(t, p.since + WAIT.ready); });
+    return Math.max(now + 1, t);
+  }
+  /** Nobody has been here for long. */
+  dead(now: number) { return !this.d.people.some(p => p.here) && now - this.d.empty >= WAIT.room - 1; }
+
+  view(you: string): View { const d = this.d; return { room: 'state', kind: d.kind, you, pair: d.pair, meet: d.meet, rest: d.rest, started: d.started, streak: d.streak, score: d.score, people: d.people.map(({ id, name, here, ready, wins }) => ({ id, name, here, ready, wins })) }; }
+}

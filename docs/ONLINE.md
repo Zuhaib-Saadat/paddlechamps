@@ -1,0 +1,45 @@
+# Playing online
+
+**Play online** on the title page offers two things:
+
+- **Lobby with friends.** One link for everybody, up to eight. The first two of the line play to 7, the winner stays, the loser goes to the end. Whoever waits sees the score and chats. With two people it is a plain match with rematches.
+- **Random opponent.** The first two who look for a match get each other. Nothing that somebody has typed is ever shown to a stranger: names come from a list in the game and there is no chat.
+
+## Who does what
+
+| | |
+|---|---|
+| `src/net/online.ts` | One rally: what the two phones tell each other. Each phone judges its own racket and every ball that flies towards its own player |
+| `src/net/duel.ts` | One match: ready, pause, broken line, reload, rematch. After every interruption the point is played again, from a score both agree on |
+| `src/net/meeting.ts` | The line to the meeting place. Repairs itself |
+| `src/app/club.ts` | The lobby or the stranger as this phone sees it |
+| `meet/room.ts` | The line of a lobby, without any network, so that it can be tested |
+| `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
+
+Both players get the same help (`even()` in `game.ts`): same timing windows, same footwork. Only how late their swipes arrive stays each player's own.
+
+A phone could lie about its own hits. Among friends that does not matter; before there is ever a ranking it has to be solved.
+
+`VERSION` in `online.ts` goes up whenever two versions of the game could no longer play each other.
+
+## Setting it up, once
+
+1. Make a free account at Cloudflare and open **Workers & Pages** there once, so that it gives the account its address.
+2. **My Profile, API Tokens, Create Token**, template **Edit Cloudflare Workers**. Choose your account, and for the zones "All zones".
+3. In this repository on GitHub: **Settings, Secrets and variables, Actions, New repository secret**. Name `CLOUDFLARE_API_TOKEN`, value: the token. It belongs nowhere else.
+4. Run the workflow again (**Actions, Publish the game, Run workflow**).
+
+The workflow publishes the meeting place first and builds the game with its address. Without the secret the game is built without the online mode, and the button is not there.
+
+## Trying it on one computer
+
+```
+npx wrangler@4.177.0 dev --config meet/wrangler.jsonc --port 5197
+VITE_MEET=http://127.0.0.1:5197 npm run dev
+```
+
+Open the game in two different browsers (or one of them in a private window): two tabs of the same browser count as the same phone.
+
+## What it costs
+
+Nothing up to 100,000 requests a day; 20 messages count as one request. A match of five minutes needs about 650, so about 150 matches a day. After that new matches fail until midnight UTC. Nothing is ever charged on the free plan.

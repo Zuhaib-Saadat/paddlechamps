@@ -1,0 +1,107 @@
+// Playing online, seen from this phone: the lobby with its line and its chat, or somebody unknown, and the duel with whoever is opposite.
+import type { Side } from '../core/constants.ts';
+import { Duel, type Hooks } from '../net/duel.ts';
+import { Meeting, type FromRoom, type PersonView, type RoomView, type Talk } from '../net/meeting.ts';
+import { VERSION } from '../net/online.ts';
+
+/** Where the phones meet. Set when the game is built; without it the game has no online mode. */
+export const MEET: string = (import.meta.env?.VITE_MEET ?? '').replace(/^http/, 'ws').replace(/\/$/, '');
+
+export type ClubState = 'connecting' | 'looking' | 'open' | 'offline' | 'left' | 'gone' | 'full' | 'elsewhere';
+export interface ClubView {
+  kind: 'lobby' | 'random'; state: ClubState; link: string; you: string; room: RoomView | null; chat: Talk[]; name: string;
+  /** Whom you play against now, or null while you wait for your turn. */
+  foe: PersonView | null;
+  /** The other one would like to begin (again). */
+  wants: boolean;
+  /** Their game is newer (1) or older (-1) than this one. */
+  gap: number;
+  /** 0: you play. 1: you are next. */
+  place: number;
+}
+
+/** For strangers, and until you have chosen a name. Nothing that somebody has typed is ever shown to a stranger. */
+const NICKS = ['Net Ninja', 'Sir Slice', 'Topspin Tina', 'Loop Lucy', 'Backhand Bo', 'Paddle Pat', 'Chop Shop', 'Smash Gordon', 'Lob Zombie', 'Spin Doctor', 'Ace Venture', 'Bounce Bee', 'Rally Sally', 'Curve Carl', 'Drop Dora', 'Deuce Bruce'];
+const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+export const nick = (s: string) => NICKS[hash(s) % NICKS.length]!;
+const letters = (n: number, of: string) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => of[b % of.length]).join('');
+/** No letters that look alike. */
+const newCode = () => letters(8, 'abcdefghjkmnpqrstuvwxyz23456789');
+/** Lets this phone have its place back after a broken line or a reload. A random number, nothing about the player. */
+function key(): string { const K = 'pongerchamps-seat'; try { const k = localStorage.getItem(K); if (k && /^[a-f0-9]{32}$/.test(k)) return k; const n = letters(32, '0123456789abcdef'); localStorage.setItem(K, n); return n; } catch { return FALLBACK ??= letters(32, '0123456789abcdef'); } }
+let FALLBACK: string | undefined;
+export const codeFrom = (search: string) => { const c = new URLSearchParams(search).get('with')?.toLowerCase() ?? ''; return /^[a-z0-9]{6,16}$/.test(c) ? c : null; };
+
+export interface Host extends Omit<Hooks, 'news'> { /** Something to show has changed. */ news(): void; /** Somebody else is opposite now, or nobody. */ swapped(foe: PersonView | null, was: string | null): void }
+
+export class Club {
+  duel: Duel | null = null;
+  readonly kind: 'lobby' | 'random';
+  code: string | null;
+  private line: Meeting; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 };
+  private result: { pair: number; won: boolean } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false;
+
+  constructor(kind: 'lobby' | 'random', code: string | null, name: string, me: () => { look: string; hand: 1 | -1 }, host: Host) {
+    this.kind = kind; this.host = host; this.me = me; this.code = kind === 'lobby' ? code ?? newCode() : null;
+    this.view = { kind, state: 'connecting', link: this.code ? `${location.origin}${location.pathname}?with=${this.code}` : '', you: '', room: null, chat: [], name: name || nick(key()), foe: null, wants: false, gap: 0, place: 0 };
+    this.line = this.dial(code === null);
+  }
+  private dial(make: boolean): Meeting {
+    // Somebody who opened the lobby may open it again if the place has forgotten it in the meantime.
+    const l = new Meeting(() => (this.kind === 'random' && !this.code ? `${MEET}/queue/anybody${VERSION}?key=${key()}` : `${MEET}/${this.kind}/${this.code}?key=${key()}${make || this.kind === 'random' ? '&make=1' : ''}${this.kind === 'lobby' ? `&name=${encodeURIComponent(this.view.name)}` : ''}`));
+    l.onRoom = m => { if (l === this.line) this.room(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
+  }
+
+  get now(): ClubView { const d = this.duel; return { ...this.view, wants: !!d?.theirs, gap: d?.gap ?? 0 }; }
+  get foe() { return this.view.foe; }
+
+  private lineUp(up: boolean) { if (!up) { this.duel?.lost(); this.view.state = this.view.room || this.kind === 'random' ? 'offline' : 'connecting'; } this.host.news(); }
+
+  private room(m: FromRoom) {
+    const v = this.view;
+    switch (m.room) {
+      case 'looking': v.state = 'looking'; break;
+      case 'match': this.code = m.code; v.state = 'connecting'; this.aloneAt = performance.now(); this.line = this.dial(true); break;
+      case 'sorry': this.duel?.lost(); if (this.kind === 'random' && m.why !== 'elsewhere') return this.another(); v.state = m.why; this.swap(null); break;
+      case 'score': if (v.room && v.room.pair === m.pair) v.room = { ...v.room, score: m.score }; break;
+      case 'talk': v.chat = m.all ? m.chat : [...v.chat, ...m.chat].slice(-30); break;
+      case 'state': this.seats(m); break;
+    }
+    this.host.news();
+  }
+
+  private seats(r: RoomView) {
+    const v = this.view, i = r.people.findIndex(p => p.id === r.you), plays = i >= 0 && i < 2 && r.people.length > 1;
+    if (this.kind === 'random') r = { ...r, people: r.people.map(p => ({ ...p, name: nick(this.code! + p.id) })) };
+    v.room = r; v.you = r.you; v.place = Math.max(0, i - 1); v.state = this.kind === 'random' && !plays ? (this.pair >= 0 || v.state === 'left' ? 'left' : 'connecting') : 'open';
+    if (!plays) { this.pair = this.meet = -1; this.duel = null; return this.swap(null); }
+    const foe = r.people[1 - i]!; this.aloneAt = 0;
+    if (r.pair !== this.pair) { this.pair = r.pair; this.meet = -1; this.result = null; this.duel = new Duel(this.line, () => performance.now() / 1000, this.me(), this.host); this.swap(foe); } else v.foe = foe;
+    if (this.result && r.rest) this.result = null;
+    if (!foe.here) { if (this.duel!.other) this.duel!.lost(); } else if (r.meet !== this.meet) { this.meet = r.meet; this.duel!.joined(i as Side); if (this.result) this.tellResult(); }
+  }
+  private swap(foe: PersonView | null) { const was = this.view.foe?.name ?? null; this.view.foe = foe; if (foe || was) this.host.swapped(foe, was); }
+
+  // ---- what this phone reports ---------------------------------------------------------------------------------------
+
+  private tell(to: string, o: object = {}) { this.line.send({ to, pair: this.pair, ...o }); }
+  private tellResult() { if (this.result) this.tell('over', { won: this.result.won }); }
+  /** "Play" was tapped: the others see that it will begin. */
+  willing(on = true) { this.tell('ready', { on }); }
+  begun(score: readonly [number, number]) { this.tell('start'); this.scored(score); }
+  scored(s: readonly [number, number]) { if (this.view.room?.people[0]?.id === this.view.you) this.tell('score', { me: s[0], you: s[1] }); }
+  over(won: boolean) { this.result = { pair: this.pair, won }; this.tellResult(); }
+  chat(text: string) { this.line.send({ to: 'chat', text }); }
+  rename(name: string) { this.view.name = name || nick(key()); this.line.send({ to: 'name', name: this.view.name }); this.host.news(); }
+
+  /** Once per picture. */
+  beat() {
+    const d = this.duel, t = performance.now(); d?.beat();
+    if (d && d.silence > 6 && t - this.deafAt > 5000 && !document.hidden) { this.deafAt = t; this.tell('deaf'); }
+    // Paired up with somebody who never came.
+    if (this.kind === 'random' && this.aloneAt && t - this.aloneAt > 12000) this.another();
+  }
+  /** Looks for somebody else. */
+  another() { this.line.send({ to: 'leave' }); this.line.close(); this.code = null; this.aloneAt = 0; this.pair = this.meet = -1; this.duel = null; Object.assign(this.view, { state: 'connecting', room: null, foe: null, chat: [] }); if (!this.shut) this.line = this.dial(true); this.host.news(); }
+  leave() { this.shut = true; this.line.send({ to: 'leave' }); this.line.close(); this.duel = null; }
+}

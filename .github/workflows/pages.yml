@@ -17,7 +17,20 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      # The place where phones meet for online matches. Without the secret the game is built without that mode (docs/ONLINE.md).
+      - id: meet
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        shell: bash # stops when the deployment fails, although its output goes through tee
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "No CLOUDFLARE_API_TOKEN: the game is built without online matches."; exit 0; fi
+          npx --yes wrangler@4.177.0 deploy --config meet/wrangler.jsonc --var "ORIGINS:https://${GITHUB_REPOSITORY_OWNER,,}.github.io" | tee deploy.log
+          url=$(grep -oE 'https://pongerchamps-meet\.[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          [ -n "$url" ] || { echo "The meeting place has no address."; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - run: npm run build
+        env: { VITE_MEET: "${{ steps.meet.outputs.url }}" }
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }

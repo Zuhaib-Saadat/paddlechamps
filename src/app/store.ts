@@ -3,9 +3,10 @@ import { useSyncExternalStore } from 'react';
 import type { Side } from '../core/constants.ts';
 import type { Moves } from '../input/controls.ts';
 import type { Rival } from '../roster.ts';
+import type { ClubView } from './club.ts';
 import type { Best, Level } from './save.ts';
 
-export type Screen = 'boot' | 'title' | 'tour' | 'versus' | 'grip' | 'play' | 'result';
+export type Screen = 'boot' | 'title' | 'tour' | 'online' | 'lobby' | 'versus' | 'grip' | 'play' | 'result';
 export type Tone = 'gold' | 'green' | 'blue' | 'orange' | 'red' | 'white';
 /** A word that pops up next to the ball. */
 export interface Call { id: number; x: number; y: number; text: string; sub?: string; tone: Tone; big?: boolean }
@@ -25,17 +26,21 @@ export interface RunView {
 export interface RunResult { score: number; before: number; record: boolean; returns: number; streak: number; mult: number; beaten: number; place: string; best: Best; level: Level; news: { returns: boolean; streak: boolean; mult: boolean; beaten: boolean } }
 export interface Result {
   run: RunResult | null;
-  won: boolean; mode: 'match' | 'rally' | 'lesson'; score: [number, number]; stars: number; newStars: boolean; unlocked: Rival | null; racket: Rival | null;
+  won: boolean; mode: 'match' | 'rally' | 'lesson' | 'friend'; score: [number, number]; stars: number; newStars: boolean; unlocked: Rival | null; racket: Rival | null;
   perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number;
 }
+/** What a match against somebody else is waiting for. */
+export type Wait = 'grip' | 'them' | 'pause' | 'line' | 'theirline' | 'version';
 export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'shots' | 'log' | 'second' | 'advert' | null;
-  mode: 'demo' | 'match' | 'rally' | 'lesson';
+  mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend';
+  /** Playing online: the lobby, and while a match is held up, why. */
+  club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number;
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', club: null, wait: null, trip: 0, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();
