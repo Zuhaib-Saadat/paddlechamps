@@ -141,6 +141,8 @@ export class Sound {
   full() { this.bell(24, 0.07); }
   flip(at = 0) { for (const d of [0, 0.055, 0.1]) this.hiss('bandpass', 1900 - d * 6000, 900, 1.2, 0.034, 0.4, { at: at + d }); }
   click(kind: 'yes' | 'no' | 'soft' = 'yes') { if (kind === 'yes') { this.tone('triangle', 620, 930, 0.06, 0.2); this.tone('sine', 1240, 1400, 0.05, 0.07, { at: 0.03 }); } else if (kind === 'no') this.tone('triangle', 520, 340, 0.08, 0.17); else this.tone('sine', 900, 1000, 0.03, 0.09); }
+  /** A friend in the stands says or throws something. Soft: whoever plays has to hear the ball. */
+  pop() { if (this.c) this.tone('sine', 520, 980, 0.07, 0.11); }
   star(i: number) { this.bell(12 + i * 4, 0.16, 0, 0.6); }
   spot() { this.bell(16, 0.12); this.bell(19, 0.1, 0.07); }
 }

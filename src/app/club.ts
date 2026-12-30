@@ -32,14 +32,16 @@ function key(): string { const K = 'pongerchamps-seat'; try { const k = localSto
 let FALLBACK: string | undefined;
 export const codeFrom = (search: string) => { const c = new URLSearchParams(search).get('with')?.toLowerCase() ?? ''; return /^[a-z0-9]{6,16}$/.test(c) ? c : null; };
 
-export interface Host extends Omit<Hooks, 'news'> { /** Something to show has changed. */ news(): void; /** Somebody else is opposite now, or nobody. */ swapped(foe: PersonView | null, was: string | null): void }
+export interface Host extends Omit<Hooks, 'news'> { /** Something to show has changed. */ news(): void; /** Somebody else is opposite now, or nobody. */ swapped(foe: PersonView | null, was: string | null): void;
+  /** Somebody has just written something. */ said(line: Talk): void; /** Somebody in the stands has thrown an emoji. */ thrown(from: string, what: number): void;
+  /** For those who watch: what one of the two players has told the other one. */ seen(by: Side, m: unknown): void }
 
 export class Club {
   duel: Duel | null = null;
   readonly kind: 'lobby' | 'random';
   code: string | null;
   private line: Meeting; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 };
-  private result: { pair: number; won: boolean } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false;
+  private result: { pair: number; won: boolean } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false; private looking = false;
 
   constructor(kind: 'lobby' | 'random', code: string | null, name: string, me: () => { look: string; hand: 1 | -1 }, host: Host) {
     this.kind = kind; this.host = host; this.me = me; this.code = kind === 'lobby' ? code ?? newCode() : null;
@@ -49,22 +51,27 @@ export class Club {
   private dial(make: boolean): Meeting {
     // Somebody who opened the lobby may open it again if the place has forgotten it in the meantime.
     const l = new Meeting(() => (this.kind === 'random' && !this.code ? `${MEET}/queue/anybody${VERSION}?key=${key()}` : `${MEET}/${this.kind}/${this.code}?key=${key()}${make || this.kind === 'random' ? '&make=1' : ''}${this.kind === 'lobby' ? `&name=${encodeURIComponent(this.view.name)}` : ''}`));
-    l.onRoom = m => { if (l === this.line) this.room(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
+    l.onRoom = m => { if (l === this.line) this.told(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
   }
 
   get now(): ClubView { const d = this.duel; return { ...this.view, wants: !!d?.theirs, gap: d?.gap ?? 0 }; }
   get foe() { return this.view.foe; }
+  get room() { return this.view.room; }
+  get state() { return this.view.state; }
+  get place() { return this.view.place; }
 
-  private lineUp(up: boolean) { if (!up) { this.duel?.lost(); this.view.state = this.view.room || this.kind === 'random' ? 'offline' : 'connecting'; } this.host.news(); }
+  private lineUp(up: boolean) { if (up && this.looking) this.line.send({ to: 'watch', on: true }); if (!up) { this.duel?.lost(); this.view.state = this.view.room || this.kind === 'random' ? 'offline' : 'connecting'; } this.host.news(); }
 
-  private room(m: FromRoom) {
+  private told(m: FromRoom) {
     const v = this.view;
     switch (m.room) {
       case 'looking': v.state = 'looking'; break;
       case 'match': this.code = m.code; v.state = 'connecting'; this.aloneAt = performance.now(); this.line = this.dial(true); break;
       case 'sorry': this.duel?.lost(); if (this.kind === 'random' && m.why !== 'elsewhere') return this.another(); v.state = m.why; this.swap(null); break;
       case 'score': if (v.room && v.room.pair === m.pair) v.room = { ...v.room, score: m.score }; break;
-      case 'talk': v.chat = m.all ? m.chat : [...v.chat, ...m.chat].slice(-30); break;
+      case 'talk': v.chat = m.all ? m.chat : [...v.chat, ...m.chat].slice(-30); if (!m.all) m.chat.forEach(l => this.host.said(l)); break;
+      case 'thrown': if (m.from !== v.you) this.host.thrown(m.from, m.what); return;
+      case 'seen': return this.host.seen(m.by, m.m);
       case 'state': this.seats(m); break;
     }
     this.host.news();
@@ -88,9 +95,12 @@ export class Club {
   private tellResult() { if (this.result) this.tell('over', { won: this.result.won }); }
   /** "Play" was tapped: the others see that it will begin. */
   willing(on = true) { this.tell('ready', { on }); }
-  begun(score: readonly [number, number]) { this.tell('start'); this.scored(score); }
+  begun(score: readonly [number, number], first: Side) { this.tell('start', { first, ...this.me() }); this.scored(score); }
   scored(s: readonly [number, number]) { if (this.view.room?.people[0]?.id === this.view.you) this.tell('score', { me: s[0], you: s[1] }); }
   over(won: boolean) { this.result = { pair: this.pair, won }; this.tellResult(); }
+  /** Sits down in the stands, or gets up again. */
+  watch(on: boolean) { this.looking = on; this.line.send({ to: 'watch', on }); }
+  throw(what: number) { this.line.send({ to: 'throw', what }); }
   chat(text: string) { this.line.send({ to: 'chat', text }); }
   rename(name: string) { this.view.name = name || nick(key()); this.line.send({ to: 'name', name: this.view.name }); this.host.news(); }
 

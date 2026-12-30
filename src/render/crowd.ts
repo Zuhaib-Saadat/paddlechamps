@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/math.ts';
 import { ball, cone, merge, paint, vinyl } from './shape.ts';
 
-export interface Fan { x: number; y: number; z: number; size?: number; shirt?: string; skin?: string; hair?: string }
+export interface Fan { x: number; y: number; z: number; size?: number; shirt?: string; skin?: string; hair?: string; /** Watches, but never jumps: the umpire. */ calm?: boolean }
 const SKINS = ['#f3c6a5', '#e5a97c', '#c98a5e', '#9a6138', '#6f4326', '#fbd3b6'], HAIRS = ['#2c1c17', '#5a3422', '#8c5a30', '#d9a441', '#1d1a24', '#b5472a', '#8f8a94', '#3a2a22', '#6b3f24'];
 const pick = (l: readonly string[], i: number) => l[Math.floor(Math.abs(Math.sin(i * 91.7) * 9973)) % l.length]!;
 
@@ -11,14 +11,14 @@ const FURS = [['#d9793a', '#fff1df'], ['#8a5a3a', '#e8c9a0'], ['#9aa0aa', '#f1f1
 
 export class Crowd {
   readonly root = new THREE.Group();
-  private fans: (Fan & { yaw: number; wild: number; lag: number })[];
+  private fans: (Fan & { yaw: number; wild: number; lag: number; /** Excited for reasons of their own. */ own: number; out: boolean })[];
   private body: THREE.InstancedMesh; private head: THREE.InstancedMesh; private hair: THREE.InstancedMesh; private arms: THREE.InstancedMesh;
   private energy = 0;
   private t = 0;
 
   constructor(fans: Fan[], o: { colors: string[]; critters?: boolean }) {
     const n = fans.length, mat = vinyl({ roughness: 0.75, rim: 0.22 });
-    this.fans = fans.map((f, i) => ({ ...f, yaw: 0, wild: 0.6 + 0.7 * Math.abs(Math.sin(i * 12.9)), lag: 5 + 6 * Math.abs(Math.sin(i * 7.7)) }));
+    this.fans = fans.map((f, i) => ({ ...f, yaw: 0, own: 0, out: false, wild: 0.6 + 0.7 * Math.abs(Math.sin(i * 12.9)), lag: 5 + 6 * Math.abs(Math.sin(i * 7.7)) }));
     const body = paint(new THREE.LatheGeometry([[0.001, 0], [0.13, 0.01], [0.156, 0.09], [0.15, 0.19], [0.118, 0.28], [0.06, 0.34], [0.001, 0.35]].map(p => new THREE.Vector2(p[0], p[1])), 12), '#fff');
     const eyes = [-1, 1].map(s => paint(ball(0.024, 6, 4), '#241a26', [s * 0.066, 0.02, -0.162], [0.8, 1.15, 0.6]));
     const head = o.critters
@@ -37,13 +37,24 @@ export class Crowd {
     });
   }
 
+  /** Single ones, for friends with a seat of their own. */
+  show(i: number, on: boolean) { this.fans[i]!.out = !on; }
+  hop(i: number, k: number) { this.fans[i]!.own = k; }
+  dress(i: number, o: { shirt: string; skin: string; hair: string }) {
+    this.body.setColorAt(i, C.set(o.shirt)); this.head.setColorAt(i, C.set(o.skin)); this.hair.setColorAt(i, C.set(o.hair)); for (const s of [0, 1]) this.arms.setColorAt(i * 2 + s, C.set(o.skin));
+    for (const m of [this.body, this.head, this.hair, this.arms]) m.instanceColor!.needsUpdate = true;
+  }
+  /** Those right behind the fence make room for somebody else, or come back. */
+  part(on: boolean) { for (const f of this.fans) if (f.z < -3.4 && f.z > -4.1 && Math.abs(f.x) < 3.2) f.out = on; }
+
   /** k 0..1: something exciting happened. */
   cheer(k: number) { this.energy = Math.max(this.energy, k); }
 
   update(dt: number, ballX: number, ballZ: number, tension: number) {
     this.t += dt; this.energy *= Math.exp(-dt * 0.9); if (this.energy < 0.02) this.energy = 0;
     this.fans.forEach((f, i) => {
-      const e = clamp(this.energy * f.wild), beat = this.t * (6.5 + f.lag * 0.35) + i * 1.7, up = e > 0.06 ? Math.abs(Math.sin(beat)) * 0.16 * e : Math.sin(this.t * 1.7 + i) * 0.006 * (1 + 2 * tension), s = f.size ?? 1;
+      if (f.own > 0) f.own = Math.max(0, f.own - dt * 0.9);
+      const e = f.calm ? 0 : clamp(Math.max(this.energy, f.own) * f.wild), beat = this.t * (6.5 + f.lag * 0.35) + i * 1.7, up = e > 0.06 ? Math.abs(Math.sin(beat)) * 0.16 * e : Math.sin(this.t * 1.7 + i) * 0.006 * (1 + 2 * tension), s = f.out ? 0 : f.size ?? 1;
       const want = clamp(-Math.atan2(ballX - f.x, -(ballZ - f.z)), -9, 9), mid = -Math.atan2(-f.x, f.z); // bodies look at the table, heads at the ball
       let d = want - f.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); f.yaw += d * Math.min(1, dt * f.lag);
       E.set(0, mid, Math.sin(beat * 0.5) * 0.1 * e); Q.setFromEuler(E); this.body.setMatrixAt(i, M.compose(P.set(f.x, f.y + up, f.z), Q, S.set(s, s, s)));

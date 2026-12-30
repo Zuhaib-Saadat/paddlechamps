@@ -2,10 +2,10 @@
 // cut it while the player is in another app sending the invitation.
 import type { Link } from './link.ts';
 
-export interface PersonView { id: string; name: string; here: boolean; ready: boolean; wins: number }
-export interface RoomView { kind: 'lobby' | 'random'; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; people: PersonView[] }
+export interface PersonView { id: string; name: string; here: boolean; ready: boolean; wins: number; /** Their racket and their hand, as soon as they have played. */ look: string; hand: 1 | -1 }
+export interface RoomView { kind: 'lobby' | 'random'; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; /** Who served first in the running match. */ first: 0 | 1; /** Goes up whenever play begins or goes on after a stop. */ go: number; people: PersonView[] }
 export interface Talk { from: string; name: string; text: string }
-export type FromRoom = ({ room: 'state' } & RoomView) | { room: 'score'; pair: number; score: [number, number] } | { room: 'talk'; all: boolean; chat: Talk[] } | { room: 'match'; code: string } | { room: 'looking' } | { room: 'sorry'; why: 'gone' | 'full' | 'elsewhere' };
+export type FromRoom = ({ room: 'state' } & RoomView) | { room: 'score'; pair: number; score: [number, number] } | { room: 'talk'; all: boolean; chat: Talk[] } | { room: 'match'; code: string } | { room: 'looking' } | { room: 'seen'; by: 0 | 1; m: unknown } | { room: 'thrown'; from: string; what: number } | { room: 'sorry'; why: 'gone' | 'full' | 'elsewhere' };
 
 const PULSE = '.', EVERY = 2000, DEAF = 6500;
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null, str = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : ''), int = (x: unknown) => (Number.isInteger(x) && Math.abs(x as number) < 1e9 ? (x as number) : 0);
@@ -15,10 +15,12 @@ const two = (x: unknown): [number, number] => (Array.isArray(x) ? [int(x[0]), in
 export function hear(m: unknown): FromRoom | null {
   if (!obj(m)) return null;
   switch (m.room) {
-    case 'state': { const s = obj(m.streak) ? m.streak : {}; if (!Array.isArray(m.people)) return null; return { room: 'state', kind: m.kind === 'random' ? 'random' : 'lobby', you: str(m.you, 20), pair: int(m.pair), meet: int(m.meet), rest: m.rest === true, started: m.started === true, streak: { id: str(s.id, 20), n: int(s.n) }, score: two(m.score), people: m.people.slice(0, 20).filter(obj).map(p => ({ id: str(p.id, 20), name: str(p.name, 20) || 'Player', here: p.here === true, ready: p.ready === true, wins: int(p.wins) })) }; }
+    case 'state': { const s = obj(m.streak) ? m.streak : {}; if (!Array.isArray(m.people)) return null; return { room: 'state', kind: m.kind === 'random' ? 'random' : 'lobby', you: str(m.you, 20), pair: int(m.pair), meet: int(m.meet), rest: m.rest === true, started: m.started === true, streak: { id: str(s.id, 20), n: int(s.n) }, score: two(m.score), first: m.first === 1 ? 1 : 0, go: int(m.go), people: m.people.slice(0, 20).filter(obj).map(p => ({ id: str(p.id, 20), name: str(p.name, 20) || 'Player', here: p.here === true, ready: p.ready === true, wins: int(p.wins), look: str(p.look, 20), hand: p.hand === -1 ? -1 as const : 1 as const })) }; }
     case 'score': return { room: 'score', pair: int(m.pair), score: two(m.score) };
     case 'talk': return Array.isArray(m.chat) ? { room: 'talk', all: m.all === true, chat: m.chat.slice(-30).filter(obj).map(c => ({ from: str(c.from, 20), name: str(c.name, 20), text: str(c.text, 140) })) } : null;
     case 'match': return typeof m.code === 'string' && /^[a-z0-9]{6,16}$/.test(m.code) ? { room: 'match', code: m.code } : null;
+    case 'seen': return { room: 'seen', by: m.by === 1 ? 1 : 0, m: m.m };
+    case 'thrown': return { room: 'thrown', from: str(m.from, 20), what: int(m.what) };
     case 'looking': return { room: 'looking' };
     case 'sorry': return { room: 'sorry', why: m.why === 'full' ? 'full' : m.why === 'elsewhere' ? 'elsewhere' : 'gone' };
     default: return null;

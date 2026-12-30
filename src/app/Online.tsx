@@ -1,15 +1,16 @@
 // Everything about playing against real people: friends in a lobby, or somebody unknown.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
 import { Btn, Face, Flip, type P } from './App.tsx';
 import type { ClubView } from './club.ts';
 import { Back, Ball, Crown } from './icons.tsx';
-import { useUi, type Result, type Wait } from './store.ts';
+import { useUi, type Bubble, type Result, type Wait } from './store.ts';
 
 export function Online({ game }: P) {
   return <div className="screen meet"><header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>Play online</h2></header>
     <div className="choice">
-      <Btn kind="main" onClick={() => game.enterLobby()}><b>Lobby with friends</b><small>Send a link. The winner stays, the others wait and chat</small></Btn>
+      <Btn kind="main" onClick={() => game.enterLobby()}><b>Lobby with friends</b><small>Send a link. The winner stays, the others watch and chat</small></Btn>
       <Btn onClick={() => game.findAnybody()}><b>Random opponent</b><small>Whoever is looking for a match right now</small></Btn>
       {!game.saved.learned && <Btn onClick={() => void game.play('lesson')}><b>Learn to play first</b><small>Three minutes</small></Btn>}
     </div></div>;
@@ -57,10 +58,12 @@ function Friends({ game, c }: P & { c: ClubView }) {
       <Chat game={game} c={c} />
       {c.place > 0 && <p className="turn">{c.place === 1 ? 'You are next. The loser makes room for you' : `${c.place - 1} before you`}</p>}
       {sent && <p className="turn">{sent}</p>}
-      <div className="row"><Btn kind={c.foe ? '' : 'main'} onClick={() => void invite()} disabled={!r}><b>{alone ? 'Invite friends' : 'Invite'}</b></Btn>{c.foe && (c.foe.here ? <PlayBtn game={game} c={c} /> : <p className="turn">{c.foe.name} is away for a moment</p>)}</div>
+      <div className="row"><Btn kind={c.foe || c.place > 0 ? '' : 'main'} onClick={() => void invite()} disabled={!r}><b>{alone ? 'Invite friends' : 'Invite'}</b></Btn>{c.place > 0 && <WatchBtn game={game} c={c} />}{c.foe && (c.foe.here ? <PlayBtn game={game} c={c} /> : <p className="turn">{c.foe.name} is away for a moment</p>)}</div>
     </>}
   </>;
 }
+
+const WatchBtn = ({ game, c }: P & { c: ClubView }) => { const [a, b] = c.room?.people ?? []; return <Btn kind="main go" onClick={() => game.watch()}><b>Watch</b><small>{a && b ? `${a.name} against ${b.name}` : ''}</small></Btn>; };
 
 function Name({ game, c }: P & { c: ClubView }) {
   const [v, set] = useState(c.name), done = () => { if (v.trim() !== c.name) game.rename(v); if (!v.trim()) set(game.ui.get().club?.name ?? ''); };
@@ -68,11 +71,38 @@ function Name({ game, c }: P & { c: ClubView }) {
 }
 
 function Chat({ game, c }: P & { c: ClubView }) {
-  const [v, set] = useState(''), end = useRef<HTMLDivElement>(null), n = c.chat.length, last = c.chat[n - 1]?.text;
+  const end = useRef<HTMLDivElement>(null), n = c.chat.length, last = c.chat[n - 1]?.text;
   useEffect(() => { const e = end.current; if (e) e.scrollTop = e.scrollHeight; }, [n, last]);
-  const send = (e: FormEvent) => { e.preventDefault(); const t = v.trim(); if (!t) return; game.chat(t); set(''); };
   return <div className="chat"><div className="said" ref={end} data-scroll aria-live="polite">{n === 0 && <p className="none">Say hello!</p>}{c.chat.map((m, i) => <p key={i} className={m.from === c.you ? 'mine' : ''}><b>{m.name}</b>{m.text}</p>)}</div>
-    <form onSubmit={send}><input value={v} maxLength={120} placeholder="Message" aria-label="Message" autoComplete="off" enterKeyHint="send" onChange={e => set(e.target.value)} /><button type="submit" className="btn send" disabled={!v.trim()}><b>Send</b></button></form></div>;
+    <Say game={game} /></div>;
+}
+function Say({ game }: P) {
+  const [v, set] = useState(''), send = (e: FormEvent) => { e.preventDefault(); const t = v.trim(); if (!t) return; game.chat(t); set(''); };
+  return <form className="say" onSubmit={send}><input value={v} maxLength={120} placeholder="Message" aria-label="Message" autoComplete="off" enterKeyHint="send" onChange={e => set(e.target.value)} /><button type="submit" className="btn send" disabled={!v.trim()}><b>Send</b></button></form>;
+}
+
+/** What a friend in the stands says, above their head. It never reaches down to the table. */
+export function Speech({ game, b }: P & { b: Bubble }) {
+  const el = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const e = el.current!, board = e.parentElement?.querySelector<HTMLElement>('.board'), tall = document.documentElement.dataset.shape === 'tall';
+    // Upright it stays below the score, in a wide window beside it.
+    if (board) { e.dataset.top = String(tall ? board.offsetTop + board.offsetHeight + 3 : 6); e.dataset.left = String(tall ? 0 : board.offsetLeft + board.offsetWidth); } return game.pin(e, b.who); }, [game, b.who]);
+  return <div className="speech" ref={el} role="status" style={{ '--c': b.color } as React.CSSProperties}><div><span><b>{b.name}</b>{b.text}</span></div></div>;
+}
+function You({ game, id }: P & { id: string }) { const el = useRef<HTMLDivElement>(null); useLayoutEffect(() => game.pin(el.current!, id), [game, id]); return <div className="tagged" ref={el}>You</div>; }
+
+/** The match of two others, seen from the stands. */
+export function Stands({ game }: P) {
+  const { club: c, pair, score, server, rally, banner, note, bubble } = useUi(game.ui, u => u); if (!c?.room) return null;
+  return <div className="hud stands">
+    <div className="board"><span className="you">{server === 0 && <Ball />}<b>{pair[0]}</b></span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them"><b>{pair[1]}</b>{server === 1 && <Ball />}</span></div>
+    <div className="corner"><Btn kind="round small" label="Back to the lobby" onClick={() => game.standUp()}><Back /></Btn></div>
+    {rally >= 4 && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
+    {bubble ? <Speech key={bubble.id} game={game} b={bubble} /> : c.place > 0 && <You key={c.you} game={game} id={c.you} />}
+    {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''}`} role="status"><b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
+    {note && <div className="note">{note}</div>}
+    <div className="rail">{c.place > 0 && <p>{c.place === 1 ? 'You are next' : `${c.place - 1} before you`}</p>}
+      <div className="throw" role="group" aria-label="Throw an emoji">{EMOJI.map((e, i) => <button type="button" key={e} aria-label={`Throw ${e}`} onClick={() => game.throw(i)}>{e}</button>)}</div><Say game={game} /></div>
+  </div>;
 }
 
 /** Over the court, while the match cannot go on. */
@@ -90,8 +120,8 @@ export function OnlineResult({ game, r, who }: P & { r: Result; who: Rival }) {
     <div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{me && me.wins > 0 && <span className="wins"><Crown />{me.wins}{run > 1 && <small>{run} in a row</small>}</span>}</div>
     <div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}</b>{c?.state === 'left' ? 'Had to go. Good game!' : foe && same && c?.wants ? 'Again!' : 'Good game!'}</blockquote></div>
     <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    {!foe && c?.kind === 'lobby' && c.place > 0 && <p className="job">{c.place === 1 ? 'You are next again.' : `${c.place - 1} before you.`} Watch the score and chat in the lobby.</p>}
+    {!foe && c?.kind === 'lobby' && c.place > 0 && <p className="job">{c.place === 1 ? 'You are next again.' : `${c.place - 1} before you.`}</p>}
     <div className="row">{c?.kind === 'lobby' ? <Btn kind="round" label="To the lobby" onClick={() => game.toLobby()}><Back /></Btn> : <Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn>}
-      {foe ? <Btn kind="main" onClick={() => void game.play('friend', true)}><b>{same ? 'Rematch' : `Next: ${foe.name}`}</b></Btn> : c?.kind === 'lobby' ? <Btn kind="main" onClick={() => game.toLobby()}><b>To the lobby</b></Btn> : <Btn kind="main" onClick={() => game.another()}><b>Find another</b></Btn>}
+      {foe ? <Btn kind="main" onClick={() => void game.play('friend', true)}><b>{same ? 'Rematch' : `Next: ${foe.name}`}</b></Btn> : c?.kind === 'lobby' ? (c.place > 0 ? <WatchBtn game={game} c={c} /> : <Btn kind="main" onClick={() => game.toLobby()}><b>To the lobby</b></Btn>) : <Btn kind="main" onClick={() => game.another()}><b>Find another</b></Btn>}
     </div></div></div>;
 }

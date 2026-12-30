@@ -16,6 +16,8 @@ export interface Arena {
   /** ball: where it is. tension: 0..1 how long the rally already is. beat: seconds, runs with the music. */
   update(dt: number, ballX: number, ballZ: number, tension: number, beat: number): void;
   cheer(k: number): void;
+  /** The first row at the back makes room for friends, or comes back. */
+  part(on: boolean): void;
   score(a: number, b: number): void;
   /** Evening: lamps on, sunbeams off. The light itself comes from places.ts. */
   dusk(on: boolean): void;
@@ -29,7 +31,7 @@ class Build {
   root = new THREE.Group();
   solid: G[] = [];
   crowd: Crowd | null = null;
-  moving: ((dt: number, t: number, tension: number, beat: number) => void)[] = [];
+  moving: ((dt: number, t: number, tension: number, beat: number, ballX: number, ballZ: number) => void)[] = [];
   /** Only there by day, or only in the evening. */
   day: THREE.Object3D[] = []; night: THREE.Object3D[] = []; dusky: ((on: boolean) => void)[] = [];
   private junk: { dispose(): void }[] = [];
@@ -52,7 +54,13 @@ class Build {
     const pools = this.mesh(merge(at.map(p => new THREE.PlaneGeometry(pool, pool).rotateX(-Math.PI / 2).translate(p[0], 0.024, p[2]))), new THREE.MeshBasicMaterial({ map: glow, color, transparent: true, depthWrite: false, opacity: o.strength ?? 0.5, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { receive: false, order: 1 });
     this.night.push(bulbs, pools); return bulbs;
   }
-  seat(fans: Fan[], colors: string[], critters = false) { this.crowd = new Crowd(fans, { colors, critters }); this.root.add(this.crowd.root); }
+  private people: { fans: Fan[]; colors: string[]; critters: boolean } | null = null;
+  seat(fans: Fan[], colors: string[], critters = false) { this.people = { fans, colors, critters }; }
+  /** The umpire sits with the crowd, so that all of them are drawn together. */
+  sit(umpire: Fan, critter: boolean) {
+    const p = this.people; if (p && p.critters === critter) p.fans = [...p.fans, umpire]; else { const alone = new Crowd([umpire], { colors: ['#ffffff'], critters: critter }); this.root.add(alone.root); this.keep(alone); this.moving.push((dt, _t, _k, _b, x, z) => alone.update(dt, x, z, 0)); }
+    if (p) { this.crowd = new Crowd(p.fans, p); this.root.add(this.crowd.root); }
+  }
 
   done(o: Pick<Arena, 'name' | 'title' | 'light' | 'table' | 'dust'> & { umpire: { shirt: string; hat?: string; critter?: boolean } }): Arena {
     const board = umpire(this, o.umpire);
@@ -60,8 +68,8 @@ class Build {
     let t = 0; const { crowd, moving, junk, root, day, night, dusky } = this, dusk = (on: boolean) => { for (const m of day) m.visible = !on; for (const m of night) m.visible = on; for (const f of dusky) f(on); }; dusk(false);
     return {
       ...o, root,
-      update(dt, bx, bz, tension, beat) { t += dt; crowd?.update(dt, bx, bz, tension); board.look(dt, bx, bz); for (const f of moving) f(dt, t, tension, beat); },
-      cheer(k) { crowd?.cheer(k); }, score: board.score, dusk,
+      update(dt, bx, bz, tension, beat) { t += dt; crowd?.update(dt, bx, bz, tension); for (const f of moving) f(dt, t, tension, beat, bx, bz); },
+      cheer(k) { crowd?.cheer(k); }, part(on) { crowd?.part(on); }, score: board.score, dusk,
       dispose() { crowd?.dispose(); for (const j of junk) j.dispose(); root.removeFromParent(); },
     };
   }
@@ -80,9 +88,9 @@ function umpire(b: Build, o: { shirt: string; hat?: string; critter?: boolean })
   score(0, 0);
   const board = b.mesh(new THREE.PlaneGeometry(0.66, 0.33), new THREE.MeshStandardMaterial({ map, roughness: 0.6 }), { at: [x + 0.12, 0.74, z + 0.06] }); board.rotation.set(-0.5, 0.38, 0, 'YXZ');
   const plate = b.mesh(paint(box(0.7, 0.37, 0.05, 0.02), '#20242f', [0, 0, -0.028]), vinyl(), { cast: true }); plate.position.copy(board.position); plate.rotation.copy(board.rotation);
-  const who = new Crowd([{ x: x - 0.55, y: 0.36, z, size: 1.08, shirt: o.shirt, ...(o.critter ? {} : { skin: '#e5a97c', hair: o.hat ?? '#d8d8dc' }) }], { colors: [o.shirt], ...(o.critter ? { critters: true } : {}) });
-  b.root.add(who.root); b.keep(who); b.add(paint(tube(0.05, 0.16, 0.36, 12), '#39507a', [x - 0.55, 0.18, z]));
-  return { score, look: (dt: number, bx: number, bz: number) => who.update(dt, bx, bz, 0) };
+  b.sit({ x: x - 0.55, y: 0.36, z, size: 1.08, shirt: o.shirt, calm: true, ...(o.critter ? {} : { skin: '#e5a97c', hair: o.hat ?? '#d8d8dc' }) }, !!o.critter);
+  b.add(paint(tube(0.05, 0.16, 0.36, 12), '#39507a', [x - 0.55, 0.18, z]));
+  return { score };
 }
 
 /** Low fence panels around the court, with writing. */

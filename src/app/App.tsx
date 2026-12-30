@@ -5,7 +5,7 @@ import { heat } from '../core/heat.ts';
 import { points, type Game } from '../game.ts';
 import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
-import { Online, Lobby, OnlineResult, Waiting } from './Online.tsx';
+import { Online, Lobby, OnlineResult, Speech, Stands, Waiting } from './Online.tsx';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
@@ -23,6 +23,7 @@ export function App({ game }: P) {
     {screen === 'tour' && <Tour game={game} />}
     {screen === 'online' && <Online game={game} />}
     {screen === 'lobby' && <Lobby game={game} />}
+    {screen === 'watch' && <Stands game={game} />}
     {screen === 'versus' && <Versus game={game} />}
     {(screen === 'play' || screen === 'grip') && <Hud game={game} />}
     {screen === 'grip' && !panel && <Grip game={game} />}
@@ -130,6 +131,7 @@ function Hud({ game }: P) {
     {rally >= 4 && (mode === 'match' || mode === 'friend') && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
     {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
     {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
+    {u.bubble && <Speech key={u.bubble.id} game={game} b={u.bubble} />}
     {zone && !u.panel && <Zone nudge={zone === 'nudge'} stick={u.moves === 'stick'} />}
     {hint && zone !== 'nudge' && <div className="hint">{hint}</div>}
     {u.moves === 'stick' && !u.panel && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}

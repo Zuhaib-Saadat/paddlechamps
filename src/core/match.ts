@@ -110,8 +110,8 @@ export class Match {
   readonly relay: boolean;
   /** Set for lessons: this side always serves. */
   onlyServer: Side | null;
-  /** Online: this side is played on another phone. Its hits, and the fate of every ball that flies to it, are decided there. */
-  remote: Side | null = null;
+  /** Online: this side is played on another phone, or both are when somebody only watches. Its hits, and the fate of every ball that flies to it, are decided there. */
+  remote: Side | 'both' | null = null;
   /** Online: the speed of a ball on its way to the other phone. Slowed a little, so that the answer is back when it arrives. */
   away = 1;
   private bounced = 0;
@@ -240,7 +240,8 @@ export class Match {
 
   private get rest() { return this.relay ? RELAY.rest : BREAK; }
   /** The ball flies to somebody on another phone. */
-  private get elsewhere() { return this.remote !== null && this.receiver === this.remote; }
+  private get elsewhere() { const r = this.receiver; return r !== null && this.far(r); }
+  private far(side: Side) { return this.remote === 'both' || this.remote === side; }
 
   /** Runs legs and winds up. A small push of help brings the feet the last bit to the ball. */
   private walk(p: Player) {
@@ -276,7 +277,7 @@ export class Match {
     const sw = p.swing;
     if (!sw || sw.done || this.t < sw.contact) return;
     sw.done = true;
-    if (p.side === this.remote) return;
+    if (this.far(p.side)) return;
     const inc = this.incoming[p.side];
     if (this.phase !== 'rally' || this.receiver !== p.side || !inc) return;
     const f = facing(p.side), bx = this.ball.x * f, bz = this.ball.z * f;
@@ -344,7 +345,7 @@ export class Match {
     const s = samples[at]!, x = s.x * f, z = s.z * f; if (s.t - this.t < LOCK) this.locked = at;
     const dx = Math.abs(x - p.x), dz = z - (p.z - BODY.front);
     this.incoming[r] = {
-      t: r === this.remote ? this.hitT + (s.t - this.hitT) / this.away : s.t, x, y: s.y, z, speed: Math.sqrt(s.vx ** 2 + s.vz ** 2),
+      t: this.far(r) ? this.hitT + (s.t - this.hitT) / this.away : s.t, x, y: s.y, z, speed: Math.sqrt(s.vx ** 2 + s.vz ** 2),
       stretch: span(dx, BODY.comfy, BODY.reach), reach: dx <= BODY.reach && dz >= -BODY.lunge - p.over && dz <= BODY.lunge && s.y <= BODY.jump && s.y >= 0.45,
       high: s.y >= HOLD.smashY, tall: falls || top > HIGH, falls, bounceT: first.t, bounceX: first.touch.x * f, bounceZ: first.touch.z * f,
     };
@@ -387,7 +388,7 @@ export class Match {
   private stepServe() {
     const p = this.players[this.server], sw = p.swing;
     this.holdBall();
-    if (this.tossT === null || this.server === this.remote) return;
+    if (this.tossT === null || this.far(this.server)) return;
     if (this.queued && this.t >= this.tossT + TOSS.best - LEAD) { this.emit({ type: 'swing', side: p.side, shot: 'serve', charge: 0 }); this.queued = null; }
     if (sw && !sw.done && this.t >= sw.contact) return this.serve(p, sw);
     // Nobody hit it: it is caught again. No harm done.
@@ -473,12 +474,14 @@ export class Match {
 
   // ---- what the other phone says -----------------------------------------------------------------------------------
 
-  /** Everything here is in the other player's own frame, just as they see it. */
-  hears(m: { k: 'toss' | 'catch' | 'let' } | { k: 'pose'; x: number; z: number; charge: number } | { k: 'hit'; ball: Ball; shot: ShotKind; grade: Grade; charge: number; stretch: number; rally: number; more: boolean } | { k: 'miss'; why: 'early' | 'late' | 'reach' } | { k: 'point'; mine: boolean; why: PointWhy }) {
-    const side = this.remote; if (side === null || this.phase === 'over') return;
+  /** Everything here is in the frame of the player who says it, just as they see it. `from`: who that is, when both are far away. */
+  hears(m: { k: 'toss' | 'catch' | 'let' } | { k: 'pose'; x: number; z: number; charge: number } | { k: 'hit'; ball: Ball; shot: ShotKind; grade: Grade; charge: number; stretch: number; rally: number; more: boolean } | { k: 'miss'; why: 'early' | 'late' | 'reach' } | { k: 'point'; mine: boolean; why: PointWhy }, from: Side | null = this.remote === 'both' ? null : this.remote) {
+    const side = from; if (side === null || !this.far(side) || this.phase === 'over') return;
     const p = this.players[side], f = facing(side), shown = (contact: number, o: Partial<Swing>): Swing => ({ at: contact - LEAD, contact, until: contact + 0.3, stroke: { kind: 'swipe', aim: 0, up: true, pace: 0.5, curve: 0, charge: 0 }, w: { perfect: 0, good: 0, ok: 0 }, e: 0, shot: 'drive', done: true, miss: null, from: null, meet: null, hitAt: contact, ...o });
     // Their pause between the points can be over a moment before ours.
     if (this.phase === 'point' && (m.k === 'toss' || m.k === 'hit')) { if (m.k === 'hit' && m.shot !== 'serve') return; this.nextServe(); }
+    // Whoever has come in late cannot know whose turn it is until they see it.
+    if (this.remote === 'both' && this.phase === 'serve' && (m.k === 'toss' || (m.k === 'hit' && m.shot === 'serve'))) this.server = side;
     switch (m.k) {
       case 'pose': p.wantX = m.x; p.wantZ = m.z; p.winding = m.charge > 0; if (p.winding) p.windAt = this.t - m.charge * 0.62; break;
       case 'toss': if (this.phase === 'serve' && this.server === side) { this.tossT = this.t; this.emit({ type: 'toss', side }); } break;

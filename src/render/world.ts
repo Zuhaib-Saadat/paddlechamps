@@ -13,6 +13,7 @@ import type { Look } from './looks.ts';
 import { Ponger, type Scene } from './ponger.ts';
 import { Stage } from './stage.ts';
 import { HOME, PLACES, type PlaceId } from './places.ts';
+import { Stand, TOMATO } from './stand.ts';
 import { Table } from './table.ts';
 
 interface Place { x: number; z: number }
@@ -26,6 +27,8 @@ export class World {
   readonly ball = new BallView();
   readonly cue = new Cue();
   readonly fx = new Effects();
+  /** Friends who watch. */
+  readonly stand = new Stand();
   arena!: Arena;
   private table: Table | undefined;
   private place: PlaceId | null = null;
@@ -52,7 +55,8 @@ export class World {
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
     this.seats[1].rotation.y = Math.PI;
-    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark, this.stand); this.mark.visible = this.stand.visible = false; this.stand.scale.setScalar(0.86);
+    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark, this.under, this.stand.root); this.mark.visible = this.under.visible = false; this.under.scale.setScalar(0.86);
+    this.stand.onLand = (what, x, z) => { if (what === TOMATO) this.fx.sparks(x, 0.08, z, 9, 1.3, '#e5352b'); else this.fx.dust(x, z, '#ffffff'); };
   }
 
   setArena(name: ArenaName) {
@@ -63,7 +67,7 @@ export class World {
     this.turn = null; this.popped = 9; if (this.arena) this.arena.root.scale.set(1, 1, 1); if (this.place === id) return;
     if (this.arena) { this.arena.root.visible = false; this.table!.root.visible = false; }
     const p = PLACES[id]; this.place = id; this.arena = this.make(p.arena); this.table = this.tableOf(id);
-    this.arena.root.visible = this.table.root.visible = true; this.arena.root.scale.set(1, 1, 1); this.arena.dusk(!!p.dusk); this.stage.light({ ...this.arena.light, ...p.light }); this.shine();
+    this.arena.root.visible = this.table.root.visible = true; this.arena.part(this.stand.root.visible); this.arena.root.scale.set(1, 1, 1); this.arena.dusk(!!p.dusk); this.stage.light({ ...this.arena.light, ...p.light }); this.shine();
   }
   private make(name: ArenaName) { let a = this.built.get(name); if (!a) { a = makeArena(name); a.root.visible = false; this.stage.scene.add(a.root); this.built.set(name, a); } return a; }
   private tableOf(id: PlaceId) { let t = this.tables.get(id); if (!t) { const p = PLACES[id]; t = new Table({ ...this.make(p.arena).table, ...p.table }); t.root.visible = false; this.stage.scene.add(t.root); this.tables.set(id, t); } return t; }
@@ -93,6 +97,13 @@ export class World {
   /** Call before every step of the match: the picture is drawn between two steps. */
   remember(m: Match) { const f = this.from, b = m.ball; f.ball.x = b.x; f.ball.y = b.y; f.ball.z = b.z; for (const s of [0, 1] as const) { f.who[s].x = m.players[s].x; f.who[s].z = m.players[s].z; } }
 
+  /** Everybody who watches. */
+  cheer(k: number) { this.arena.cheer(k); this.stand.cheer(k); }
+  /** Who sits in the stands. */
+  seatFriends(ids: readonly string[]) { this.arena.part(this.stand.seat(ids)); }
+  /** Where on the screen somebody's hair ends: a friend in the stands, or one of the two players. */
+  over(who: string | Side) { const v = typeof who === 'string' ? this.stand.head(who, SPOT) : SPOT.set(this.scenes[who].x * facing(who), 1.5, this.scenes[who].z * facing(who)); return this.stage.screen(v.x, v.y, v.z); }
+
   /** What just happened, as a feast for the eyes. */
   on(e: GameEvent, m: Match) {
     const { fx, stage, ball } = this, C = spinColor(m.ball.top, m.ball.side, COLOR);
@@ -103,11 +114,11 @@ export class World {
         const power = e.shot === 'smash' ? 0.55 + 0.45 * e.charge : e.shot === 'power' ? 0.3 + 0.25 * e.charge : clamp((e.speed - 4.4) / 9, 0, 0.4), clean = e.grade === 'perfect' || e.grade === 'good';
         DIR.set(m.ball.vx, m.ball.vy, m.ball.vz).normalize(); ball.cut();
         fx.contact(e.x, e.y, e.z, e.grade, C, clean ? power : power * 0.4, DIR); this.hot = burning(e.shot, e.charge, clean); ball.burn(this.hot);
-        if (e.shot === 'smash' && clean) { stage.bump(0.5 + 0.5 * e.charge); this.arena.cheer(0.45); } else if (e.shot === 'power' && clean) stage.bump(0.28);
+        if (e.shot === 'smash' && clean) { stage.bump(0.5 + 0.5 * e.charge); this.cheer(0.45); } else if (e.shot === 'power' && clean) stage.bump(0.28);
         if (e.side === this.you && e.shot !== 'serve') this.cue.flash(e.grade);
         if (e.grade === 'perfect') this.cast[e.side]?.feel(e.side === this.you ? 'happy' : 'smug', 0.7);
         if (e.stretch > 0.65) this.cast[e.side]?.feel('effort', 0.5);
-        if (e.rally > 6 && e.rally % 4 === 0) this.arena.cheer(0.2 + 0.02 * e.rally);
+        if (e.rally > 6 && e.rally % 4 === 0) this.cheer(0.2 + 0.02 * e.rally);
         break;
       }
       case 'whiff': { const p = m.players[e.side], f = facing(e.side); fx.whoosh((p.x + 0.3) * f, 1, (p.z - 0.4) * f); this.cast[e.side]?.feel('shock', 0.8); if (e.side === this.you) this.cue.flash('miss'); break; }
@@ -117,20 +128,20 @@ export class World {
       case 'relay': ball.cut(); this.hot = 0.75; fx.ring(m.ball.x, m.ball.y, m.ball.z, 0.5, 0.35, '#fff1a6', { power: 0.8 }); fx.sparks(m.ball.x, m.ball.y, m.ball.z, 10, 2.4, '#ffd23e', 1); break;
       case 'enter': {
         const t = this.turn; if (!t) break;
-        this.go(t.place); this.setPlayer(1, t.look); this.popped = 0; this.arena.root.scale.y = 0.02; this.arena.score(m.score[0], m.score[1]); this.arena.cheer(0.5);
+        this.go(t.place); this.setPlayer(1, t.look); this.popped = 0; this.arena.root.scale.y = 0.02; this.arena.score(m.score[0], m.score[1]); this.cheer(0.5);
         stage.flash(1); fx.ring(0, 0.03, 0, 5, 0.5, '#ffffff', { thick: 0.14, power: 0.45 }); for (let i = 0; i < 6; i++) fx.dust(-this.scenes[1].x + (Math.random() - 0.5) * 0.7, -this.scenes[1].z + (Math.random() - 0.5) * 0.5, this.arena.dust); break;
       }
       case 'point': {
         if (m.phase === 'relay') {
-          this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.arena.cheer(0.9); if (e.by === 'smash') stage.bump(0.6);
+          this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.cheer(0.9); if (e.by === 'smash') stage.bump(0.6);
           const s = this.scenes[1]; fx.sparks(-s.x, 1.35, -s.z, 14, 2.4, '#ffe14d', 1); fx.confetti(-s.x, 1.1, -s.z, 26, 0.8); break;
         }
         const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
         w?.play(big ? 'cheer' : 'pump', big ? 1.7 : 1.3); w?.feel('happy', 1.7); l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
-        this.arena.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
+        this.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
       }
       case 'over': {
-        this.cast[e.winner]?.play('cheer', 99); this.cast[e.winner]?.feel('happy', 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.arena.cheer(1);
+        this.cast[e.winner]?.play('cheer', 99); this.cast[e.winner]?.feel('happy', 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.cheer(1);
         if (e.winner === this.you) this.confetti(); break;
       }
     }
@@ -161,7 +172,7 @@ export class World {
     this.hot *= Math.exp(-d * 1.6); this.ball.burn(this.hot > 0.12 ? this.hot : 0);
     this.ball.update(d, bx, by, bz, held ? 0 : b.top, held ? 0 : b.side, b.vx, b.vz, !held && !o.paused, this.stage.camera.position);
     this.showCue(m, t, d, o.lag ?? 0);
-    this.fx.update(d, this.stage.camera); this.table?.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat);
+    this.fx.update(d, this.stage.camera); this.table?.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat); this.stand.update(o.paused ? 0 : dt, bx, bz, m.heat, this.stage.camera);
     const me = this.scenes[this.you ?? 0]; this.stage.update(dt, this.you === null ? 0 : me.x, this.you === null ? 1.95 : me.z, bx, o.zoom ?? 0);
   }
 
@@ -173,13 +184,13 @@ export class World {
   }
 
   private showCue(m: Match, t: number, dt: number, lag: number) {
-    const side = this.you; this.stand.visible = false; if (side === null) return this.cue.update(dt, null);
+    const side = this.you; this.under.visible = false; if (side === null) return this.cue.update(dt, null);
     const p = m.players[side], c = this.cueState, inc = m.receiver === side && !p.swing?.at ? m.incoming[side] : m.receiver === side && p.swing && p.swing.at < m.hitT ? m.incoming[side] : null, f = facing(side);
     if (inc) {
       c.x = inc.x * f; c.y = inc.y; c.z = inc.z * f; c.left = inc.t - LEAD + lag - t; c.reach = inc.reach; c.high = inc.high; c.held = p.winding; c.off = (inc.x - p.x) * f;
       c.tall = inc.tall;
       // A high ball gives time: show the nearest good place for it as soon as it is on its way.
-      if (inc.tall && c.left > 0.2 && m.phase === 'rally') { const a = inc.x - p.hand * BODY.fore, b = inc.x + p.hand * BODY.back, x = Math.abs(a - p.x) <= Math.abs(b - p.x) + 0.12 ? a : b; this.stand.visible = this.cue.strength > 0; this.stand.position.set(clamp(x, -COURT.x, COURT.x) * f, 0.012, clamp(clamp(p.z, inc.z + BODY.front - BODY.lunge * 0.6, inc.z + BODY.front + BODY.lunge * 0.6), COURT.zNear, COURT.zFar) * f); (this.stand.material as THREE.ShaderMaterial).uniforms.t!.value = t; }
+      if (inc.tall && c.left > 0.2 && m.phase === 'rally') { const a = inc.x - p.hand * BODY.fore, b = inc.x + p.hand * BODY.back, x = Math.abs(a - p.x) <= Math.abs(b - p.x) + 0.12 ? a : b; this.under.visible = this.cue.strength > 0; this.under.position.set(clamp(x, -COURT.x, COURT.x) * f, 0.012, clamp(clamp(p.z, inc.z + BODY.front - BODY.lunge * 0.6, inc.z + BODY.front + BODY.lunge * 0.6), COURT.zNear, COURT.zFar) * f); (this.under.material as THREE.ShaderMaterial).uniforms.t!.value = t; }
       c.window = windows(p.winding ? swipe({ charge: Math.max(0.3, p.charge) }) : swipe(), 0, p.help.ease).perfect;
       return this.cue.update(dt, c);
     }
@@ -194,7 +205,7 @@ export class World {
   spot(at: [number, number] | null) { this.mark.visible = !!at; if (at) this.mark.position.set(at[0], 0.012, at[1]); }
   private mark = spotlight();
   /** The same for a high ball. */
-  private stand = spotlight();
+  private under = spotlight();
 
   /** A picture of somebody's head and shoulders for the menus. Drawn on the game's own canvas and wiped before anyone sees it. */
   portrait(look: Look, back: string, known = true, size = 288): string {
@@ -212,7 +223,7 @@ export class World {
   shot(k: number, pos: [number, number, number], look: [number, number, number], fov = 40) { const s = this.stage.shot; s.k = k; s.pos.set(...pos); s.look.set(...look); s.fov = fov; }
   playerAt(side: Side) { const s = this.scenes[side], f = facing(side); return new V(s.x * f, 1.1, s.z * f); }
 }
-const COLOR = new THREE.Color(), DIR = new V();
+const COLOR = new THREE.Color(), DIR = new V(), SPOT = new V();
 const burning = (shot: string, charge: number, clean: boolean) => (!clean ? 0 : shot === 'smash' ? 0.6 + 0.4 * charge : shot === 'power' ? 0.3 + 0.3 * charge : 0);
 function spotlight() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 p; void main() { p = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float t; varying vec2 p; void main() { float r = length(p), e = fwidth(r), k = fract(t * .9); float ring = smoothstep(.07 + e, .07, abs(r - .86)), wave = smoothstep(.05 + e, .05, abs(r - k * .86)) * (1. - k), fill = smoothstep(.86, .8, r) * .3; float a = max(max(ring, wave), fill); if (a < .01) discard; gl_FragColor = vec4(mix(vec3(1., .72, .16), vec3(1., .95, .7), ring), a);

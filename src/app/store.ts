@@ -6,12 +6,14 @@ import type { Rival } from '../roster.ts';
 import type { ClubView } from './club.ts';
 import type { Best, Level } from './save.ts';
 
-export type Screen = 'boot' | 'title' | 'tour' | 'online' | 'lobby' | 'versus' | 'grip' | 'play' | 'result';
+export type Screen = 'boot' | 'title' | 'tour' | 'online' | 'lobby' | 'watch' | 'versus' | 'grip' | 'play' | 'result';
 export type Tone = 'gold' | 'green' | 'blue' | 'orange' | 'red' | 'white';
 /** A word that pops up next to the ball. */
 export interface Call { id: number; x: number; y: number; text: string; sub?: string; tone: Tone; big?: boolean }
 /** A word across the middle of the screen. */
 export interface Banner { id: number; text: string; sub?: string; tone: Tone; big?: boolean; /** The next opponent of the endless rally introduces themself. */ who?: Rival }
+/** who: somebody in the stands, or the side of a player. */
+export interface Bubble { id: number; who: string | Side; name: string; text: string; color: string }
 export interface LessonView { n: number; of: number; title: string; text: string; need: number; done: number; show: Gesture; praise: boolean }
 export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short';
 /** The endless rally while it runs. */
@@ -33,14 +35,18 @@ export interface Result {
 export type Wait = 'grip' | 'them' | 'pause' | 'line' | 'theirline' | 'version';
 export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'shots' | 'log' | 'second' | 'advert' | null;
-  mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend';
+  mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
+  /** From the stands: who plays, and why nothing is happening right now. */
+  pair: [string, string]; note: string | null;
+  /** Something that a friend has just written. */
+  bubble: Bubble | null;
   /** Playing online: the lobby, and while a match is held up, why. */
   club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number;
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', club: null, wait: null, trip: 0, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, club: null, wait: null, trip: 0, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

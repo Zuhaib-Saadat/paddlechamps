@@ -202,7 +202,7 @@ src/net     what two phones would tell each other, and a match that runs on it
 
 `core` reports events (`hit`, `bounce`, `point`...). Graphics, sound, vibration, tutorial and network all listen to the same ones.
 
-**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
+**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. Friends who wait sit in the stands behind the opponent on everybody's phone: they watch live, throw emojis that land beside the table, and what they write appears above their head. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
 
 ## 11. Order of work
 
@@ -212,8 +212,8 @@ src/net     what two phones would tell each other, and a match that runs on it
 4. Score, menus, calibration, tutorial, settings, sound
 5. Network layer
 6. **Play test on a real phone**, then tune from what it feels like
-7. Online: lobby and random opponent (built 2026-12-30, waiting for the first play test between real phones)
-8. Later, if wanted: watching a match live from the lobby, two against two, clothes and rackets, more arenas, comparing records
+7. Online: lobby and random opponent (built and first played between real phones on 2026-12-30), with stands for those who wait
+8. Later, if wanted: two against two, clothes and rackets, more arenas, comparing records
 
 ## 12. How it is tested
 

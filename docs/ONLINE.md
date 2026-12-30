@@ -2,7 +2,7 @@
 
 **Play online** on the title page offers two things:
 
-- **Lobby with friends.** One link for everybody, up to eight. The first two of the line play to 7, the winner stays, the loser goes to the end. Whoever waits sees the score and chats. With two people it is a plain match with rematches.
+- **Lobby with friends.** One link for everybody, up to eight. The first two of the line play to 7, the winner stays, the loser goes to the end. Whoever waits can sit in the stands: they watch the match live, throw emojis, and what they write appears in a bubble above their head, on everybody's phone. With two people it is a plain match with rematches.
 - **Random opponent.** The first two who look for a match get each other. Nothing that somebody has typed is ever shown to a stranger: names come from a list in the game and there is no chat.
 
 ## Who does what
@@ -11,10 +11,15 @@
 |---|---|
 | `src/net/online.ts` | One rally: what the two phones tell each other. Each phone judges its own racket and every ball that flies towards its own player |
 | `src/net/duel.ts` | One match: ready, pause, broken line, reload, rematch. After every interruption the point is played again, from a score both agree on |
+| `src/net/watch.ts` | The stands: plays the match of two others again from what they tell each other |
 | `src/net/meeting.ts` | The line to the meeting place. Repairs itself |
 | `src/app/club.ts` | The lobby or the stranger as this phone sees it |
 | `meet/room.ts` | The line of a lobby, without any network, so that it can be tested |
 | `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
+
+**Watching costs the players nothing.** Those who watch send nothing to the players. The meeting place passes every message of a match on to the other player first and to the stands after that. In the stands the ball flies a little slower on its way to each player, by as much as that player's answers usually need, so that it is just there when the answer comes. Whoever comes in late, loses the line or puts the phone away begins again with the next serve, from the score of the meeting place.
+
+Bubbles and emojis belong above the opponent and beside the table, never over it. One bubble at a time; the meeting place limits how often somebody may write or throw. Strangers have no stands and no chat.
 
 Both players get the same help (`even()` in `game.ts`): same timing windows, same footwork. Only how late their swipes arrive stays each player's own.
 

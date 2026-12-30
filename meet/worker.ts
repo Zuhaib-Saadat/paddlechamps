@@ -13,6 +13,10 @@ declare const WebSocketRequestResponsePair: new (a: string, b: string) => unknow
 const CODE = /^[a-z0-9]{6,16}$/, KEY = /^[a-f0-9]{32}$/;
 /** Phones send this now and then to notice a broken line. It is answered without waking anything up. */
 const PULSE = '.', DEAF = 9;
+/** What the stands get to see of the talk between the two who play. */
+const SEEN = new Set(['pose', 'hit', 'miss', 'toss', 'catch', 'let', 'point', 'score', 'hold']);
+/** What a phone's line is known by. eyes: sits in the stands and wants to see the match. */
+interface Tag { id: string; eyes: boolean }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -33,13 +37,17 @@ const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket
 
 export class Rooms {
   private ctx: Ctx; private room!: Room; private known = false;
-  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private count = new WeakMap<Sock, { t: number; n: number }>();
+  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
   constructor(ctx: Ctx) {
     this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE));
     ctx.blockConcurrencyWhile(async () => { const d = await ctx.storage.get<Data>('room'); if (d) { this.room = new Room(d.kind, d); this.known = true; } });
   }
-  private who(ws: Sock) { return ws.deserializeAttachment() as string | null; }
-  private sock(id: string) { return this.ctx.getWebSockets().find(w => open(w) && this.who(w) === id); }
+  private who(ws: Sock) { return (ws.deserializeAttachment() as Tag | null)?.id ?? null; }
+  private tag(ws: Sock, t: Tag | null) { ws.serializeAttachment(t); this.seats = null; }
+  /** Everybody on the line. Kept, because it is needed for every message of a match. */
+  private get line() { return this.seats ??= this.ctx.getWebSockets().flatMap(ws => { const t = ws.deserializeAttachment() as Tag | null; return t ? [{ ws, ...t }] : []; }); }
+  private sock(id: string) { return this.line.find(s => s.id === id && open(s.ws))?.ws; }
+  private all(m: unknown) { const text = JSON.stringify(m); for (const s of this.line) if (open(s.ws)) say(s.ws, text); }
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url), kind = url.pathname.split('/')[1] as Kind, q = url.searchParams, now = Date.now() / 1000, pair = new WebSocketPair(), ws = pair[1];
@@ -47,13 +55,13 @@ export class Rooms {
     const p = this.room.join(q.get('key')!, cleanName(q.get('name') ?? ''), q.get('make') === '1', now); this.ctx.acceptWebSocket(ws);
     if (typeof p === 'string') { say(ws, { room: 'sorry', why: p }); ws.close(4000, p); return switching(pair[0]); }
     // The same phone again: the old line is dead or belongs to a forgotten tab.
-    for (const w of this.ctx.getWebSockets()) if (w !== ws && this.who(w) === p.id) { w.serializeAttachment(null); try { w.close(4001, 'elsewhere'); } catch { /* was closed already */ } }
-    ws.serializeAttachment(p.id); if (this.chat.length) say(ws, { room: 'talk', all: true, chat: this.chat });
+    for (const w of this.ctx.getWebSockets()) if (w !== ws && this.who(w) === p.id) { this.tag(w, null); try { w.close(4001, 'elsewhere'); } catch { /* was closed already */ } }
+    this.tag(ws, { id: p.id, eyes: false }); if (this.chat.length) say(ws, { room: 'talk', all: true, chat: this.chat });
     await this.tell(now); return switching(pair[0]);
   }
 
   /** Everybody learns how things stand, and it is written down. */
-  private async tell(now: number) { for (const w of this.ctx.getWebSockets()) { const id = this.who(w); if (id && open(w)) say(w, this.room.view(id)); } await this.ctx.storage.put('room', this.room.d); await this.ctx.storage.setAlarm(this.room.next(now) * 1000); }
+  private async tell(now: number) { for (const s of this.line) if (open(s.ws)) say(s.ws, this.room.view(s.id)); await this.ctx.storage.put('room', this.room.d); await this.ctx.storage.setAlarm(this.room.next(now) * 1000); }
 
   async webSocketMessage(ws: Sock, raw: string | ArrayBuffer) {
     const id = this.who(ws), now = Date.now() / 1000; if (!id || typeof raw !== 'string') return;
@@ -61,24 +69,30 @@ export class Rooms {
     const c = this.count.get(ws) ?? { t: now, n: 0 }; if (now - c.t > 2) { c.t = now; c.n = 0; } c.n++; this.count.set(ws, c); if (raw.length > 700 || c.n > 240) { ws.close(4002, 'too much'); return; }
     let m: Record<string, unknown>; try { m = JSON.parse(raw) as typeof m; } catch { return; } if (typeof m !== 'object' || m === null) return;
     if ('room' in m) return; // only this place speaks like that
-    if (!('to' in m)) { const r = this.room.rival(id), w = r && this.sock(r.id); if (w) say(w, raw); return; }
+    if (!('to' in m)) {
+      // First of all to the other player. The stands come after that, and nobody waits for them.
+      const r = this.room.rival(id), w = r && this.sock(r.id); if (w) say(w, raw); if (!r || !SEEN.has(m.k as string)) return;
+      let text = ''; for (const s of this.line) if (s.eyes && s.id !== id && s.id !== r.id && open(s.ws)) say(s.ws, text ||= `{"room":"seen","by":${this.room.d.people[0]!.id === id ? 0 : 1},"m":${raw}}`); return;
+    }
     const pair = Number(m.pair), num = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 100 ? (v as number) : 0);
     switch (m.to) {
       case 'chat': {
         const p = this.room.find(id), text = cleanChat(String(m.text ?? '')); if (!p || !text || this.room.d.kind !== 'lobby' || now - (this.talked.get(id) ?? 0) < 0.7) return; this.talked.set(id, now);
-        const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 30) this.chat.shift(); for (const w of this.ctx.getWebSockets()) if (this.who(w) && open(w)) say(w, { room: 'talk', chat: [line] }); return;
+        const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 30) this.chat.shift(); return this.all({ room: 'talk', chat: [line] });
       }
+      case 'watch': if (this.room.d.kind === 'lobby') this.tag(ws, { id, eyes: m.on === true }); return;
+      case 'throw': if (this.room.d.kind !== 'lobby' || this.room.rival(id) || now - (this.threw.get(id) ?? 0) < 0.25) return; this.threw.set(id, now); return this.all({ room: 'thrown', from: id, what: num(m.what) });
       case 'name': { const p = this.room.find(id); if (!p) return; p.name = cleanName(String(m.name ?? '')); return this.tell(now); }
-      case 'score': if (this.room.scored(id, pair, num(m.me), num(m.you))) for (const w of this.ctx.getWebSockets()) if (this.who(w) && open(w)) say(w, { room: 'score', pair, score: this.room.d.score }); return;
+      case 'score': if (this.room.scored(id, pair, num(m.me), num(m.you))) this.all({ room: 'score', pair, score: this.room.d.score }); return;
       case 'ready': this.room.ready(id, pair, m.on !== false, now); return this.tell(now);
-      case 'start': this.room.started(id, pair); return this.tell(now);
+      case 'start': this.room.started(id, pair, m); return this.tell(now);
       case 'over': this.room.over(id, pair, m.won === true, now); return this.tell(now);
       // Somebody hears nothing from the other player any more. Does this place still hear them?
-      case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { w.serializeAttachment(null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
-      case 'leave': ws.serializeAttachment(null); this.room.leave(id, now); ws.close(4000, 'bye'); return this.tell(now);
+      case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { this.tag(w, null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
+      case 'leave': this.tag(ws, null); this.room.leave(id, now); ws.close(4000, 'bye'); return this.tell(now);
     }
   }
-  async webSocketClose(ws: Sock, code: number) { const id = this.who(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* closed already */ } if (!id) return; ws.serializeAttachment(null); const now = Date.now() / 1000; this.room.away(id, now); await this.tell(now); }
+  async webSocketClose(ws: Sock, code: number) { const id = this.who(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* closed already */ } if (!id) return; this.tag(ws, null); const now = Date.now() / 1000; this.room.away(id, now); await this.tell(now); }
   async webSocketError(ws: Sock) { await this.webSocketClose(ws, 1006); }
   async alarm() { const now = Date.now() / 1000; if (!this.known || this.room.dead(now)) { this.known = false; await this.ctx.storage.deleteAll(); return; } this.room.tick(now); await this.tell(now); }
 }

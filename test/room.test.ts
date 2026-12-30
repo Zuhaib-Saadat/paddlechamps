@@ -40,6 +40,12 @@ test('a closed or a full lobby says so', () => {
   assert.equal(new Room('lobby').join(key(1), 'Ann', false, 0), 'gone'); const r = new Room('lobby'); for (let i = 0; i < MOST.lobby; i++) assert.notEqual(typeof r.join(key(i), `P${i}`, true, 0), 'string'); assert.equal(r.join(key(99), 'Late', true, 0), 'full'); assert.notEqual(r.join(key(3), 'P3', false, 0), 'full');
   const q = new Room('random'); q.join(key(1), 'a', true, 0); q.join(key(2), 'b', true, 0); assert.equal(q.join(key(3), 'c', true, 0), 'full');
 });
+test('those who watch learn who serves first, with which racket, and when play begins again', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'), a = get(r, 'Ann'), b = get(r, 'Bob'), pair = r.d.pair, go = r.d.go; r.started(b.id, pair, { first: 0, look: 'gramps', hand: -1 }); assert.equal(r.d.go, go, 'only one of the two is counted'); r.started(a.id, pair, { first: 1, look: 'no such <b>', hand: 7 });
+  const v = r.view('p3'); assert.equal(v.first, 1); assert.equal(v.go, go + 1); assert.ok(v.started); assert.deepEqual(v.people.map(p => [p.look, p.hand]), [['hero', 1], ['gramps', -1], ['hero', 1]]);
+  r.started(get(r, 'Cat').id, pair, { first: 0 }); assert.equal(r.d.go, go + 1, 'whoever waits cannot start anything');
+  const old = JSON.parse(JSON.stringify(r.d)) as Partial<typeof r.d>; delete old.go; delete old.first; assert.equal(new Room('lobby', old as typeof r.d).view('p1').go, 0, 'a lobby from before still opens');
+});
 test('nobody gets to see the keys of the others', () => { const r = lobby('Ann', 'Bob'); assert.ok(!JSON.stringify(r.view('p1')).includes(key(1))); });
 test('names and messages are cut to size', () => { assert.equal(cleanName('  \u0000\u202eA very long name indeed '), 'A very long na'); assert.equal(cleanName(' \n '), 'Player'); assert.equal(cleanChat('x'.repeat(500)).length, 120); assert.equal(cleanChat('hi\n\nthere'), 'hi there'); });
 test('whatever happens: the players come first, nobody is there twice, and the room never gets stuck', () => {

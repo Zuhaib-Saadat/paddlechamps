@@ -15,6 +15,8 @@ const WIDE: Frame = { pitch: 44, fov: 44, top: 0.985, low: -0.985, side: 2.05, f
 const TALL: Frame = { pitch: 56, fov: 58, top: 0.76, low: -0.42, side: 1.56, follow: 0.38 };
 /** In the lessons a card is at the top, about this many hundredths of the picture's width high with its margin. */
 const CARD: Frame = { ...TALL, low: -0.62 }, CARD_HIGH = 55;
+/** From the stands: no thumb needs the lower part, so there is more room at the top for the friends and what they say. */
+const SEATS: Frame = { ...TALL, top: 0.68, low: -0.5, follow: 0 };
 /** What has to be on the picture: the opponent's head at the top, you down to the hips, the way to the sides. */
 const TOP = new THREE.Vector3(0, 1.45, -2), LOW = new THREE.Vector3(0, 0.42, 2.12), SIDE = new THREE.Vector3(0, 0.8, 1.75);
 /** Standing at the very back. The camera moves back with the player. */
@@ -27,7 +29,7 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(WIDE.fov, 2, 0.5, 40);
   private frame = WIDE;
   /** Leaves room for a card with text above the opponent. Only needed upright; the wide picture has room beside the table. */
-  private card = false;
+  private card: 'card' | 'seats' | false = false;
   readonly sun = new THREE.DirectionalLight('#fff', 2);
   readonly hemi = new THREE.HemisphereLight('#fff', '#888', 1);
   /** Lights up faces when the camera comes close in menus. Always there, because adding a light later would mean new shaders. */
@@ -82,11 +84,11 @@ export class Stage {
     this.width = w; this.height = h; this.inset = inset; this.scale = quality;
     this.gl.setPixelRatio(clamp(Math.min(devicePixelRatio || 1, 2) * quality, 0.5, 2));
     this.gl.setSize(w, h, false);
-    this.camera.aspect = w / h; const down = 2 * inset / h; this.frame = h <= w ? WIDE : this.card ? { ...CARD, top: Math.max(0.2, 1 - 2 * CARD_HIGH / 100 * w / h - down), low: Math.max(-0.72, CARD.low - down) } : { ...TALL, top: TALL.top - down, low: TALL.low - down };
+    this.camera.aspect = w / h; const down = 2 * inset / h; this.frame = h <= w ? WIDE : this.card === 'seats' ? { ...SEATS, top: SEATS.top - down, low: SEATS.low - down } : this.card ? { ...CARD, top: Math.max(0.2, 1 - 2 * CARD_HIGH / 100 * w / h - down), low: Math.max(-0.72, CARD.low - down) } : { ...TALL, top: TALL.top - down, low: TALL.low - down };
     this.frameTable();
   }
   private inset = 0;
-  room(card: boolean) { if (card === this.card) return; this.card = card; this.size(this.width, this.height); }
+  room(card: 'card' | 'seats' | false) { if (card === this.card) return; this.card = card; this.size(this.width, this.height); }
   get quality() { return this.scale; }
 
   private place(dist: number, z: number, pos = this.at, look = this.look) {
