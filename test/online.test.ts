@@ -112,6 +112,11 @@ test('a rematch starts from nil and the other one serves first', () => {
   assert.equal(a.starts[1]!.n, 1); assert.equal(a.starts[1]!.score, '0,0'); assert.equal(b.starts[1]!.score, '0,0'); assert.equal(a.starts[1]!.server, 1); assert.equal(b.starts[1]!.server, 0);
 });
 
+test('the other hand, chosen between two matches, reaches the other phone and changes nothing else', () => {
+  let t = 0; const line = loop({ delay: 0.03 }), a = new Phone(line.a, () => t, 5), b = new Phone(line.b, () => t, 6); a.duel.joined(0); b.duel.joined(1); const go = (secs: number) => { for (const end = t + secs; t < end; t += STEP) { line.tick(t); for (const x of [a, b]) x.duel.beat(); } };
+  go(0.5); assert.equal(b.duel.other!.hand, 1); a.duel.dressed({ look: 'gramps', hand: -1 }); go(0.2); assert.deepEqual(b.duel.other, { look: 'gramps', hand: -1 }); assert.deepEqual([...b.duel.score], [0, 0]); a.duel.ready(); go(0.1); b.duel.dressed({ look: 'hero', hand: -1 }); b.duel.ready(); go(0.2); assert.ok(a.duel.playing && b.duel.playing); assert.equal(a.duel.other!.hand, -1);
+});
+
 test('whoever loads the page again gets the score back', () => {
   let t = 0; const line = loop({ delay: 0.03 }), a = new Phone(line.a, () => t, 5); let b = new Phone(line.b, () => t, 6); a.duel.joined(0); b.duel.joined(1);
   const go = (secs: number, until = () => false) => { for (const end = t + secs; t < end && !until(); t += STEP) { line.tick(t); for (const x of [a, b]) { x.live(t); x.step(); } } };

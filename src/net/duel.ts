@@ -61,8 +61,11 @@ export class Duel {
   /** Both are on the line, for the first time or again. */
   joined(seat: Side) {
     this.stop('lost'); this.seat = seat; this.other = null; this.away = false; this.e++; this.mine = this.theirs = null; this.heard = this.now(); this.nextPing = 0;
-    this.say({ k: 'hi', v: VERSION, look: this.me.look, hand: this.me.hand, e: this.e, n: this.n, score: this.tally() }); this.hooks.news();
+    this.greet(); this.hooks.news();
   }
+  private greet() { this.say({ k: 'hi', v: VERSION, look: this.me.look, hand: this.me.hand, e: this.e, n: this.n, score: this.tally() }); }
+  /** Another racket or the other hand, chosen while no ball is in play: the other phone hears it as another greeting. */
+  dressed(me: { look: string; hand: 1 | -1 }) { this.me = me; if (this.other && !this.playing) this.greet(); }
   /** The line broke, here or over there. */
   lost() { this.stop('lost'); this.other = null; this.mine = this.theirs = null; this.hooks.news(); }
 

@@ -76,11 +76,11 @@ export class Rooms {
       const r = this.room.rival(id), w = r && this.sock(r.id); if (w) say(w, raw); if (!r || !SEEN.has(m.k as string)) return;
       let text = ''; for (const s of this.line) if (s.eyes && s.id !== id && s.id !== r.id && open(s.ws)) say(s.ws, text ||= `{"room":"seen","by":${this.room.d.people[0]!.id === id ? 0 : 1},"m":${raw}}`); return;
     }
-    const pair = Number(m.pair), num = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 100 ? (v as number) : 0);
+    const pair = Number(m.pair), num = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 200 ? (v as number) : 0);
     switch (m.to) {
       case 'chat': {
         const p = this.room.find(id), text = cleanChat(String(m.text ?? '')); if (!p || !text || this.room.d.kind !== 'lobby' || now - (this.talked.get(id) ?? 0) < 0.7) return; this.talked.set(id, now);
-        const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 30) this.chat.shift(); return this.all({ room: 'talk', chat: [line] });
+        const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 100) this.chat.shift(); return this.all({ room: 'talk', chat: [line] });
       }
       case 'watch': if (this.room.d.kind === 'lobby') this.tag(ws, { id, eyes: m.on === true }); return;
       case 'throw': if (this.room.d.kind !== 'lobby' || this.room.rival(id) || now - (this.threw.get(id) ?? 0) < 0.25) return; this.threw.set(id, now); return this.all({ room: 'thrown', from: id, what: num(m.what) });

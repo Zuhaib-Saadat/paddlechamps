@@ -28,9 +28,9 @@ On the direct way both phones learn each other's internet address. That is fine 
 
 **Watching costs the players nothing.** Those who watch send nothing to the players. The meeting place passes every message of a match on to the other player first and to the stands after that. In the stands the ball flies a little slower on its way to each player, by as much as that player's answers usually need, so that it is just there when the answer comes. Whoever comes in late, loses the line or puts the phone away begins again with the next serve, from the score of the meeting place.
 
-Bubbles and emojis belong above the opponent and beside the table, never over it. One bubble at a time; the meeting place limits how often somebody may write or throw. Strangers have no stands and no chat.
+Bubbles and emojis belong above the opponent and beside the table, never over it. One bubble at a time; the meeting place limits how often somebody may write or throw. Strangers have no stands and no chat. The last 100 messages stay, to scroll back to; a message written while the line is away for a moment is sent as soon as it is back.
 
-**Faces, phrases and moves** (`src/emotes.ts`) go to the meeting place as a number and from there to everybody in the room, not along the match's own two ways: they are never urgent, and the last "Good game!" has to arrive although the next pair is already set. The numbers must never change, only new ones may be added; a game drops numbers it does not know. The other phone shows them only while the ball rests. At most one every 0.4 seconds, and they can be switched off in the settings.
+**Stickers, emojis, phrases and moves** (`src/emotes.ts`) go to the meeting place as a number and from there to everybody in the room, not along the match's own two ways: they are never urgent, and the last "Good game!" has to arrive although the next pair is already set. The numbers must never change, only new ones may be added; a game drops numbers it does not know. The other phone shows them only while the ball rests. At most one every 0.4 seconds, and they can be switched off in the settings.
 
 Both players get the same help (`even()` in `game.ts`): same timing windows, same footwork. Only how late their swipes arrive stays each player's own.
 

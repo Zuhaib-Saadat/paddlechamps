@@ -1,7 +1,7 @@
 // Playing online, seen from this phone: the lobby with its line and its chat, or somebody unknown, and the duel with whoever is opposite.
 import type { Side } from '../core/constants.ts';
 import { Duel, type Hooks } from '../net/duel.ts';
-import { Meeting, type FromRoom, type PersonView, type RoomView, type Talk } from '../net/meeting.ts';
+import { LINES, Meeting, type FromRoom, type PersonView, type RoomView, type Talk } from '../net/meeting.ts';
 import { VERSION } from '../net/online.ts';
 import { Direct, canDirect } from '../net/direct.ts';
 import { Wire } from '../net/wire.ts';
@@ -75,7 +75,7 @@ export class Club {
       case 'match': this.code = m.code; v.state = 'connecting'; this.aloneAt = performance.now(); this.line = this.dial(true); break;
       case 'sorry': this.duel?.lost(); if (this.kind === 'random' && m.why !== 'elsewhere') return this.another(); v.state = m.why; this.swap(null); break;
       case 'score': if (v.room && v.room.pair === m.pair) v.room = { ...v.room, score: m.score }; break;
-      case 'talk': v.chat = m.all ? m.chat : [...v.chat, ...m.chat].slice(-30); if (!m.all) m.chat.forEach(l => this.host.said(l)); break;
+      case 'talk': v.chat = m.all ? m.chat : [...v.chat, ...m.chat].slice(-LINES); if (!m.all) m.chat.forEach(l => this.host.said(l)); break;
       case 'thrown': if (m.from !== v.you) this.host.thrown(m.from, m.what); return;
       case 'emote': if (m.from !== v.you) this.host.emoted(m.from, m.what); return;
       case 'seen': return this.host.seen(m.by, m.m);
@@ -114,12 +114,15 @@ export class Club {
   /** Whoever opened the lobby chooses its name and its arena. */
   furnish(o: { title?: string; arena?: string }) { const v = this.view; if (!v.room || v.room.host !== v.you) return; this.wish = { ...(this.wish && performance.now() - this.wish.at < 1500 ? this.wish : {}), ...o, at: performance.now() }; v.room = { ...v.room, ...o }; clearTimeout(this.wishing); this.wishing = setTimeout(() => { if (this.wish) this.line.send({ to: 'house', title: this.wish.title, arena: this.wish.arena }); }, 250); this.host.news(); }
   throw(what: number) { this.line.send({ to: 'throw', what }); }
-  chat(text: string) { this.line.send({ to: 'chat', text }); }
+  /** Two quick messages, or one while the line is away for a moment, are sent as soon as the meeting place takes them. */
+  chat(text: string) { if (this.unsaid.length < 6) this.unsaid.push(text); this.utter(); }
+  private unsaid: string[] = []; private spokeAt = -9999;
+  private utter() { const t = performance.now(); if (!this.unsaid.length || !this.line.up || this.view.state !== 'open' || t - this.spokeAt < 800) return; this.spokeAt = t; this.line.send({ to: 'chat', text: this.unsaid.shift()! }); }
   rename(name: string) { this.view.name = name || nick(key()); this.line.send({ to: 'name', name: this.view.name }); this.host.news(); }
 
   /** Once per picture. */
   beat() {
-    const d = this.duel, t = performance.now(); this.wire?.tick(); d?.beat();
+    const d = this.duel, t = performance.now(); this.wire?.tick(); d?.beat(); this.utter();
     if (d && d.silence > 6 && t - this.deafAt > 5000 && !document.hidden) { this.deafAt = t; this.tell('deaf'); }
     // Paired up with somebody who never came.
     if (this.kind === 'random' && this.aloneAt && t - this.aloneAt > 12000) this.another();

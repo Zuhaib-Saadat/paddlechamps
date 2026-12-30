@@ -8,6 +8,7 @@ import { FEET } from '../src/core/help.ts';
 import { Rng } from '../src/core/math.ts';
 import { Match, TOSS, type GameEvent } from '../src/core/match.ts';
 import { swipe, tap } from '../src/core/shots.ts';
+import { HAHA, TRICK, TWIST } from '../src/emotes.ts';
 import { RIVALS } from '../src/roster.ts';
 
 /** Somebody whose swipes always come `late` seconds late, give or take. */
@@ -25,7 +26,7 @@ test('plain unsteadiness is not mistaken for a delay, and nothing runs away', ()
 
 /** A pupil who does what the card says. Curves show their bend only after the ball has been hit, as with a real thumb. */
 function pupil(seconds: number) {
-  const m = new Match({ endless: true, server: 1, help: [{ feet: FEET.some, ease: 1.08 }, {}] }), l = new Lesson(), when: number[] = [], brains: Brain[] = []; let hit = -1, aim = 1, bend = -1;
+  const m = new Match({ endless: true, server: 1, help: [{ feet: FEET.some, ease: 1.08 }, {}] }), l = new Lesson(), when: number[] = [], brains: Brain[] = []; let hit = -1, aim = 1, bend = -1, said = 0;
   const into = () => { m.onlyServer = l.step.server ?? 1; brains.length = 0; if (l.step.style) brains.push(new Brain(m, 1, l.step.style, 7 + l.n)); if (l.n) m.again(); };
   into();
   for (; m.t < seconds; ) {
@@ -39,6 +40,7 @@ function pupil(seconds: number) {
     if (bend > 0 && m.t >= bend) { bend = -1; m.refine(0, swipe({ pace: 0.5, curve: 0.9 })); }
     for (const b of brains) b.step(); m.step(); let ready = l.reach(me.x, me.z) && l.complete;
     for (const e of m.drain()) if (l.on(e, m)) ready = true;
+    if (s.says && m.t > said + 1) { said = m.t; ready = l.said(s.says === 'any' ? HAHA : l.done ? TWIST : TRICK, s.says === 'move'); }
     if (ready) { when.push(Math.round(m.t)); if (!l.next()) return { when, m }; into(); }
   }
   assert.fail(`stuck in lesson ${l.n + 1}, "${l.step.title}", with ${l.done} of ${l.step.need}`);

@@ -26,5 +26,6 @@ test('a broken, old or tampered file never stops the game', () => {
 });
 test('a file from an older version keeps what it has and gets the rest from the defaults', () => {
   const s = read({ settings: { hand: 'left' }, stars: { gramps: 1 } }); assert.deepEqual(s.settings, { ...DEFAULTS, hand: 'left' }); assert.equal(s.stars['gramps'], 1); assert.equal(s.racket, 'hero');
+  assert.deepEqual(s.pins, [100, 101, 103, 105]); assert.deepEqual(read({ pins: [0, 91, 100, 5] }).pins, [0, 91, 100, 5]); for (const pins of [[0, 0, 1, 2], [1, 2, 3], [20, 1, 2, 3], ['x', 1, 2, 3], 'x', [777, 1, 2, 3]]) assert.deepEqual(read({ pins }).pins, [100, 101, 103, 105], 'junk, or a phrase, which has no picture');
   assert.equal(s.settings.chat, true, 'emotes are on for everybody who has played before'); assert.equal(read({ settings: { chat: false } }).settings.chat, false); assert.equal(read({ settings: { chat: 'no' } }).settings.chat, true);
 });

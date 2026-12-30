@@ -27,7 +27,7 @@ import { TO, type Why } from './net/duel.ts';
 import type { RoomView, Talk } from './net/meeting.ts';
 import { Watch } from './net/watch.ts';
 import { Director } from './director.ts';
-import { EMOTES, PHRASES, TRICK, answer, moveOf, type Moment } from './emotes.ts';
+import { EMOTES, PHRASES, PINS, STICKERS, TRICK, answer, moveOf, type Moment } from './emotes.ts';
 import { ROUND, Road, type Stop } from './road.ts';
 import { RIVALS, rival as findRival, type Rival } from './roster.ts';
 
@@ -71,7 +71,7 @@ export class Game {
   /** What friends have written, one bubble after the other, and the bubbles on the screen that follow somebody's head. */
   private words: Talk[] = []; private wordT = 0; private threwAt = 0; private pins = new Map<HTMLElement, string | Side>();
   /** Faces, phrases and moves between the points. Since when the ball rests; where the thumb was put down; when something was said last. */
-  private restAt = 0; private pressed = { at: 0, free: false }; private saidAt = -9; private quipT: [number, number] = [0, 0];
+  private restAt = 0; private trayAt = 0; private swallow = false; private lately: number[] = []; private pressed = { at: 0, free: false }; private saidAt = -9; private quipT: [number, number] = [0, 0];
   /** Who is on the other side, and in the stands who the two are, as the meeting place calls them. */
   private facing: [string, string] = ['', ''];
   /** What is shown behind the lobby, the last match that was celebrated there, and whether this player likes to sit in the stands. */
@@ -115,7 +115,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, box: HTMLElement, ink: HTMLCanvasElement) {
     this.world = new World(canvas); this.ink = new Ink(ink);
     this.controls = new Controls(box, e => this.thumb(e));
-    this.controls.onLayout = () => this.resize(); this.controls.onInk = (x, y, s) => this.ink.add(x, y, s); this.controls.onPick = what => this.emote(what);
+    this.controls.onLayout = () => this.resize(); this.controls.onInk = (x, y, s) => this.ink.add(x, y, s); this.controls.onPick = what => (what < 0 ? this.tray(true) : this.emote(what));
     this.apply(); this.resize();
     addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.sound.sleep(true); } else { this.sound.sleep(false); this.last = performance.now(); if (this.show) this.show.go = -1; } });
     addEventListener('popstate', () => { if (this.ui.get().screen !== 'title') { this.back(); history.pushState(null, ''); } });
@@ -129,6 +129,7 @@ export class Game {
     this.last = performance.now(); requestAnimationFrame(this.frame);
     this.ui.set({ screen: 'title', saved: 1 }); const invited = this.online ? codeFrom(location.search) : null; if (invited) this.enterLobby(invited);
     for (const id of Object.keys(PLACES) as PlaceId[]) this.chores.push(() => this.world.prepare(id));
+    this.paintStickers();
     for (const r of RIVALS) this.chores.push(() => this.world.meet(r.look), () => { if (this.faces.has(r.id + true)) return false; this.face(r, true); return true; });
     this.choreIn = 1.2; addEventListener('pointerdown', () => { if (this.ui.get().mode === 'demo') this.choreIn = Math.max(this.choreIn, 0.8); }, true); // a tap comes first
   }
@@ -140,7 +141,7 @@ export class Game {
 
   // ---- settings ----------------------------------------------------------------------------------------------------
 
-  set(o: Partial<Settings>) { Object.assign(this.saved.settings, o); this.apply(); this.save(); }
+  set(o: Partial<Settings>) { Object.assign(this.saved.settings, o); this.apply(); this.save(); if (o.hand && this.club) { this.lounged = ''; this.club.duel?.dressed({ look: this.saved.racket, hand: this.hand }); } }
   private save() { store(this.saved); this.ui.set({ saved: this.ui.get().saved + 1 }); }
   private apply() {
     const s = this.saved.settings, [side, tip] = TILT[s.tilt]; Object.assign(this.controls.tilt.o, { side, tip }); this.controls.thumb.o.step = SWIPE[s.swipe];
@@ -151,7 +152,7 @@ export class Game {
   }
   private resize() { if (!this.world) return; const { width, height } = this.controls; this.world.stage.size(width, height, this.quality, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0); this.ink.size(width, height); }
   hero(): Look { const r = RIVALS.find(x => x.id === this.saved.racket); return r ? { ...HERO, racket: r.look.racket } : HERO; }
-  setRacket(id: string) { this.saved.racket = id; this.save(); this.world.setPlayer(0, this.hero(), this.hand); }
+  setRacket(id: string) { this.saved.racket = id; this.save(); this.world.setPlayer(0, this.hero(), this.hand); this.paintStickers(); }
   private get hand(): 1 | -1 { return this.saved.settings.hand === 'left' ? -1 : 1; }
   /** The portrait of an opponent, drawn when it is first needed. */
   face(r: Rival, known: boolean): string { const id = r.id + known; let u = this.faces.get(id); if (!u) { u = this.world.portrait(r.look, known ? r.color : '#8b97b8', known); this.faces.set(id, u); } return u; }
@@ -173,7 +174,7 @@ export class Game {
     this.match = new Match({ endless: true }); const calm = (r: Rival): Style => ({ ...r.style, skill: { ...r.style.skill, slip: 0.05, legs: 2, react: 0.2, read: 0.9 } });
     this.brains = [new Brain(this.match, 0, calm(b), this.seed++), new Brain(this.match, 1, calm(a), this.seed++)];
     this.still = false; this.cut = this.ui.get().screen !== 'title';
-    this.ui.set({ mode: 'demo', zone: null, run: null, call: null, banner: null, hint: null, lesson: null, result: null, panel: null, point: null, wait: null, note: null, quips: [null, null], quick: null }); this.fans();
+    this.ui.set({ mode: 'demo', zone: null, run: null, call: null, banner: null, hint: null, lesson: null, result: null, panel: null, point: null, wait: null, note: null, quips: [null, null], quick: null, tray: false }); this.fans();
   }
   title() { this.sound.click('no'); this.part(); this.demo(); this.ui.set({ screen: 'title' }); }
   tour() { this.sound.click(); this.ui.set({ screen: 'tour' }); }
@@ -183,7 +184,7 @@ export class Game {
   versus(r: Rival) {
     this.clear(); this.sound.click(); this.rival = r; this.world.setArena(r.arena); this.sound.arena(r.arena); this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look);
     this.match = new Match({ first: 1 }); this.brains = []; this.still = true; this.world.you = this.sound.you = 0; this.world.cast[1]!.play('wave', 2.4); this.world.cast[1]!.feel('happy', 2.6); this.cut = true; this.controls.playing = false;
-    this.ui.set({ screen: 'versus', mode: 'match', rival: r, panel: null, banner: null, call: null, result: null, lesson: null, hint: null, quick: null, quips: [null, null] });
+    this.ui.set({ screen: 'versus', mode: 'match', rival: r, panel: null, banner: null, call: null, result: null, lesson: null, hint: null, quick: null, tray: false, quips: [null, null] });
   }
 
   /** From a tap on "Play". The first time this is also when the phone asks for its sensor. */
@@ -212,7 +213,7 @@ export class Game {
     else if (this.stop1) this.brains = [this.meet(this.stop1)];
     else { this.brains = []; this.lesson = new Lesson(); }
     this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.world.cast[1]!.play('none', 0); this.world.cast[0]!.play('none', 0);
-    this.ui.set({ screen: 'grip', centring: false, zone: null, mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null, quips: [null, null], quick: null }); this.restAt = 0;
+    this.ui.set({ screen: 'grip', centring: false, zone: null, mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null, quips: [null, null], quick: null, tray: false }); this.restAt = 0;
     this.grip(() => { if (this.lesson) this.stepIn(); });
   }
 
@@ -266,8 +267,14 @@ export class Game {
   pause() { const u = this.ui.get(); if (u.mode === 'friend') return this.holdOnline(); if ((u.screen !== 'play' && u.screen !== 'grip') || u.panel === 'pause' || u.panel === 'second' || u.panel === 'advert') return; this.clear(); this.still = true; this.controls.playing = false; this.sound.wind(false); this.match.unwind(0); this.ui.set({ panel: 'pause' }); }
   resume() { this.sound.click(); void goFullscreen(); void stayAwake(true); if (this.ui.get().mode === 'friend') { this.regrip = 0; return this.ui.set({ panel: null }); } this.ui.set({ panel: null, screen: 'grip', centring: false }); this.grip(() => { if (this.match.phase === 'over') this.finish(); else if (this.lesson?.praise) this.nextStep(); }); }
   quit() { if (this.ui.get().mode === 'friend') return this.toOnline(); if (this.run && !this.run.over && this.run.returns) this.note('quit'); this.title(); }
-  panel(p: Ui['panel']) { this.sound.click('soft'); this.ui.set({ panel: p }); }
-  closePanel() { this.sound.click('no'); this.ui.set({ panel: (this.ui.get().screen === 'play' || this.ui.get().screen === 'grip') && this.still ? 'pause' : null }); }
+  panel(p: Ui['panel']) {
+    // Nobody lets the other player wait to look at the settings: in a match against people there is only Continue and Leave.
+    const u = this.ui.get(); if ((p === 'settings' || p === 'guide') && u.mode === 'friend' && (u.screen === 'play' || u.screen === 'grip')) return;
+    this.sound.click('soft'); this.under = p === 'guide' && u.panel === 'settings' ? 'settings' : null; this.ui.set({ panel: p });
+  }
+  /** The panel that comes back when this one is closed. */
+  private under: Ui['panel'] = null;
+  closePanel() { this.sound.click('no'); if (this.under) { const p = this.under; this.under = null; return this.ui.set({ panel: p }); } this.ui.set({ panel: (this.ui.get().screen === 'play' || this.ui.get().screen === 'grip') && this.still ? 'pause' : null }); }
   /** In the middle of a rally: everything stops until the thumb is back from the button and the phone is held still. */
   recenter() {
     const u = this.ui.get(); if (u.screen !== 'play' || u.panel || !this.controls.playing) return;
@@ -285,9 +292,11 @@ export class Game {
 
   private thumb(e: ThumbEvent) {
     const m = this.match, p = m.players[0]; if (this.still || this.show || this.ui.get().mode === 'demo') return;
+    // Beside the open tray a finger only closes it, and does nothing else until it is put down again.
+    if (e.type === 'press') this.swallow = this.ui.get().tray; if (this.swallow) { if (e.type === 'press') this.tray(false); return; }
     const at = this.when(e.t);
     if (e.type === 'press') this.pressed = { at, free: this.resting && m.t > this.restAt + LATE };
-    else if (this.aside(at)) { if (e.type === 'swing') this.emote(moveOf(e.way)); return; }
+    else if (this.aside(at)) { if (e.type === 'swing') this.emote(moveOf(e.way), true); return; }
     if (m.phase === 'over') return;
     if (e.type === 'swing' || e.type === 'tap') this.where();
     switch (e.type) {
@@ -302,9 +311,11 @@ export class Game {
 
   // ---- saying something without words --------------------------------------------------------------------------------
 
+  /** In the lessons only where it is taught, and there also for whoever has switched it off. */
+  private get chatty() { return this.ui.get().mode === 'lesson' ? !!this.lesson?.step.says && this.lesson.praise <= 0 : this.saved.settings.chat; }
   /** The ball rests and nobody waits for this player: a swipe is free for something else than a shot. */
   private get resting(): boolean {
-    const m = this.match, u = this.ui.get(); if (this.still || u.screen !== 'play' || u.panel || u.mode === 'lesson' || !this.saved.settings.chat) return false;
+    const m = this.match, u = this.ui.get(); if (this.still || u.screen !== 'play' || u.panel || !this.chatty) return false;
     return m.phase === 'point' || m.phase === 'over' || (m.phase === 'relay' && m.t < this.beatenAt + RELAY.hit - 0.15) || (m.phase === 'serve' && m.server === 1 && m.tossT === null);
   }
   /** This finger was put down while the ball rested, and it still does. If their own serve has come in the meantime, only a swipe that was already on its way counts. */
@@ -313,15 +324,31 @@ export class Game {
   private get talking() { const m = this.match; return this.resting || (!this.still && !this.ui.get().panel && this.ui.get().screen === 'play' && m.phase === 'serve' && m.tossT === null); }
 
   /** From a swipe while the ball rests, or a tap on what is on offer. */
-  emote(what: number) {
-    const e = EMOTES.get(what), u = this.ui.get(); if (!e || this.match.phase === 'rally' || this.show || u.mode === 'demo' || u.mode === 'lesson' || this.t - this.saidAt < 0.5) return; this.saidAt = this.t;
+  emote(what: number, swiped = false) {
+    const e = EMOTES.get(what), u = this.ui.get(); if (!e || this.match.phase === 'rally' || this.show || u.mode === 'demo' || !this.chatty || this.t - this.saidAt < 0.5) return; this.saidAt = this.t;
+    if (u.tray) this.tray(false); if (!swiped) this.keep(what, e.kind === 'word');
     if (e.kind === 'move' && this.saved.seen.trick < 12) { this.saved.seen.trick += 4; this.save(); } this.perform(0, what); this.buzz(what === TRICK ? [8, 740, 12] : 8);
-    if (u.mode === 'friend') this.club?.emote(what); else if (this.match.phase !== 'relay') { const a = answer(what, Math.random()); if (a !== null) this.later(450 + Math.random() * 350, () => { if (this.talking) this.perform(1, a); }); }
+    if (u.mode === 'friend') this.club?.emote(what); else if (this.match.phase !== 'relay') { const a = answer(what, Math.random()); if (a !== null) this.later(450 + Math.random() * 350, () => { if (this.talking || this.lesson) this.perform(1, a); }); }
+    if (this.lesson?.said(what, swiped)) this.praise(); else if (this.lesson) this.showLesson();
   }
+  /** Everything there is to say, over the lower part of the screen. The computer waits a little with its serve, a person does not. */
+  tray(open: boolean) { const u = this.ui.get(); if (open === u.tray || (open && !this.talking)) return; this.sound.click(open ? 'soft' : 'no'); this.trayAt = this.t; this.ui.set({ tray: open }); }
+  /** What was chosen in the tray lies ready next time. It takes the place of whatever was used longest ago; the others stay where they are. */
+  private keep(what: number, words: boolean) {
+    if (words) return; const pins = this.saved.pins; if (!pins.includes(what)) { const old = pins.reduce((a, b) => (this.lately.indexOf(b) < this.lately.indexOf(a) ? b : a), pins[pins.length - 1]!); pins[pins.indexOf(old)] = what; this.save(); }
+    this.lately = [...this.lately.filter(n => n !== what), what];
+  }
+  /** The picture of a sticker or a move: of this player, or of whoever stands on that side. */
+  sticker(n: number, side: Side | null = null): string { const e = EMOTES.get(n), look = side === null ? this.hero() : this.world.cast[side]?.look; return e?.pose && look ? this.world.sticker(look, n, e.pose) : ''; }
+  stickerReady(n: number) { return this.world.hasSticker(this.hero(), n); }
+  /** Resolves when stickers can be drawn quickly. */
+  studio(): Promise<unknown> { return this.world.readyToDraw(this.hero()); }
+  private paintStickers() { this.chores.push(() => { void this.studio().then(() => this.paintAll()); return true; }); }
+  private paintAll() { const l = [...new Set([...this.saved.pins, ...PINS, ...STICKERS, ...[...EMOTES.keys()].filter(n => EMOTES.get(n)!.kind === 'move')])]; this.chores.unshift(...l.map(n => () => { if (this.stickerReady(n)) return false; this.sticker(n); return true; })); }
   /** On the court and above the head. */
   private perform(side: Side, what: number) {
     const e = EMOTES.get(what); if (!e) return; const who = this.world.cast[side], u = this.ui.get(); if (e.act) who?.play(e.act, e.len ?? 0.9); if (e.mood) who?.feel(e.mood, e.kind === 'move' ? e.len : 1.5); this.sound.emote(e.kind === 'move' ? e.act! : e.kind);
-    if (e.text) { const quips: Ui['quips'] = [...u.quips]; quips[side] = { id: this.ids++, text: e.text, big: e.kind === 'face' }; this.quipT[side] = this.t + 1.9; this.ui.set({ quips }); }
+    if (e.kind !== 'move') { const quips: Ui['quips'] = [...u.quips]; quips[side] = { id: this.ids++, text: e.text, big: e.kind === 'face', ...(e.kind === 'sticker' ? { img: this.sticker(what, side) } : {}) }; this.quipT[side] = this.t + 1.9; this.ui.set({ quips }); }
   }
   /** Somebody on another phone has said something. Only while the ball rests: nothing may distract from it. */
   private emoted(from: string, what: number) {
@@ -330,12 +357,12 @@ export class Game {
   }
   /** Puts the phrases that fit this moment on offer. */
   private offer(moment: Moment, wait: number) {
-    if (!this.saved.settings.chat || this.ui.get().mode === 'lesson') return;
-    this.later(wait, () => { if (!this.talking) return; const seen = this.saved.seen, trick = seen.trick < 12 && this.resting; if (trick) seen.trick++; this.ui.set({ quick: { words: PHRASES[moment], trick } }); });
+    if (!this.chatty) return;
+    this.later(wait, () => { if (!this.talking) return; const seen = this.saved.seen, trick = seen.trick < 12 && this.resting && !this.lesson; if (trick) seen.trick++; this.ui.set({ quick: { words: PHRASES[moment], trick } }); });
   }
   /** Once per picture: what was said fades, and nothing is on offer as soon as the ball moves. */
   private hush() {
-    const u = this.ui.get(); if (u.quick && !this.talking) this.ui.set({ quick: null }); const q = u.quips; if (!q[0] && !q[1]) return;
+    const u = this.ui.get(); if (u.tray && this.t - this.trayAt < 8) for (const b of this.brains) b.linger(0.7); if ((u.quick || u.tray) && !this.talking) this.ui.set({ quick: null, tray: false }); const q = u.quips; if (!q[0] && !q[1]) return;
     const play = u.mode !== 'demo' && this.match.phase === 'rally', on = ([0, 1] as const).map(s => (q[s] && !play && this.t < this.quipT[s] ? q[s] : null)); if (on[0] !== q[0] || on[1] !== q[1]) this.ui.set({ quips: [on[0]!, on[1]!] });
   }
 
@@ -521,7 +548,7 @@ export class Game {
     if (lobby) { this.save(); return this.home(result); }
     // Whatever they said or danced at the end: on the result card one of them is glad and the other one is not.
     if (mode === 'match' || mode === 'friend') { const w: Side = won ? 0 : 1, l: Side = won ? 1 : 0; this.world.cast[w]?.play('cheer', 99); this.world.cast[w]?.feel('happy', 99); this.world.cast[l]?.play('sulk', 99); this.world.cast[l]?.feel('sad', 99); }
-    this.save(); this.ui.set({ screen: 'result', zone: null, quick: null, quips: [null, null], result, banner: null, call: null, hint: null, wait: null });
+    this.save(); this.ui.set({ screen: 'result', zone: null, quick: null, tray: false, quips: [null, null], result, banner: null, call: null, hint: null, wait: null });
     if (stars) for (let i = 0; i < stars; i++) this.later(500 + i * 380, () => this.sound.star(i));
   }
 
@@ -581,7 +608,7 @@ export class Game {
     const c = this.club; if (!c?.foe) return this.toLobby(); this.clear(); void stayAwake(true); this.world.stage.room(false); this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = this.nudged = 0; this.lesson = null; this.run = null; this.stop1 = null; this.brains = []; this.world.spot(null); this.spotX = 0; this.cut = true;
     this.hall(c.room); this.facing = [c.now.you, c.foe.id]; this.quiet(); this.world.wear(1); this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.still = true; this.controls.playing = false; this.regrip = 0; this.why = null;
     this.match = new Match({ help: [this.even(), {}], hands: [this.hand, 1] }); this.world.setPlayer(0, this.hero(), this.hand); this.dress(true); this.world.cast[0]!.play('none', 0);
-    this.ui.set({ screen: 'grip', centring: false, zone: null, mode: 'friend', score: [0, 0], server: null, rally: 0, run: null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null, wait: 'grip', trip: 0, quick: null, quips: [null, null] }); this.restAt = 0; this.fans(); c.willing();
+    this.ui.set({ screen: 'grip', centring: false, zone: null, mode: 'friend', score: [0, 0], server: null, rally: 0, run: null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null, wait: 'grip', trip: 0, quick: null, tray: false, quips: [null, null] }); this.restAt = 0; this.fans(); c.willing();
   }
   private hall(r: RoomView | null) { const at = r ? this.place(r) : 'hall'; this.world.go(at); this.sound.arena(PLACES[at].arena); }
   private worn = '';
@@ -627,7 +654,7 @@ export class Game {
   watch(again = false) {
     const c = this.club; if (!c?.room || !c.place) return; this.seat = true; if (!again) this.sound.click(); this.sound.start(); history.pushState(null, ''); this.clear(); this.quiet(); this.lesson = null; this.run = null; this.stop1 = null; this.brains = []; this.controls.playing = false; void stayAwake(true);
     this.world.stage.room('seats'); this.world.spot(null); this.world.wear(1); this.world.you = this.sound.you = null; this.show = new Watch(); this.shown = ''; c.watch(true); this.cut = true;
-    this.ui.set({ screen: 'watch', mode: 'watch', panel: null, run: null, result: null, call: null, banner: null, hint: null, zone: null, lesson: null, wait: null, quick: null, quips: [null, null] }); this.enterPair(); this.fans();
+    this.ui.set({ screen: 'watch', mode: 'watch', panel: null, run: null, result: null, call: null, banner: null, hint: null, zone: null, lesson: null, wait: null, quick: null, tray: false, quips: [null, null] }); this.enterPair(); this.fans();
   }
   standUp() { this.sound.click('no'); this.seat = false; this.home(); }
   /** The match is over, or it is this player's turn. */
@@ -697,10 +724,10 @@ export class Game {
   // ---- lessons -----------------------------------------------------------------------------------------------------
 
   private stepIn() {
-    const l = this.lesson!, s = l.step, m = this.match; m.onlyServer = s.server ?? 1; this.brains = s.style ? [new Brain(m, 1, s.style, this.seed++)] : []; if (l.n) m.again(); this.world.spot(l.spot); this.showLesson();
+    const l = this.lesson!, s = l.step, m = this.match; m.onlyServer = s.server ?? 1; this.brains = s.style ? [new Brain(m, 1, s.style, this.seed++)] : []; if (l.n) m.again(); this.world.spot(l.spot); this.showLesson(); this.saidAt = -9; if (s.says) { this.restAt = m.t; this.ui.set({ quick: null, tray: false }); if (s.says === 'any') this.offer('start', 300); }
     if (s.style) this.ui.set({ rally: 0 }); this.ui.set({ zone: s.low && this.controls.tall && this.controls.moves !== 'keys' ? 'show' : null });
   }
-  private showLesson() { const l = this.lesson!, s = l.step; this.ui.set({ lesson: { n: l.n + 1, of: STEPS.length, title: s.title, text: this.controls.moves === 'keys' && s.keys ? s.keys : l.nudge ?? s.text, need: s.need, done: l.done, show: s.show, praise: l.praise > 0 } }); }
+  private showLesson() { const l = this.lesson!, s = l.step; this.ui.set({ lesson: { n: l.n + 1, of: STEPS.length, title: s.title, text: this.controls.moves === 'keys' && s.keys ? s.keys : l.nudge ?? s.text, need: s.need, done: l.done, show: l.show, praise: l.praise > 0 } }); }
   private learn() {
     const l = this.lesson!, p = this.match.players[0]; if (l.praise > 0) return;
     if (l.reach(p.x, p.z)) { this.sound.spot(); this.buzz(12); this.world.fx.confetti(p.x, 0.3, p.z, 12, 0.5); this.world.spot(l.spot); if (l.complete) this.praise(); else this.showLesson(); }

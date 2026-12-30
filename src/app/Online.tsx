@@ -5,12 +5,12 @@ import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
 import { Btn, Face, Flip, type P } from './App.tsx';
 import type { ClubView } from './club.ts';
-import { Back, Ball, Crown, Pencil } from './icons.tsx';
+import { Back, Ball, Crown, Gear, Pencil } from './icons.tsx';
 import type { PersonView } from '../net/meeting.ts';
 import { useUi, type Bubble, type Quip, type Result, type Wait } from './store.ts';
 
 export function Online({ game }: P) {
-  return <div className="screen meet"><header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>Play online</h2></header>
+  return <div className="screen meet"><header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>Play online</h2><Btn kind="round" label="Settings and controls" onClick={() => game.panel('settings')}><Gear /></Btn></header>
     <div className="choice">
       <Btn kind="main" onClick={() => game.enterLobby()}><b>Lobby with friends</b><small>Send a link. The winner stays, the others watch and chat</small></Btn>
       <Btn onClick={() => game.findAnybody()}><b>Random opponent</b><small>Whoever is looking for a match right now</small></Btn>
@@ -23,7 +23,7 @@ const HowTo = ({ game }: P) => (game.saved.learned ? null : <p className="howto"
 export function Lobby({ game }: P) {
   const c = useUi(game.ui, u => u.club), banner = useUi(game.ui, u => u.banner); if (!c) return null;
   const stop = c.state === 'gone' || c.state === 'full' || c.state === 'elsewhere', title = c.kind === 'lobby' && c.room && !stop ? houseName(c) : '', long = title.length > 13;
-  return <div className={`screen meet ${c.kind === 'lobby' && !stop ? 'house' : ''}`}><header><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn><h2 className={long ? 'long' : ''}>{title && c.room!.host === c.you ? <Edit id="house" label="The name of this lobby" value={title} most={20} done={title => game.furnish({ title })} /> : title || (c.kind === 'lobby' ? 'Lobby' : 'Random opponent')}</h2>{c.state === 'offline' && <span className="off">No connection. Trying again…</span>}</header>
+  return <div className={`screen meet ${c.kind === 'lobby' && !stop ? 'house' : ''}`}><header><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn><h2 className={long ? 'long' : ''}>{title && c.room!.host === c.you ? <Edit id="house" label="The name of this lobby" value={title} most={20} done={title => game.furnish({ title })} /> : title || (c.kind === 'lobby' ? 'Lobby' : 'Random opponent')}</h2>{c.state === 'offline' && <span className="off">No connection. Trying again…</span>}<Btn kind="round" label="Settings and controls" onClick={() => game.panel('settings')}><Gear /></Btn></header>
     {stop ? <Sorry game={game} c={c} /> : c.kind === 'lobby' ? <Friends game={game} c={c} /> : <Anybody game={game} c={c} />}
     {banner && <div key={banner.id} className={`banner ${banner.tone}`} role="status"><b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
   </div>;
@@ -114,9 +114,13 @@ function Edit({ id, label, value, most, done }: { id: string; label: string; val
 }
 
 function Chat({ game, c }: P & { c: ClubView }) {
-  const end = useRef<HTMLDivElement>(null), n = c.chat.length, last = c.chat[n - 1]?.text;
-  useEffect(() => { const e = end.current; if (e) e.scrollTop = e.scrollHeight; }, [n, last]);
-  return <div className="chat"><div className="said" ref={end} data-scroll aria-live="polite">{n === 0 && <p className="none">Say hello!</p>}{c.chat.map((m, i) => <p key={i} className={m.from === c.you ? 'mine' : ''}><b>{m.name}</b>{m.text}</p>)}</div>
+  // Whoever has scrolled up to read stays where they are. A tap brings them back to the newest message.
+  const box = useRef<HTMLDivElement>(null), low = useRef(true), [missed, miss] = useState(0), seen = useRef(c.chat);
+  const down = (smooth = false) => { const e = box.current; low.current = true; miss(0); e?.scrollTo({ top: e.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); }, n = c.chat.length;
+  useLayoutEffect(() => { const was = seen.current.at(-1), at = was ? c.chat.lastIndexOf(was) : -1, i = at < 0 && was ? c.chat.map(m => m.from + m.text).lastIndexOf(was.from + was.text) : at, fresh = c.chat.slice(i + 1); seen.current = c.chat; if (low.current || fresh.some(m => m.from === c.you)) down(); else if (fresh.length) miss(k => k + fresh.length); }, [c.chat]);
+  // The keyboard and the list of players change its height: the newest message stays in sight.
+  useLayoutEffect(() => { const r = new ResizeObserver(() => { if (low.current) down(); }); r.observe(box.current!); return () => r.disconnect(); }, []);
+  return <div className="chat">{missed > 0 && <button type="button" className="missed" onClick={() => down(true)}>{missed} new <Back /></button>}<div className="said" ref={box} data-scroll aria-live="polite" onScroll={e => { const t = e.currentTarget; low.current = t.scrollHeight - t.scrollTop - t.clientHeight < 24; if (low.current && missed) miss(0); }}>{n === 0 && <p className="none">Say hello!</p>}{c.chat.map((m, i) => <p key={i} className={m.from === c.you ? 'mine' : ''}><b>{m.name}</b>{m.text}</p>)}</div>
     <Say game={game} /></div>;
 }
 function Say({ game }: P) {
@@ -136,8 +140,8 @@ function You({ game, id }: P & { id: string }) { const el = useRef<HTMLDivElemen
 /** What the two players say with a tap: above their heads, and only while the ball rests. */
 export function Quips({ game }: P) { const q = useUi(game.ui, u => u.quips); return <>{([0, 1] as const).map(s => q[s] && <Said key={q[s].id} game={game} side={s} q={q[s]} />)}</>; }
 function Said({ game, side, q }: P & { side: 0 | 1; q: Quip }) {
-  const el = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const e = el.current!, top = e.parentElement?.querySelector<HTMLElement>('.board, .run, .arena'); if (top && document.documentElement.dataset.shape === 'tall') e.dataset.top = String(top.offsetTop + top.offsetHeight + 3); return game.pin(e, side); }, [game, side]);
-  return <div className={`speech quip ${q.big ? 'big' : ''}`} ref={el} role="status" style={{ '--c': side ? '#8b4fe0' : 'var(--orange)' } as React.CSSProperties}><div><span>{q.text}</span></div></div>;
+  const el = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const e = el.current!, top = e.parentElement?.querySelector<HTMLElement>('.board, .run, .arena, .lesson'); if (top && document.documentElement.dataset.shape === 'tall') e.dataset.top = String(top.offsetTop + top.offsetHeight + 3); return game.pin(e, side); }, [game, side]);
+  return <div className={`speech quip ${q.big ? 'big' : ''} ${q.img ? 'sticker' : ''}`} ref={el} role="status" style={{ '--c': side ? '#8b4fe0' : 'var(--orange)' } as React.CSSProperties}>{q.img ? <img src={q.img} alt={q.text} draggable={false} /> : <div><span>{q.text}</span></div>}</div>;
 }
 
 /** The match of two others, seen from the stands. */

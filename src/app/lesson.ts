@@ -2,6 +2,7 @@
 import type { Player as Style } from '../core/brain.ts';
 import { TABLE, type Side } from '../core/constants.ts';
 import type { GameEvent, Match } from '../core/match.ts';
+import { DISCO, TRICK, TWIST } from '../emotes.ts';
 import type { Gesture } from './store.ts';
 
 const coach = (o: Partial<Style['taste']>, tempo = 0.74, back = 0.3): Style => ({ skill: { react: 0.2, legs: 2, slip: 0, read: 1, place: 0.05, tempo, power: 0.2 }, taste: { drive: 0, curve: 0, chop: 0, drop: 0, block: 0, lob: 0, hard: 0, smash: 0, ...o }, habit: { back, serveChop: 0, serveCurve: 0 } });
@@ -16,6 +17,8 @@ export interface Step {
   /** Does this event bring the goal closer? */
   counts?: (e: GameEvent, m: Match) => boolean;
   nudge?: string;
+  /** Here the ball rests: swipes are tricks, or everything there is to say is on offer. */
+  says?: 'move' | 'any';
   /** Only swipes that begin in the lower part of the screen count. */
   low?: boolean;
 }
@@ -37,6 +40,8 @@ export const STEPS: Step[] = [
   { title: 'Smash!', text: 'The same high ball, but harder. Golden ring: put your thumb down early, hold it, then swipe up as the ring closes.', keys: 'The same high ball, but harder. Golden ring: press the mouse button early, hold it, then drag up as the ring closes.', show: 'hold', need: 2, style: coach({ lob: 1 }, 0.8, 1), server: 1, counts: e => mine(e) && e.shot === 'smash' && e.grade !== 'late' && e.grade !== 'early', nudge: 'Thumb down as soon as the ball comes, and keep it there.' },
   { title: 'Block', text: 'No time to swing? Just tap. It is the safest shot against a smash.', show: 'tap', need: 2, style: { ...coach({ hard: 1, smash: 1, drive: 0.4 }, 1.02, 0.4), skill: { react: 0.2, legs: 2, slip: 0, read: 1, place: 0, tempo: 1, power: 0.8 } }, server: 1, counts: e => mine(e) && (e.shot === 'block' || e.shot === 'lob') },
   { title: 'Serve', text: 'Put your thumb down to throw the ball up, then swipe as the ring closes. A quick swipe works too.', keys: 'Press to throw the ball up, then drag as the ring closes. A quick flick works too.', show: 'serve', need: 3, style: null, server: 0, counts: e => mine(e) && e.shot === 'serve' },
+  { title: 'Show off', text: 'Between points your thumb is free. Swipe up to throw your racket, then sideways to dance.', keys: 'Between points: drag up to throw your racket, then sideways to dance.', show: 'dance', need: 2, style: null, server: null, says: 'move', nudge: 'Now swipe sideways, left or right.' },
+  { title: 'Emotes', text: 'Tap a sticker or a phrase to send it. The orange button has many more.', show: 'choose', need: 1, style: null, server: null, says: 'any' },
 ];
 
 /** Follows the pupil through the steps. */
@@ -45,9 +50,13 @@ export class Lesson {
   /** Set before every swipe: did it begin low enough? */
   low = true; private high = false;
   private left = 0; private right = 0; private wrong = 0;
+  /** What was shown off already: the racket, a dance. */
+  private shown = new Set<string>();
   /** One shot counts once: when the ball is hit, or a moment later, when the rest of the swipe has corrected it. */
   private fresh = false; private late = false;
   get step() { return STEPS[this.n]!; }
+  /** The gesture on the card: first up for the racket, then sideways for the dance. */
+  get show(): Gesture { return this.step.says === 'move' && !this.shown.has('racket') ? 'trick' : this.step.show; }
   get spot(): [number, number] | null { return this.step.spots?.[this.done] ?? null; }
   /** Returns true when the goal of this step has just been reached. */
   on(e: GameEvent, m: Match): boolean {
@@ -61,9 +70,15 @@ export class Lesson {
     if (e.type === 'point' && e.winner === 1) this.wrong++;
     return false;
   }
+  /** The player has said or shown something while the ball rests. Returns true when the goal of this step has just been reached. */
+  said(what: number, swiped: boolean): boolean {
+    const s = this.step; if (!s.says || this.praise > 0 || this.done >= s.need) return false;
+    if (s.says === 'any') { if (swiped) return false; } else { const k = what === TRICK ? 'racket' : what === DISCO || what === TWIST ? 'dance' : ''; if (!k || this.shown.has(k)) return false; this.shown.add(k); }
+    this.done++; return this.done >= s.need;
+  }
   /** The player stands on the spot. */
   reach(x: number, z: number): boolean { const p = this.spot; if (!p || this.praise > 0 || Math.hypot(x - p[0], (z - p[1]) * 0.8) > 0.2) return false; this.done++; return true; }
   get complete() { return this.done >= this.step.need; }
-  get nudge() { return this.high ? TOO_HIGH : this.wrong >= 3 ? this.step.nudge ?? null : null; }
-  next(): boolean { this.done = this.left = this.right = this.wrong = 0; this.high = false; this.n++; return this.n < STEPS.length; }
+  get nudge() { return this.high ? TOO_HIGH : this.wrong >= 3 || (this.step.says === 'move' && this.shown.has('racket') && this.done < this.step.need) ? this.step.nudge ?? null : null; }
+  next(): boolean { this.done = this.left = this.right = this.wrong = 0; this.shown.clear(); this.high = false; this.n++; return this.n < STEPS.length; }
 }

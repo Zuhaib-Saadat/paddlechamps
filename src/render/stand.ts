@@ -5,7 +5,8 @@ import { clamp } from '../core/math.ts';
 import { Crowd } from './crowd.ts';
 import { box, drawn, merge, paint, vinyl } from './shape.ts';
 
-export const EMOJI = ['👏', '🔥', '😂', '😱', '❤️', '🍅'] as const;
+/** Their place in this list goes over the line: add new ones at the end only. */
+export const EMOJI = ['👏', '🔥', '😂', '😱', '❤️', '🍅', '🎉', '💐', '👑', '🧦', '🐟', '🍌'] as const;
 export const TOMATO = 5;
 /** One look for each place in a lobby, so that everybody knows who is who on every phone. */
 const LOOKS = [

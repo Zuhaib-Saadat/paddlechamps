@@ -14,6 +14,7 @@ import { Ponger, type Scene } from './ponger.ts';
 import { Stage } from './stage.ts';
 import { HOME, PLACES, type PlaceId } from './places.ts';
 import { Stand, TOMATO } from './stand.ts';
+import { Studio, type Pose } from './studio.ts';
 import { Table } from './table.ts';
 
 interface Place { x: number; z: number }
@@ -206,6 +207,14 @@ export class World {
   private mark = spotlight();
   /** The same for a high ball. */
   private under = spotlight();
+
+  private studio: Studio | null = null; private made = new Map<string, string>(); private warmed: Promise<unknown> | null = null;
+  private atelier() { return this.studio ??= new Studio(this.stage.gl, () => this.stage.scene.environment); }
+  /** Resolves when stickers can be drawn without the game standing still. */
+  readyToDraw(look: Look): Promise<unknown> { return this.warmed ??= this.atelier().warm(look, JSON.stringify(look)); }
+  /** A sticker or a move of this character, for the page. Drawn when it is first needed. */
+  sticker(look: Look, n: number, pose: Pose): string { const who = JSON.stringify(look), id = n + who; let u = this.made.get(id); if (!u) { if (this.made.size > 120) this.made.clear(); u = this.atelier().draw(look, who, pose); this.made.set(id, u); } return u; }
+  hasSticker(look: Look, n: number) { return this.made.has(n + JSON.stringify(look)); }
 
   /** A picture of somebody's head and shoulders for the menus. Drawn on the game's own canvas and wiped before anyone sees it. */
   portrait(look: Look, back: string, known = true, size = 288): string {

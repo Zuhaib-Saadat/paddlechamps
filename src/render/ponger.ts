@@ -70,15 +70,22 @@ const DISCO = {
   low: pose([-0.16, 0.74, -0.4], [0, 0.2, -1], [-0.62, -0.5, -0.5], [-0.27, 0.66, -0.16], 0.4, 0.12, 0.1, 0.12),
 };
 const TWIST = pose([0.4, 0.82, -0.2], [0, 0.2, -1], [0.45, 0.4, -0.8], [-0.4, 0.82, -0.2], 0, 0.14, 0.09);
+// The racket as a guitar: the blade before the belly, the other hand on it.
+const GUITAR = pose([-0.16, 0.74, -0.36], [0.05, 0.12, -1], [-0.94, -0.3, -0.12], [-0.2, 0.8, -0.44], 0.1, -0.1, 0.05);
+const ROBOT = {
+  a: pose([0.42, 1.36, -0.22], [0, 0, -1], [0, 1, 0], [-0.42, 0.62, -0.24], 0.34, 0, 0.02),
+  b: pose([0.42, 0.44, -0.24], [0, 0, -1], [0, -1, 0], [-0.42, 1.26, -0.22], -0.34, 0, 0.02),
+};
+const SPIN_UP = pose([0.3, 1.62, -0.1], [0, 0.1, -1], [0.2, 0.98, 0], [-0.46, 1.2, -0.06], 0, -0.02, 0);
 const BOW = pose([0.44, 0.8, 0.08], [0.5, 0, -0.85], [0.8, -0.5, 0.2], [-0.06, 0.68, -0.34], 0, 0.95, 0.05);
 /** Seconds: when the racket leaves the hand, and when it is back. Turns on the way. How high, in body sizes. */
 const FLY = { from: 0.2, to: 1.02, turns: 3, high: 0.95 } as const;
 /** Beats per second of the dances. */
 const STEPS = 2.3;
 /** What a player asked for with a swipe. */
-const ASKED: ReadonlySet<Act> = new Set<Act>(['trick', 'disco', 'twist', 'bow', 'hop']);
+const ASKED: ReadonlySet<Act> = new Set<Act>(['trick', 'disco', 'twist', 'bow', 'hop', 'guitar', 'robot', 'spin']);
 
-export type Act = 'none' | 'cheer' | 'pump' | 'sulk' | 'shrug' | 'wave' | 'dizzy' | 'trick' | 'disco' | 'twist' | 'bow' | 'hop';
+export type Act = 'none' | 'cheer' | 'pump' | 'sulk' | 'shrug' | 'wave' | 'dizzy' | 'trick' | 'disco' | 'twist' | 'bow' | 'hop' | 'guitar' | 'robot' | 'spin';
 export interface Scene {
   t: number; x: number; z: number; vx: number; vz: number;
   /** The ball in this player's own frame. */
@@ -106,6 +113,8 @@ export class Ponger {
   /** 1 here, 0 gone: whoever is beaten in the endless rally shrinks away. */
   here = 1;
   get scale() { return this.look.tall * this.size; }
+  /** Without the racket, for a picture of the face alone. */
+  unarmed(yes: boolean) { this.racket.visible = !yes; }
   private hands: THREE.Mesh[] = [];
   private shoes: THREE.Mesh[] = [];
   private tail: THREE.Group | null = null;
@@ -281,7 +290,7 @@ export class Ponger {
     if (asked === 'trick' && a0 > FLY.from && a0 < FLY.to) { const k = (a0 - FLY.from) / (FLY.to - FLY.from); this.toss.y = 4 * k * (1 - k) * FLY.high; this.toss.a = k * FLY.turns * Math.PI * 2; } else { this.toss.y = Math.max(0, this.toss.y - dt * 9); if (!this.toss.y) this.toss.a = 0; }
     const beat = a0 * STEPS * Math.PI, dance = asked === 'disco' || asked === 'twist', on = dance ? Math.min(1, (this.act.len - a0) / 0.25) : 0;
     this.sway += ((dance ? Math.sin(beat) * 0.07 * on : 0) - this.sway) * ease; for (const i of [0, 1] as const) this.feet[i] += ((dance ? Math.max(0, Math.sin(beat + (i ? 0 : Math.PI))) * 0.09 * on : 0) - this.feet[i]) * ease;
-    const goal = asked === 'disco' ? smooth(span(a0, 0.95, 1.6)) * Math.PI * 2 * h : 0; if (goal) this.spin = Math.abs(goal) >= Math.PI * 2 - 1e-6 ? 0 : goal; else this.spin -= this.spin * ease;
+    const goal = asked === 'disco' ? smooth(span(a0, 0.95, 1.6)) * Math.PI * 2 * h : asked === 'spin' ? smooth(span(a0, 0.18, 1.15)) * Math.PI * 4 * h : 0; if (goal) this.spin = Math.abs(goal) >= Math.PI * (asked === 'spin' ? 4 : 2) - 1e-6 ? 0 : goal; else this.spin -= this.spin * ease;
 
     if (sw && t < sw.until + 0.12) {
       if (this.swingAt !== sw.at) { this.swingAt = sw.at; this.lunged = false; copy(P, this.from); const [color, power] = STREAK[sw.shot]; this.swoosh.start(color, power); }
@@ -326,9 +335,12 @@ export class Ponger {
       else if (this.act.kind === 'disco') { mirror(Math.sin(a * STEPS * Math.PI) >= 0 ? DISCO.high : DISCO.low, h, W); jump = Math.abs(Math.sin(a * STEPS * Math.PI)) * 0.03; }
       else if (this.act.kind === 'twist') { mirror(TWIST, h, W); const k = Math.sin(a * STEPS * Math.PI * 1.5); W.yaw = k * 1.05; W.b.x += k * 0.3; W.off.x += k * 0.3; W.b.z += Math.cos(a * STEPS * Math.PI * 1.5) * 0.12 * h; W.low = 0.05 + 0.07 * Math.abs(k); }
       else if (this.act.kind === 'bow') { mirror(BOW, h, W); const k = smooth(clamp(a / 0.3)) * smooth(clamp((this.act.len - a) / 0.35)); mirror(READY, h, SCRATCH); mix(SCRATCH, W, k, W); }
+      else if (this.act.kind === 'guitar') { mirror(GUITAR, h, W); const k = Math.sin(a * STEPS * Math.PI * 2); W.off.y += k * 0.13; W.lean += 0.09 * Math.sin(a * STEPS * Math.PI); W.roll = h * 0.09 * Math.sin(a * STEPS * Math.PI); W.low = 0.05 + 0.04 * Math.abs(k); }
+      else if (this.act.kind === 'robot') { const k = a * STEPS * 0.95, i = Math.floor(k); mirror(i % 2 ? ROBOT.b : ROBOT.a, h, W); W.roll = (i % 4 < 2 ? 1 : -1) * 0.07; }
+      else if (this.act.kind === 'spin') { mirror(SPIN_UP, h, W); jump = Math.sin(clamp((a - 0.18) / 0.95) * Math.PI) * 0.16; }
       else if (this.act.kind === 'hop') { mirror(READY, h, W); jump = Math.abs(Math.sin(a * 9)) * 0.1 * out; W.off.y += 0.1; }
       else { mirror(WAVE, h, W); W.off.x += Math.sin(a * 11) * 0.11; }
-      rate = ASKED.has(this.act.kind) ? 15 : 11;
+      rate = this.act.kind === 'robot' ? 26 : ASKED.has(this.act.kind) ? 15 : 11;
     } else if (s.serve !== null) {
       mirror(SERVE.hold, h, W); W.off.multiplyScalar(1 / scale); // the hand stays under the ball, whatever the size
       if (s.serve >= 0) { const up = clamp(s.serve / 0.16), k = smooth(clamp((s.serve - 0.1) / 0.36)); mirror(SERVE.back, h, SCRATCH); mix(W, SCRATCH, k, W); W.off.y = lerp((TOSS.y - 0.075) / scale, 1.24 / scale, Math.sin(up * Math.PI / 2)); }

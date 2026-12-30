@@ -196,6 +196,8 @@ export class Brain {
     return -w.ok * r.range(0.62, 0.95);
   }
 
+  /** Somebody opposite is still busy: the serve waits this many seconds more. */
+  linger(secs: number) { if (this.serveAt) this.serveAt = Math.max(this.serveAt, this.match.t + secs); }
   private serve() {
     const m = this.match, r = this.rng, { habit, skill } = this.who;
     if (m.server !== this.side) { m.move(this.side, 0, this.homeZ() + 0.1); return; }
