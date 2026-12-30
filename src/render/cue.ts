@@ -15,13 +15,15 @@ export interface CueState {
   /** Half the length of the perfect window in seconds. */
   window: number;
   reach: boolean; high: boolean; held: boolean;
+  /** A high ball on its way down: the ring is there early, broken into dashes. That means: come here and wait. */
+  tall: boolean;
   /** How far the player still is from the ball sideways (for the arrow), + to the right. */
   off: number;
 }
 
 export class Cue {
   readonly mesh: THREE.Mesh;
-  private u = { size: { value: 0.16 }, left: { value: 9 }, band: { value: 0.1 }, color: { value: new THREE.Color('#fff') }, alpha: { value: 0 }, flash: { value: 0 }, flashColor: { value: new THREE.Color('#fff') }, fill: { value: 0 }, off: { value: 0 }, time: { value: 0 } };
+  private u = { size: { value: 0.16 }, left: { value: 9 }, band: { value: 0.1 }, color: { value: new THREE.Color('#fff') }, alpha: { value: 0 }, flash: { value: 0 }, flashColor: { value: new THREE.Color('#fff') }, fill: { value: 0 }, off: { value: 0 }, time: { value: 0 }, wait: { value: 0 } };
   private shown = 0;
   private last = new THREE.Vector3();
   private flashT = 9;
@@ -34,15 +36,16 @@ export class Cue {
       uniforms: this.u, transparent: true, depthTest: false, depthWrite: false,
       vertexShader: `uniform float size; varying vec2 p; void main() { p = position.xy * ${(FAR + 0.4).toFixed(2)}; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += p * size; gl_Position = projectionMatrix * c; }`,
       fragmentShader: `
-        uniform float left, band, alpha, flash, fill, off, time; uniform vec3 color, flashColor; varying vec2 p;
+        uniform float left, band, alpha, flash, fill, off, time, wait; uniform vec3 color, flashColor; varying vec2 p;
         float line(float r, float at, float w) { float e = fwidth(r); return smoothstep(w + e, w - e, abs(r - at)); }
         void main() {
           float r = length(p), e = fwidth(r);
           // The fixed ring with a dark edge, readable on everything.
           float spot = line(r, 1., band), rim = line(r, 1., band + .1) * .5;
+          float dash = mix(1., smoothstep(.1, .16, abs(fract(atan(p.y, p.x) * 1.27324 + time * .7) - .5)), wait); spot *= dash; rim *= dash;
           float at = clamp(1. + left * ${((FAR - 1) / CUE_TIME).toFixed(3)}, .25, ${FAR.toFixed(2)});
           float near = smoothstep(${FAR.toFixed(2)}, 1.6, at);
-          float close = line(r, at, .075) * (.35 + .65 * near), closeRim = line(r, at, .15) * .35 * near;
+          float close = line(r, at, .075) * (.35 + .65 * near) * (1. - wait), closeRim = line(r, at, .15) * .35 * near;
           float inside = smoothstep(1. + e, 1. - e, r) * fill;
           float a = max(max(spot, rim), max(max(close, closeRim), inside)) * alpha;
           vec3 c = mix(vec3(.05, .06, .2), color, max(spot, close)); c = mix(c, color, inside * (1. - max(spot, close)) * .9);
@@ -64,12 +67,13 @@ export class Cue {
 
   update(dt: number, s: CueState | null) {
     this.u.time.value += dt; this.flashT += dt;
-    const on = s && s.left < CUE_TIME && s.left > -0.16 && this.strength > 0;
+    const waiting = !!s && s.tall && s.left >= CUE_TIME, on = s && (s.left < CUE_TIME || waiting) && s.left > -0.16 && this.strength > 0;
     this.shown += ((on ? 1 : 0) - this.shown) * Math.min(1, dt * (on ? 16 : 26));
     if (s && on) {
       if (this.shown < 0.1) this.last.set(s.x, s.y, s.z); else this.last.lerp(P.set(s.x, s.y, s.z), Math.min(1, dt * 22));
       this.u.left.value = s.left; this.u.band.value = clamp(s.window * (FAR - 1) / CUE_TIME, 0.07, 0.3);
-      this.u.color.value.lerp(C.set(!s.reach ? '#ff7d8f' : s.high ? '#ffcf30' : '#ffffff'), Math.min(1, dt * 24));
+      this.u.color.value.lerp(C.set(!s.reach ? '#ff7d8f' : waiting ? '#d5e8ff' : s.high ? '#ffcf30' : '#ffffff'), Math.min(1, dt * 24));
+      this.u.wait.value += ((waiting ? 1 : 0) - this.u.wait.value) * Math.min(1, dt * 18);
       this.u.fill.value += (((s.held ? 0.5 : 0) + (Math.abs(s.left) < s.window ? 0.45 : 0)) - this.u.fill.value) * Math.min(1, dt * 40);
       this.u.off.value = s.reach ? 0 : s.off; this.u.size.value = s.high ? 0.185 : 0.16;
     }

@@ -7,7 +7,7 @@
 | Phone | What happens | Computer |
 |---|---|---|
 | turn it like a steering wheel | run left and right | A, D |
-| tip it forward or back | step to the table or away from it | W, S |
+| tip it forward or back | step to the table and lean in over it for a short ball, or step away | W, S |
 | swipe up as the ring closes | drive (topspin); a faster flick is a faster ball | drag the mouse |
 | swipe diagonally | aim | |
 | swipe up in an arc | the ball bends the same way | |
@@ -19,7 +19,7 @@ Timing is everything: on the beat the ball goes exactly where you aimed. Too lat
 
 Trail colours tell the spin: orange topspin, blue backspin, purple sidespin. A block fails against blue, a chop pops up against orange.
 
-**Endless rally**: beat your opponent and the next one runs in and plays the same ball on, in another place. Three balls, a multiplier up to ×10, and your own record to chase. **The tour**: eight opponents, each with one idea to figure out. **Learn to play**: two minutes, inside real rallies.
+**Endless rally**: beat your opponent and the next one runs in and plays the same ball on, in another place. Three balls, a multiplier up to ×10, and your own record to chase. **The tour**: eight opponents, each with one idea to figure out. **Learn to play**: three minutes, inside real rallies.
 
 One hand is enough: the hand turns the phone, its thumb swipes anywhere on the lower part of the screen. Without a motion sensor (or without permission for it) a stick under the other thumb moves the player. Phones share the sensor only with pages opened over https.
 

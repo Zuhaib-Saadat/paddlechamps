@@ -40,6 +40,8 @@ Everything in the game serves these four steps.
 - **One hand does both.** A swiping thumb rocks the phone it is held by. For a fifth of a second after a swipe sets off only slow movements count, so a shot does not push the player away from the ball.
 - The table has its real length but is wider than a real one (2.1 m instead of 1.5 m): running sideways is what turning the phone is for.
 - Going forward and back matters: short balls die unless you step in, fast ones give you more time if you step back.
+- **Leaning in.** The feet stop at the table, the body does not: whoever tips the phone forward leans up to 0.6 m in over it, for balls that stay short. The footwork help does half of it by itself. It costs time to straighten up again, and an ordinary ball needs none of it.
+- **The thumb belongs in the lower part of the screen**, where it hides nothing. That place is marked while the player gets ready and in the first swiping lesson, where only swipes from there count. In a real rally a swipe from anywhere counts, but one that starts too high gets a friendly word, at most three times a game and nine times ever.
 - **Footwork help**: the feet cover the last bit to the ball by themselves (full, some, none).
 - No sensor, or no permission: a stick under the left thumb, and the right thumb hits. On a computer: keys and mouse.
 
@@ -54,6 +56,8 @@ Everything in the game serves these four steps.
 | Tap | **Block**, the widest timing window | surviving smashes | falls into the net against backspin |
 | Tap with the phone tipped back half way or more | **Lob**, high and deep | buying time | can be smashed |
 | Hold, then swipe up | **Power drive**, and against a high ball the **smash** | winning the point | narrow timing: miss it and the point is gone |
+
+**High balls.** No shot flies higher than 2.6 m, so the ball stays in the picture. One that bounces up out of reach is always hit on its way down, never while it shoots past. Four things say where it is and what to do: the ball is drawn clearly larger the higher it is, a thin line joins it to its shadow, a circle on the floor shows where to stand, and the ring is there from the start, in dashes that mean *wait*, until it begins to close.
 
 Aim: the direction of the swipe. Straight up is straight ahead, 46 degrees or more is the corner.
 
@@ -98,22 +102,22 @@ The computer plays through the same commands as a thumb, with human limits: reac
 
 When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
 
-**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: nine small goals inside real rallies, from turning the phone to serving.
+**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: eleven small goals inside real rallies, from turning the phone to serving.
 
 **How hard it is**, on *Normal*, in simulated matches with people who react late, tilt inexactly and swipe with a natural scatter (80, 58, 42 and 30 ms):
 
 | Chance to win a match | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|
-| Gramps | 71% | 100% | 100% | 100% |
-| Polly | 42% | 99% | 100% | 100% |
-| Chip | 12% | 82% | 100% | 100% |
-| Dizzy | 4% | 85% | 100% | 100% |
-| Brick | 3% | 86% | 100% | 100% |
-| Skye | 1% | 70% | 100% | 100% |
-| Smashley | 0% | 28% | 98% | 100% |
-| The Grand Ponger | 0% | 0% | 75% | 100% |
+| Gramps | 52% | 100% | 100% | 100% |
+| Polly | 33% | 98% | 100% | 100% |
+| Chip | 4% | 80% | 100% | 100% |
+| Dizzy | 3% | 84% | 100% | 100% |
+| Brick | 0% | 75% | 100% | 100% |
+| Skye | 3% | 53% | 100% | 100% |
+| Smashley | 0% | 8% | 98% | 100% |
+| The Grand Ponger | 0% | 1% | 68% | 100% |
 
-*Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 98% and Chip in 55% of the matches, on *Pro* a good player beats the champion in 6%. A rally has 6 to 28 shots, a point takes 11 to 27 seconds.
+*Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 87% and Chip in 58% of the matches, on *Pro* a good player beats the champion in 5%. A rally has 6 to 31 shots, a point takes 12 to 29 seconds.
 
 These people are a model. The play test decides.
 
@@ -142,11 +146,11 @@ One ball, one opponent after the other, one number to beat: your own. There are 
 
 | *Normal*, simulated, half of the runs get at least | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|
-| Opponents beaten | 3 | 7 | 11 | 21 |
-| Points | 3,055 | 10,398 | 38,344 | 154,905 |
-| Minutes | 1.7 | 2.8 | 4.7 | 11.6 |
+| Opponents beaten | 3 | 6 | 11 | 23 |
+| Points | 2,447 | 9,420 | 36,782 | 206,291 |
+| Minutes | 1.7 | 2.9 | 5.5 | 14.2 |
 
-On *Relaxed* it is 4, 7, 16 and 24 opponents, on *Pro* 1, 3, 7 and 15.
+On *Relaxed* it is 4, 8, 17 and 28 opponents, on *Pro* 2, 4, 7 and 17.
 
 **What keeps people playing is the game.** No waiting, no lives to buy, no daily duties, no reminders, no rigged near misses. After a run: what was reached, what was new, what was missing, and one button to go again.
 

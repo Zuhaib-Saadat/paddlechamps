@@ -16,6 +16,8 @@ export function spinColor(top: number, side: number, to = new THREE.Color()) {
 }
 
 const MOST = 40;
+/** Drawn larger the higher it is. Seen from above, the camera alone makes too little of it to tell a high ball from a low one. */
+export const nearer = (y: number) => 1 + 1.45 * clamp((y - 0.95) / 1.65);
 /** What the ball looks like, by multiplier. Always light and warm, never the blue or green of a table; the trail keeps telling the spin. */
 const SKINS: { from: number; main: string; glow: string; k: number; paint?: (x: number, y: number, z: number) => string }[] = [
   { from: 1, main: '#ff9d33', glow: '#ff6a00', k: 0.34 },
@@ -32,6 +34,8 @@ export class BallView {
   private halo: THREE.Mesh;
   private blob: THREE.Mesh;
   private trail: THREE.Mesh;
+  /** A line straight down to the shadow, for balls that are high up. */
+  private plumb: THREE.Mesh;
   private pts: { x: number; y: number; z: number; t: number }[] = [];
   private pos: THREE.BufferAttribute;
   private col: THREE.BufferAttribute;
@@ -67,7 +71,8 @@ export class BallView {
     for (let i = 0; i < MOST - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     geo.setAttribute('position', this.pos); geo.setAttribute('color', this.col); geo.setIndex(index);
     this.trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); this.trail.frustumCulled = false; this.trail.renderOrder = 4;
-    this.root.add(this.trail, this.blob, this.halo, this.mesh);
+    this.plumb = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 6).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); this.plumb.renderOrder = 3;
+    this.root.add(this.plumb, this.trail, this.blob, this.halo, this.mesh);
   }
 
   /** Forget the trail, for example when the ball is picked up for the next serve. */
@@ -80,7 +85,7 @@ export class BallView {
     this.t += dt; this.at.set(x, y, z);
     this.squash *= Math.exp(-dt * 26);
     this.mesh.position.set(x, y, z); this.halo.position.copy(this.mesh.position);
-    this.mesh.scale.set(1 + this.squash * 0.35, 1 - this.squash * 0.5, 1 + this.squash * 0.35); this.halo.scale.copy(this.mesh.scale);
+    this.mesh.scale.set(1 + this.squash * 0.35, 1 - this.squash * 0.5, 1 + this.squash * 0.35).multiplyScalar(nearer(y)); this.halo.scale.copy(this.mesh.scale);
     // Rolls with its spin.
     const v = Math.hypot(vx, vz);
     if (v > 0.1) { this.spin.set(vz / v, 0, -vx / v); this.mesh.rotateOnWorldAxis(this.spin, (top * 26 + v * 0.8) * dt); this.mesh.rotateOnWorldAxis(UP, -side * 26 * dt); }
@@ -88,6 +93,8 @@ export class BallView {
     const over = Math.abs(x) < TABLE.halfW + 0.02 && Math.abs(z) < TABLE.halfL + 0.02 && y > TABLE.y - 0.01, floor = over ? TABLE.y : 0, h = Math.max(0, y - BALL.r - floor);
     const size = lerp(0.125, 0.3, clamp(h / 1.6)); this.blob.position.set(x, floor + 0.004, z); this.blob.scale.set(size, 1, size);
     (this.blob.material as THREE.MeshBasicMaterial).opacity = lerp(0.72, 0.26, clamp(h / 1.6));
+
+    const line = live ? 0.6 * clamp((h - 0.55) / 0.5) : 0; this.plumb.visible = line > 0.01; this.plumb.position.set(x, floor + 0.005, z); this.plumb.scale.y = Math.max(0.01, h); (this.plumb.material as THREE.MeshBasicMaterial).opacity = line;
 
     // Trail
     spinColor(top, side, C1); this.color.lerp(C1, Math.min(1, dt * 30));
@@ -98,7 +105,7 @@ export class BallView {
     for (let i = 0; i < n && n > 2; i++) {
       const p = i < P.length ? P[i]! : this.at, q = i > 0 ? P[i - 1]! : p, r = i < P.length - 1 ? P[i + 1]! : this.at;
       T1.set(r.x - q.x, r.y - q.y, r.z - q.z); T2.set(eye.x - p.x, eye.y - p.y, eye.z - p.z); T1.cross(T2).normalize();
-      const age = i < P.length ? clamp((this.t - P[i]!.t) / long) : 0, w = BALL_SHOWN * lerp(0.96, 0.1, age) * (1 + 0.4 * this.heat);
+      const age = i < P.length ? clamp((this.t - P[i]!.t) / long) : 0, w = BALL_SHOWN * nearer(p.y) * lerp(0.96, 0.1, age) * (1 + 0.4 * this.heat);
       const a = (1 - age) ** 1.3 * (0.72 + 0.25 * this.heat);
       C1.copy(this.color); if (this.heat > 0) C1.lerp(C2.set(SPIN.smash).lerp(HOT, clamp(age * 1.5)), this.heat);
       for (const s of [-1, 1]) { this.pos.setXYZ(k, p.x + T1.x * w * s, p.y + T1.y * w * s, p.z + T1.z * w * s); this.col.setXYZW(k, C1.r, C1.g, C1.b, a); k++; }

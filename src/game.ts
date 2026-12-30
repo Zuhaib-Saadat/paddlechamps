@@ -7,7 +7,7 @@ import { clamp, lerp } from './core/math.ts';
 import { Match, type GameEvent } from './core/match.ts';
 import { HOLD, tap, type Grade, type ShotKind } from './core/shots.ts';
 import { Run, type RunEvent } from './core/run.ts';
-import { Lesson, STEPS } from './app/lesson.ts';
+import { LOW, Lesson, STEPS } from './app/lesson.ts';
 import { Ink } from './app/ink.ts';
 import { Lag } from './app/lag.ts';
 import { LEVELS, load, store, type Best, type Level, type Settings } from './app/save.ts';
@@ -126,7 +126,7 @@ export class Game {
   // ---- going from screen to screen ---------------------------------------------------------------------------------
 
   private later(ms: number, f: () => void) { const t = setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); }
-  private clear() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.stop = 0; this.slow = 1; this.slowFor = 0; }
+  private clear() { if (this.ui.get().zone === 'nudge') this.ui.set({ zone: null }); for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.stop = 0; this.slow = 1; this.slowFor = 0; }
 
   /** The computer plays itself behind the menu. */
   demo() {
@@ -136,7 +136,7 @@ export class Game {
     this.match = new Match({ endless: true }); const calm = (r: Rival): Style => ({ ...r.style, skill: { ...r.style.skill, slip: 0.05, legs: 2, react: 0.2, read: 0.9 } });
     this.brains = [new Brain(this.match, 0, calm(b), this.seed++), new Brain(this.match, 1, calm(a), this.seed++)];
     this.still = false; this.cut = this.ui.get().screen !== 'title';
-    this.ui.set({ mode: 'demo', run: null, call: null, banner: null, hint: null, lesson: null, result: null, panel: null, point: null });
+    this.ui.set({ mode: 'demo', zone: null, run: null, call: null, banner: null, hint: null, lesson: null, result: null, panel: null, point: null });
   }
   title() { this.sound.click('no'); this.demo(); this.ui.set({ screen: 'title' }); }
   tour() { this.sound.click(); this.ui.set({ screen: 'tour' }); }
@@ -164,7 +164,7 @@ export class Game {
 
   private begin(mode: 'match' | 'rally' | 'lesson') {
     this.clear(); this.world.stage.room(mode === 'lesson'); void stayAwake(true); const s = this.saved.settings, help = { feet: FEET[s.feet], ease: HELP[s.level].ease, lag: this.saved.lag }, first = (Math.random() < 0.5 ? 0 : 1) as Side;
-    this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = 0; this.lesson = null; this.world.spot(null); this.spotX = 0; this.cut = false;
+    this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = this.nudged = 0; this.lesson = null; this.world.spot(null); this.spotX = 0; this.cut = false;
     this.run = null; this.stop1 = null; if (mode === 'rally') { this.road = new Road(this.seed++, this.saved.played === 0); this.stop1 = this.road.stop(1); this.runLevel = s.level; this.run = new Run(this.record?.score ?? 0); help.ease *= this.stop1.ease; }
     const r = mode === 'match' ? this.rival : this.stop1?.rival ?? findRival('gramps'); this.rival = r;
     if (mode !== 'match') { if (this.stop1) { this.world.go(this.stop1.place); this.sound.arena(PLACES[this.stop1.place].arena); this.ahead(3); this.ahead(2); } else { this.world.setArena(r.arena); this.sound.arena(r.arena); } this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look); this.cut = true; }
@@ -174,7 +174,7 @@ export class Game {
     else if (this.stop1) this.brains = [this.meet(this.stop1)];
     else { this.brains = []; this.lesson = new Lesson(); }
     this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.world.cast[1]!.play('none', 0); this.world.cast[0]!.play('none', 0);
-    this.ui.set({ screen: 'grip', mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null });
+    this.ui.set({ screen: 'grip', zone: null, mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null });
     this.grip(() => { if (this.lesson) this.stepIn(); });
   }
 
@@ -237,6 +237,7 @@ export class Game {
   private thumb(e: ThumbEvent) {
     const m = this.match, p = m.players[0]; if (this.still || this.ui.get().mode === 'demo') return;
     const at = this.when(e.t);
+    if (e.type === 'swing' || e.type === 'tap') this.where();
     switch (e.type) {
       case 'press': if (m.phase === 'serve' && m.server === 0) { if (m.toss(0)) this.buzz(6); } break;
       case 'hold': if (m.phase === 'rally') { m.wind(0, at); if (p.winding) { this.fullTold = false; this.sound.wind(true); this.buzz(7); } } break;
@@ -246,11 +247,23 @@ export class Game {
       case 'refine': m.refine(0, e.stroke); if (Math.abs(e.stroke.curve) > 0.3) this.ink.color = SPIN.side; break;
     }
   }
+  /** Did the thumb begin where it hides nothing? If not, a friendly word; the swipe counts all the same. */
+  private where() {
+    const low = !this.controls.tall || this.controls.moves === 'keys' || this.controls.from >= LOW, l = this.lesson; if (l) { l.low = low; return; }
+    if (low || this.nudged >= 3 || this.saved.seen.zone >= 9 || this.ui.get().zone) return; this.nudged++; this.saved.seen.zone++; this.ui.set({ zone: 'nudge' }); this.later(2600, () => this.ui.set({ zone: null }));
+  }
+  private nudged = 0;
+  /** What to do with a ball that is not like the others, the first few times one comes. */
+  private explain() {
+    const inc = this.match.incoming[0], seen = this.saved.seen, keys = this.controls.moves === 'keys', stick = this.controls.moves === 'stick'; if (!inc || this.lesson || this.ui.get().zone) return;
+    if (inc.tall && seen.high < 4) { seen.high++; this.ui.set({ hint: 'High ball! Stand in the circle and wait for the ring to close' }); }
+    else if (!inc.tall && inc.z < 0.9 && seen.short < 4) { seen.short++; this.ui.set({ hint: keys ? 'Short ball! Hold W to lean in' : stick ? 'Short ball! Push the stick up to lean in' : 'Short ball! Tip the phone forward to lean in' }); }
+  }
   private tint(up: boolean, curve: number) { return Math.abs(curve) > 0.3 ? SPIN.side : up ? SPIN.top : SPIN.back; }
 
   /** From the lean of the phone to a place on the floor. */
   private steer(dt: number) {
-    const { x, y } = this.controls.lean, s = this.saved.settings, z = COURT.zReady - (y > 0 ? y * 0.35 : y * 1.05);
+    const { x, y } = this.controls.lean, s = this.saved.settings, z = COURT.zReady - (y > 0 ? y * 0.5 : y * 1.05);
     if (s.style === 'steer' && this.controls.moves === 'tilt') { this.spotX = clamp(this.spotX + x * 4.4 * dt, -1.5, 1.5); this.match.move(0, this.spotX, z); } else this.match.move(0, x * 1.5, z);
   }
 
@@ -334,6 +347,7 @@ export class Game {
         const smash = e.shot === 'smash', clean = e.grade === 'perfect' || e.grade === 'good';
         if (smash && clean && !this.saved.settings.calm) { this.stop = 0.05 + 0.045 * e.charge; }
         n.longest = Math.max(n.longest, e.rally); this.ui.set({ rally: e.rally, ...(this.run && e.side === 1 ? {} : { hint: null }) });
+        if (e.side === 1 && e.shot !== 'serve') this.explain();
         if (e.side !== 0) { if (smash) this.buzz(16); break; }
         if (e.shot !== 'serve') { n.hits++; if (e.grade === 'perfect') n.perfect++; n.off.push(Math.abs(e.e)); this.delay.note(e.e); }
         n.fastest = Math.max(n.fastest, e.speed); if (smash && clean) n.smashes++;
@@ -384,7 +398,7 @@ export class Game {
     const off = n.off.length ? n.off.reduce((a, b) => a + b, 0) / n.off.length : 0;
     const result: Result = { run, won: mode !== 'match' || won, mode, score: [m.score[0], m.score[1]], stars, newStars, unlocked, racket, perfect: n.perfect, hits: n.hits, longest: n.longest, smashes: n.smashes, fastest: kmh(n.fastest), timing: Math.round(off * 1000) };
     if (run) { this.world.cast[0]!.play(run.record ? 'cheer' : 'pump', 99); this.world.cast[0]!.feel('happy', 99); if (run.record) { this.world.confetti(); this.sound.cheer(1); } }
-    this.save(); this.ui.set({ screen: 'result', result, banner: null, call: null, hint: null });
+    this.save(); this.ui.set({ screen: 'result', zone: null, result, banner: null, call: null, hint: null });
     if (stars) for (let i = 0; i < stars; i++) this.later(500 + i * 380, () => this.sound.star(i));
   }
 
@@ -392,7 +406,7 @@ export class Game {
 
   private stepIn() {
     const l = this.lesson!, s = l.step, m = this.match; m.onlyServer = s.server ?? 1; this.brains = s.style ? [new Brain(m, 1, s.style, this.seed++)] : []; if (l.n) m.again(); this.world.spot(l.spot); this.showLesson();
-    if (s.style) this.ui.set({ rally: 0 });
+    if (s.style) this.ui.set({ rally: 0 }); this.ui.set({ zone: s.low && this.controls.tall && this.controls.moves !== 'keys' ? 'show' : null });
   }
   private showLesson() { const l = this.lesson!, s = l.step; this.ui.set({ lesson: { n: l.n + 1, of: STEPS.length, title: s.title, text: this.controls.moves === 'keys' && s.keys ? s.keys : l.nudge ?? s.text, need: s.need, done: l.done, show: s.show, praise: l.praise > 0 } }); }
   private learn() {

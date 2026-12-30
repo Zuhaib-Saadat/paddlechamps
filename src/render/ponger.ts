@@ -66,6 +66,8 @@ export interface Scene {
   /** The ball in this player's own frame. */
   ball: { x: number; y: number; z: number } | null;
   inc: Incoming | null; swing: Swing | null; charge: number; winding: boolean;
+  /** 0 to 1: leaning in over the table. */
+  over: number;
   /** Serving: null, or seconds since the ball was thrown up (negative while it is still held). */
   serve: number | null;
 }

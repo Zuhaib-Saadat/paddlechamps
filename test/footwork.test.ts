@@ -29,5 +29,6 @@ test('a small reach is a lunge on the feet, a big one a dive with a landing, and
 
 test('nobody dives through the table', () => {
   const lean = (z: number) => { const F = ready(z); let most = 0; F.reach(1, 0, -1); for (let i = 0; i < 40; i++) { F.update(DT, { x: 0, z, vx: 0, vz: 0 }); most = Math.max(most, F.tilt); } return most; };
+  const F = ready(1.6); for (let i = 0; i < 40; i++) F.update(DT, { x: 0, z: 1.6, vx: 0, vz: 0, over: 1 }); assert.ok(F.tilt > 0.6 && F.tilt < 1 && F.lift > 0.1, 'leaning in is not falling in'); F.update(DT, { x: 0, z: 1.6, vx: 0, vz: 0, over: 0 }); assert.deepEqual([F.tilt, F.lift], [0, 0]);
   assert.ok(lean(1.6) < 0.65); assert.ok(lean(2.6) > 1);
 });

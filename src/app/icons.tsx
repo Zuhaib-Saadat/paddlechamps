@@ -18,6 +18,7 @@ export function Logo() {
 }
 
 /** What to do with the phone and the thumb, shown instead of described. */
+export const Thumb = () => <svg viewBox="0 0 24 24" className="thumbicon" aria-hidden><path d="M12 3v9m-4-5 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /><circle cx="12" cy="18" r="4" fill="currentColor" /></svg>;
 export function Move({ g, keys }: { g: Gesture; keys?: boolean }) {
   if (keys && (g === 'turn' || g === 'tip')) return <div className="move keys" aria-hidden>{(g === 'turn' ? ['A', 'D'] : ['W', 'S']).map(k => <kbd key={k}>{k}</kbd>)}</div>;
   return <div className={`move ${g}`} aria-hidden><div className="phone"><i className="net" />{g !== 'turn' && g !== 'tip' && <><svg viewBox="0 0 60 60" className="way">{WAYS[g]?.map((d, i) => <path key={i} d={d} />)}</svg><b className="dot" /></>}</div></div>;

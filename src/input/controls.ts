@@ -14,6 +14,8 @@ export class Controls {
   readonly thumb: Thumb;
   /** Whether the thumb plays at the moment. Off in menus. */
   playing = false;
+  /** How far down the picture the last swipe or tap began: 0 at the top, 1 at the bottom. */
+  from = 1;
   stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   /** The picture is turned back by CSS because the phone turned the page: 0, 90 or 270 degrees. */
   turned: 0 | 90 | 270 = 0;
@@ -84,7 +86,7 @@ export class Controls {
     if (!this.playing || isButton(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const p = this.at(e);
     if (this.moves === 'stick' && !this.stick && p.x < this.width * 0.42) { this.stick = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; return; }
-    this.onInk(p.x, p.y, true); this.thumb.down(e.pointerId, p.x, p.y, e.timeStamp / 1000);
+    this.from = p.y / this.height; this.onInk(p.x, p.y, true); this.thumb.down(e.pointerId, p.x, p.y, e.timeStamp / 1000);
   };
   private move = (e: PointerEvent) => {
     if (!this.playing) return;

@@ -13,6 +13,8 @@ export const facing = (side: Side): 1 | -1 => (side === 0 ? 1 : -1);
 
 /** Real length and height, but wider than a real table (0.76): sideways play is what tilting is for. */
 export const TABLE = { halfL: 1.37, halfW: 1.05, y: 0.76, net: 0.1525, netOver: 0.12 } as const;
+/** No shot goes higher than this: beyond it the ball would leave the picture, and nobody could tell where it is. */
+export const CEILING = 2.6;
 export const NET_TOP = TABLE.y + TABLE.net;
 
 export const BALL = {
@@ -64,6 +66,10 @@ export const BODY = {
   /** How far a lunge over the table can shorten the distance to a short ball. */
   lunge: 0.72,
   jump: 1.8,
+  /** Standing at the table, the body can lean this much further in over it for a short ball. */
+  over: 0.6,
+  /** A ball that lands this close to the net may be taken early by leaning in, high above the table, instead of waiting for it. */
+  short: 0.72,
 } as const;
 
 /** From the moment a swing starts until the racket is at the ball. */

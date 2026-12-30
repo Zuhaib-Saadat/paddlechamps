@@ -5,12 +5,14 @@
 import { clamp, lerp, smooth, span } from '../core/math.ts';
 
 export interface Foot { x: number; z: number; y: number; /** Going on: where from, and how far (1: standing). */ fx: number; fz: number; k: number }
-export interface Body { x: number; z: number; vx: number; vz: number }
+export interface Body { x: number; z: number; vx: number; vz: number; /** 0 upright, 1 leaning in over the table as far as it goes. */ over?: number }
 
 /** How far a standing foot may be from its place under the hip, in metres. */
 export const STRIDE = 0.24;
 /** Seconds: thrown forward, landing, back on the feet. */
 const THROW = 0.1, LAND = 0.28, UP = 0.62;
+/** How far the body bends over the table, in radians: more, and the belly would go through it. */
+const LEAN = 0.86;
 const foot = (x: number): Foot => ({ x, z: 0, y: 0, fx: 0, fz: 0, k: 1 });
 
 export class Footwork {
@@ -41,6 +43,8 @@ export class Footwork {
     const far = Math.hypot(s.x - this.was.x, s.z - this.was.z) > 0.6; this.was.x = s.x; this.was.z = s.z;
     if (far) this.t = 9;
     this.throwBody(dt, s);
+    // On tiptoe, belly over the edge, for a ball that stays short.
+    const over = smooth(clamp(s.over ?? 0)); if (over * LEAN > this.tilt) { this.tilt = over * LEAN; this.dx = 0; this.dz = -1; } this.lift += 0.13 * over * (1 - this.air);
     const v = Math.hypot(s.vx, s.vz), secs = lerp(0.15, 0.085, clamp(v / 3)), busy = this.feet[0].k < 1 || this.feet[1].k < 1;
     let worst: Foot | null = null, most = 0.06 + 0.03 * clamp(v);
     this.feet.forEach((f, i) => {

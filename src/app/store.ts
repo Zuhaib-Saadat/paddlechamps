@@ -32,10 +32,10 @@ export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'shots' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson';
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
-  call: Call | null; banner: Banner | null; hint: string | null; lesson: LessonView | null; result: Result | null;
+  call: Call | null; banner: Banner | null; hint: string | null; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

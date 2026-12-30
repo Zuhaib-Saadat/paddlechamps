@@ -33,13 +33,15 @@ export interface Player {
   side: Side; hand: 1 | -1;
   x: number; z: number; vx: number; vz: number;
   wantX: number; wantZ: number;
+  /** Metres the body is leaning in over the table at the moment, for a short ball. */
+  over: number;
   winding: boolean; windAt: number; charge: number;
   swing: Swing | null;
   help: Help;
 }
 
 /** The best moment to hit the ball that is on its way, in the receiver's own frame. */
-export interface Incoming { t: number; x: number; y: number; z: number; speed: number; stretch: number; reach: boolean; high: boolean; bounceT: number; bounceX: number; bounceZ: number }
+export interface Incoming { t: number; x: number; y: number; z: number; speed: number; stretch: number; reach: boolean; high: boolean; /** A high ball: there is time to walk under it. */ tall: boolean; /** Bounces up out of reach first: it is hit on its way down. */ falls: boolean; bounceT: number; bounceX: number; bounceZ: number }
 
 export type PointWhy = 'winner' | 'ace' | 'missed' | 'out' | 'net' | 'short';
 export type GameEvent =
@@ -67,6 +69,14 @@ export type Phase = 'serve' | 'rally' | 'relay' | 'point' | 'over';
 export const TOSS = { up: 2.3, y: 0.98, best: 0.7, z: 0.4, x: 0.05 } as const;
 /** From this many seconds before contact on, the best moment no longer moves with the player's feet: whoever trusts the ring must be able to rely on it. */
 export const LOCK = 0.34;
+/** A ball that flies higher than this is a high one: nearly every lob, hardly any drive. */
+const HIGH = 1.8;
+/** A ball that bounces up higher than this is left to come down again. */
+const FALLS = 1.62;
+/** A high ball that comes down further back than this is better taken early. */
+const FAR_BACK = 2.65;
+/** Wanting to stand this close to the table means stepping in for a short ball; right at the table it means leaning in over it on purpose. */
+export const LEAN_IN = 1.8, ON_PURPOSE = 1.63;
 /** Seconds between the end of a point and the next serve. */
 export const BREAK = 1.9;
 
@@ -90,6 +100,8 @@ export class Match {
   hitter: Side | null = null;
   lastShot: ShotKind | null = null;
   hitT = -9;
+  /** The ball that was hit last had come from high up. */
+  met = false;
   tossT: number | null = null;
   readyT = 0;
   readonly to: number;
@@ -115,7 +127,7 @@ export class Match {
   constructor(o: MatchOptions = {}) {
     this.onlyServer = o.server ?? null; this.server = o.server ?? o.first ?? 0; this.to = o.to ?? 7; this.relay = !!o.relay; this.endless = !!o.endless || this.relay;
     const make = (side: Side): Player => ({
-      side, hand: o.hands?.[side] ?? 1, x: 0, z: COURT.zReady, vx: 0, vz: 0, wantX: 0, wantZ: COURT.zReady,
+      side, hand: o.hands?.[side] ?? 1, x: 0, z: COURT.zReady, vx: 0, vz: 0, wantX: 0, wantZ: COURT.zReady, over: 0,
       winding: false, windAt: 0, charge: 0, swing: null, help: plainHelp(o.help?.[side]),
     });
     this.players = [make(0), make(1)];
@@ -239,9 +251,12 @@ export class Match {
       const h = p.help.feet, a = inc.x - p.hand * BODY.fore, b = inc.x + p.hand * BODY.back;
       const best = Math.abs(a - x) <= Math.abs(b - x) + 0.12 ? a : b;
       x += clamp(best - x, -h, h);
-      z += clamp(inc.z + BODY.front - z, -h * 0.8, h * 0.4);
+      z += clamp(inc.z + BODY.front - z, -h * 0.8, inc.falls ? Math.max(0.7, h) : h * 0.4); // a high ball leaves time to walk back under it
     }
     x = clamp(x, -COURT.x, COURT.x); z = clamp(z, COURT.zNear, COURT.zFar);
+    // A ball that stays short: whoever steps in also leans in over the table. The feet's help does half of it by itself.
+    const lean = inc && !p.swing?.done ? Math.min(clamp(COURT.zNear - BODY.front - inc.z, 0, BODY.over), p.wantZ <= LEAN_IN || p.help.feet > 0.7 ? BODY.over : p.help.feet > 0 ? BODY.over / 2 : 0) * span(p.z, COURT.zNear + 0.4, COURT.zNear + 0.1) : p.swing && this.t < p.swing.until ? p.over : 0;
+    p.over += clamp(lean - p.over, -2.6 * STEP, 3.4 * STEP);
     const slow = p.winding ? BODY.chargeSlow : p.swing && this.t < p.swing.until ? BODY.swingSlow : 1;
     const dx = x - p.x, dz = z - p.z, d = Math.sqrt(dx * dx + dz * dz);
     // As fast as it can still brake in time, so that it arrives without overshooting.
@@ -264,12 +279,13 @@ export class Match {
     const inc = this.incoming[p.side];
     if (this.phase !== 'rally' || this.receiver !== p.side || !inc) return;
     const f = facing(p.side), bx = this.ball.x * f, bz = this.ball.z * f;
-    const away = Math.max(Math.abs(bx - p.x) - BODY.reach, Math.abs(bz - (p.z - BODY.front)) - BODY.lunge);
+    const away = Math.max(Math.abs(bx - p.x) - BODY.reach, Math.abs(bz - (p.z - BODY.front)) - BODY.lunge - (bz < p.z - BODY.front ? p.over : 0));
     const miss = sw.miss ?? (away > 0.14 || !this.bounced || this.ball.y < 0.3 ? 'reach' : null);
     if (miss) { sw.miss = miss; this.emit({ type: 'whiff', side: p.side, why: miss }); return; }
     sw.from = this.own(p.side, this.ball);
     sw.meet = this.meeting(p, bx, this.ball.y, bz);
     sw.hitAt = this.t;
+    this.met = inc.tall;
     const r = this.launch(this.ball, p.side, sw);
     this.rally++;
     this.emit({ type: 'hit', side: p.side, shot: r.plan.kind, grade: r.grade, e: sw.e, x: sw.from.x * f, y: sw.from.y, z: sw.from.z * f, speed: Math.sqrt(r.vx ** 2 + r.vz ** 2), top: r.top, bend: r.side, charge: sw.stroke.charge, stretch: sw.meet.stretch, rally: this.rally });
@@ -314,22 +330,32 @@ export class Match {
     while (touches[k]?.touch.kind === 'net') k++;
     const first = touches[k];
     if (!first || first.touch.kind !== 'table' || first.touch.side !== r) { this.incoming[r] = null; return; }
-    const end = touches[k + 1]?.i ?? samples.length, front = p.z - BODY.front;
+    const end = touches[k + 1]?.i ?? samples.length, front = p.z - BODY.front - (p.wantZ <= ON_PURPOSE && Math.abs(first.touch.z) < BODY.short ? BODY.over : 0);
+    const down = this.falling(first.i + 4, end, f), falls = down > 0; let top = 0; for (let i = 0; i < first.i; i++) top = Math.max(top, samples[i]!.y);
     let best = Infinity, at = this.locked >= first.i + 4 && this.locked < end ? this.locked : -1;
-    if (at < 0) for (let i = first.i + 4; i < end; i++) {
+    if (at < 0) for (let i = falls ? down : first.i + 4; i < end; i++) {
       const s = samples[i]!, z = s.z * f;
-      const low = s.y < 0.84 ? (0.84 - s.y) * 2.2 : 0, tall = s.y > 1.5 ? (s.y - 1.5) * 1.1 : 0;
-      const cost = Math.abs(z - front) + low + tall;
+      const low = s.y < 0.84 ? (0.84 - s.y) * 2.2 : 0;
+      const cost = Math.abs(z - front) + low + (falls ? Math.abs(s.y - 1.4) * 0.2 : 0) + (s.y > 1.5 ? (s.y - 1.5) * 1.1 : 0);
       if (cost < best) { best = cost; at = i; }
     }
     if (at < 0) { this.incoming[r] = null; return; }
     const s = samples[at]!, x = s.x * f, z = s.z * f; if (s.t - this.t < LOCK) this.locked = at;
-    const dx = Math.abs(x - p.x), dz = z - front;
+    const dx = Math.abs(x - p.x), dz = z - (p.z - BODY.front);
     this.incoming[r] = {
       t: r === this.remote ? this.hitT + (s.t - this.hitT) / this.away : s.t, x, y: s.y, z, speed: Math.sqrt(s.vx ** 2 + s.vz ** 2),
-      stretch: span(dx, BODY.comfy, BODY.reach), reach: dx <= BODY.reach && dz >= -BODY.lunge && dz <= BODY.lunge && s.y <= BODY.jump && s.y >= 0.45,
-      high: s.y >= HOLD.smashY, bounceT: first.t, bounceX: first.touch.x * f, bounceZ: first.touch.z * f,
+      stretch: span(dx, BODY.comfy, BODY.reach), reach: dx <= BODY.reach && dz >= -BODY.lunge - p.over && dz <= BODY.lunge && s.y <= BODY.jump && s.y >= 0.45,
+      high: s.y >= HOLD.smashY, tall: falls || top > HIGH, falls, bounceT: first.t, bounceX: first.touch.x * f, bounceZ: first.touch.z * f,
     };
+  }
+
+  /** A ball that bounces up out of reach is hit on its way down, never in the instant when it shoots past: that gives time to look, to run and to swing.
+   *  Returns from which point of the path on, or 0 if it is an ordinary ball (or comes down too far away). */
+  private falling(from: number, end: number, f: number): number {
+    const l = this.path!.samples; let top = from; for (let i = from; i < end; i++) if (l[i]!.y > l[top]!.y) top = i;
+    if (l[top]!.y <= FALLS) return 0;
+    for (let i = top; i < end; i++) if (l[i]!.y <= 1.55) { const z = l[i]!.z * f; return z > 0.45 && z < FAR_BACK ? i : 0; }
+    return 0;
   }
 
   // ---- serving ---------------------------------------------------------------------------------------------------
@@ -394,7 +420,7 @@ export class Match {
       if (since < RELAY.up) return;
       const time = RELAY.hit - since, x = clamp(b.x * 0.4, -0.45, 0.45), y = 1.05, z = -(COURT.zReady - BODY.front);
       this.pass = { vx: (x - b.x) / time, vy: (y - b.y) / time + BALL.g * time / 2, vz: (z - b.z) / time, entered: false }; b.top = b.side = 0;
-      this.incoming[1] = { t: hitT, x: -x, y, z: -z, speed: 3, stretch: 0, reach: true, high: false, bounceT: this.t, bounceX: -x, bounceZ: -z };
+      this.incoming[1] = { t: hitT, x: -x, y, z: -z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: this.t, bounceX: -x, bounceZ: -z };
       this.emit({ type: 'relay', side: 1, t: hitT });
     }
     const go = this.pass; b.x += go.vx * STEP; b.y += go.vy * STEP - BALL.g / 2 * STEP * STEP; b.z += go.vz * STEP; go.vy -= BALL.g * STEP; b.vx = go.vx; b.vy = go.vy; b.vz = go.vz;

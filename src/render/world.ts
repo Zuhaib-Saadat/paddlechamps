@@ -1,6 +1,6 @@
 // Everything you see of a match. It watches the match and listens to its events, but never changes anything in it.
 import * as THREE from 'three';
-import { LEAD, STEP, facing, other, type Side } from '../core/constants.ts';
+import { BODY, COURT, LEAD, STEP, facing, other, type Side } from '../core/constants.ts';
 import { clamp, lerp } from '../core/math.ts';
 import { heat } from '../core/heat.ts';
 import { RELAY, TOSS, type GameEvent, type Match } from '../core/match.ts';
@@ -43,13 +43,13 @@ export class World {
   tempo = 1.9;
   /** Side whose timing ring is shown, or null for none (in demos). */
   you: Side | null = 0;
-  private cueState: CueState = { x: 0, y: 1, z: 1.5, left: 9, window: 0.05, reach: true, high: false, held: false, off: 0 };
+  private cueState: CueState = { x: 0, y: 1, z: 1.5, left: 9, window: 0.05, reach: true, high: false, held: false, tall: false, off: 0 };
   private hot = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
     this.seats[1].rotation.y = Math.PI;
-    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark); this.mark.visible = false;
+    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark, this.stand); this.mark.visible = this.stand.visible = false; this.stand.scale.setScalar(0.86);
   }
 
   setArena(name: ArenaName) {
@@ -146,7 +146,7 @@ export class World {
       if (side === 1) this.leave(who, m, t);
       const p = m.players[side], q = facing(side), s = this.scenes[side];
       s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
-      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       who.update(d, s);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
@@ -169,15 +169,18 @@ export class World {
   }
 
   private showCue(m: Match, t: number, dt: number, lag: number) {
-    const side = this.you; if (side === null) return this.cue.update(dt, null);
+    const side = this.you; this.stand.visible = false; if (side === null) return this.cue.update(dt, null);
     const p = m.players[side], c = this.cueState, inc = m.receiver === side && !p.swing?.at ? m.incoming[side] : m.receiver === side && p.swing && p.swing.at < m.hitT ? m.incoming[side] : null, f = facing(side);
     if (inc) {
       c.x = inc.x * f; c.y = inc.y; c.z = inc.z * f; c.left = inc.t - LEAD + lag - t; c.reach = inc.reach; c.high = inc.high; c.held = p.winding; c.off = (inc.x - p.x) * f;
+      c.tall = inc.tall;
+      // A high ball gives time: show the nearest good place for it as soon as it is on its way.
+      if (inc.tall && c.left > 0.2 && m.phase === 'rally') { const a = inc.x - p.hand * BODY.fore, b = inc.x + p.hand * BODY.back, x = Math.abs(a - p.x) <= Math.abs(b - p.x) + 0.12 ? a : b; this.stand.visible = this.cue.strength > 0; this.stand.position.set(clamp(x, -COURT.x, COURT.x) * f, 0.012, clamp(clamp(p.z, inc.z + BODY.front - BODY.lunge * 0.6, inc.z + BODY.front + BODY.lunge * 0.6), COURT.zNear, COURT.zFar) * f); (this.stand.material as THREE.ShaderMaterial).uniforms.t!.value = t; }
       c.window = windows(p.winding ? swipe({ charge: Math.max(0.3, p.charge) }) : swipe(), 0, p.help.ease).perfect;
       return this.cue.update(dt, c);
     }
     if (m.phase === 'serve' && m.server === side && m.tossT !== null && !(p.swing && p.swing.at >= m.tossT)) {
-      const b = m.ball; c.x = b.x; c.y = 1.07; c.z = b.z; c.left = m.tossT + TOSS.best - LEAD + lag - t; c.window = 0.05 * p.help.ease; c.reach = true; c.high = c.held = false; c.off = 0;
+      const b = m.ball; c.x = b.x; c.y = 1.07; c.z = b.z; c.left = m.tossT + TOSS.best - LEAD + lag - t; c.window = 0.05 * p.help.ease; c.reach = true; c.high = c.held = c.tall = false; c.off = 0;
       return this.cue.update(dt, c);
     }
     this.cue.update(dt, null);
@@ -186,6 +189,8 @@ export class World {
   /** A glowing spot on the floor to run to. */
   spot(at: [number, number] | null) { this.mark.visible = !!at; if (at) this.mark.position.set(at[0], 0.012, at[1]); }
   private mark = spotlight();
+  /** The same for a high ball. */
+  private stand = spotlight();
 
   /** A picture of somebody's head and shoulders for the menus. Drawn on the game's own canvas and wiped before anyone sees it. */
   portrait(look: Look, back: string, known = true, size = 288): string {
@@ -211,4 +216,4 @@ function spotlight() {
   }` }));
   m.renderOrder = 6; return m;
 }
-const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, serve: null });
+const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, serve: null });

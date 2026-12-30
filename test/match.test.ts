@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newBall } from '../src/core/ball.ts';
-import { LEAD, STEP, type Side } from '../src/core/constants.ts';
+import { CEILING, LEAD, STEP, type Side } from '../src/core/constants.ts';
 import { LOCK, Match, type GameEvent, type Help } from '../src/core/match.ts';
 import { swipe, tap, type Stroke } from '../src/core/shots.ts';
 import { aimAt } from '../src/core/solver.ts';
@@ -71,6 +71,22 @@ test('wide balls need footwork: out of reach from the middle, reached by moving,
 test('short balls need a step forward', () => {
   const short = { depth: 0.32, speed: 2.3, top: -0.6, help: { feet: 0 } };
   assert.ok(hitAt(0, swipe({ up: false }), { ...short, stand: [0, 2.7] }).whiff); assert.ok(hitAt(0, swipe({ up: false }), { ...short, stand: [0, 1.6] }).hit);
+});
+test('leaning in: tipping forward reaches a short ball from the normal place, which standing back does not', () => {
+  const short = { depth: 0.3, speed: 2.2, top: -0.7 }, far = (z: number) => { const m = newMatch({ feet: 0 }); for (let i = 0; i < 60; i++) m.step(); feed(m, 0.36, short.depth, short.speed, short.top); m.move(0, 0, z); let over = 0; for (let i = 0; i < 400 && m.receiver === 0 && m.incoming[0] && m.t < m.incoming[0]!.t; i++) { m.step(); over = Math.max(over, m.players[0].over); } return { over, reach: m.incoming[0]!.reach, body: m.players[0].z }; };
+  const near = far(1.57), back = far(2.4); assert.ok(near.reach && near.over > 0.3, JSON.stringify(near)); assert.ok(near.body >= 1.6, 'the feet stay behind the table'); assert.ok(!back.reach && back.over < 0.01, JSON.stringify(back));
+  const m = newMatch({ feet: 0.38 }); m.move(0, 0, 1.57); feed(m, 0.36, 1, 4); let over = 0; for (let i = 0; i < 200; i++) { m.step(); over = Math.max(over, m.players[0].over); } assert.equal(over, 0, 'an ordinary ball needs no leaning');
+});
+test('a high ball is hit on its way down, wherever the player stands, and no shot leaves the picture', () => {
+  for (const z of [1.57, 1.95, 2.6]) {
+    const m = newMatch({ feet: 0.38 }), b = Object.assign(newBall(), { x: 0, y: 1.05, z: 2.2, top: 0.25 }), L = aimAt(b, { x: 0, z: -0.7 }, 1.1, 0.25, 0, 0.75); m.place(1, { ...b, x: 0, z: -2.2, vx: -L.vx, vy: L.vy, vz: -L.vz }, 'lob', { top: 0.25, side: 0 }); m.move(0, 0, z);
+    let top = 0; const inc = () => m.incoming[0]!; assert.ok(inc().tall); while (m.t < inc().t - STEP / 2) { m.step(); top = Math.max(top, m.ball.y); }
+    assert.ok(m.ball.vy < 0, 'coming down'); assert.ok(m.ball.y < 1.6 && m.ball.y > 0.8, `at ${m.ball.y}`); assert.ok(inc().reach, `reached from ${z}`); assert.ok(top > 1.9 && top < CEILING + 0.05, `up to ${top}`);
+  }
+});
+test('lobs are high balls and drives are not', () => {
+  const tall = (speed: number, clear: number) => { const m = newMatch(), b = Object.assign(newBall(), { x: 0, y: 1.05, z: 2.2, top: 0.25 }), L = aimAt(b, { x: 0, z: -1.1 }, speed, 0.25, 0, clear); m.place(1, { ...b, x: 0, z: -2.2, vx: -L.vx, vy: L.vy, vz: -L.vz }, 'lob', { top: 0.25, side: 0 }); return m.incoming[0]!.tall; };
+  assert.equal(tall(2.75, 0.75), true); assert.equal(tall(4.4, 0.08), false);
 });
 test('stepping back buys time', () => { const t = (z: number) => { const m = newMatch(); m.move(0, 0, z); for (let i = 0; i < 120; i++) m.step(); feed(m, 0, 1, 5); return m.incoming[0]!.t - m.t; }; assert.ok(t(2.7) > t(1.8) + 0.12, `${t(2.7)} ${t(1.8)}`); });
 test('nobody hits twice, before the bounce or out of turn', () => {

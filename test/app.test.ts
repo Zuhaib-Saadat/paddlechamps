@@ -6,7 +6,7 @@ import { Brain } from '../src/core/brain.ts';
 import { LEAD } from '../src/core/constants.ts';
 import { FEET } from '../src/core/help.ts';
 import { Rng } from '../src/core/math.ts';
-import { Match, TOSS } from '../src/core/match.ts';
+import { Match, TOSS, type GameEvent } from '../src/core/match.ts';
 import { swipe, tap } from '../src/core/shots.ts';
 import { RIVALS } from '../src/roster.ts';
 
@@ -30,7 +30,7 @@ function pupil(seconds: number) {
   into();
   for (; m.t < seconds; ) {
     const me = m.players[0], s = l.step, inc = m.incoming[0];
-    if (l.spot) m.move(0, ...l.spot); else if (inc) m.move(0, inc.x - 0.36, 1.95); else m.move(0, 0, 1.95);
+    if (l.spot) m.move(0, ...l.spot); else if (inc) m.move(0, inc.x - 0.36, s.title === 'Lean in' ? 1.2 : inc.tall ? inc.z + 0.42 : 1.95); else m.move(0, 0, 1.95);
     if (m.phase === 'serve' && m.server === 0) { if (m.tossT === null) m.toss(0); else if (m.t >= m.tossT + TOSS.best - LEAD && !me.swing) m.swing(0, swipe()); }
     if (m.receiver === 0 && inc && hit !== m.hitT) {
       const smash = s.show === 'hold' && inc.high; if (smash && !me.winding && inc.t - m.t < 0.6) m.wind(0);
@@ -43,7 +43,11 @@ function pupil(seconds: number) {
   }
   assert.fail(`stuck in lesson ${l.n + 1}, "${l.step.title}", with ${l.done} of ${l.step.need}`);
 }
-test('every lesson can be finished by doing what it says, in about two minutes', () => { const { when } = pupil(200); assert.equal(when.length, STEPS.length); });
+test('every lesson can be finished by doing what it says, in about three minutes', () => { const { when } = pupil(240); assert.equal(when.length, STEPS.length); });
+test('the first swipes only count from the lower part of the screen, and the pupil is told', () => {
+  const l = new Lesson(), m = new Match({ endless: true }), hit = { type: 'hit', side: 0, shot: 'drive', grade: 'perfect' } as GameEvent; l.n = STEPS.findIndex(s => s.low); assert.ok(l.n > 0);
+  l.low = false; l.on(hit, m); assert.equal(l.done, 0); assert.match(l.nudge ?? '', /lower/); l.low = true; l.on(hit, m); assert.equal(l.done, 1); assert.equal(l.nudge, null);
+});
 
 test('the tour: eight opponents with their own names, words and rackets', () => {
   assert.equal(RIVALS.length, 8); for (const pick of [(r: (typeof RIVALS)[0]) => r.id, r => r.name, r => r.says, r => r.tip, r => r.look.racket.front + r.look.racket.wood] as ((r: (typeof RIVALS)[0]) => string)[]) assert.equal(new Set(RIVALS.map(pick)).size, 8);

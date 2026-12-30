@@ -5,7 +5,7 @@ import { heat } from '../core/heat.ts';
 import { points, type Game } from '../game.ts';
 import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
-import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars } from './icons.tsx';
+import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
 import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
 
@@ -40,7 +40,7 @@ function Title({ game }: P) {
       <p className="tagline">Turn the phone to run. Swipe to hit.</p>
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
-        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? 'Nine small lessons' : 'New? Two minutes'}</small></Btn></div>
+        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? 'Eleven small lessons' : 'New? Three minutes'}</small></Btn></div>
       </nav>
     </div>
     <div className="corner"><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
@@ -109,7 +109,7 @@ function RunBoard({ r }: { r: RunView }) {
 const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b></span>;
 
 function Hud({ game }: P) {
-  const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run } = u;
+  const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run, zone } = u;
   return <div className="hud">
     {mode === 'match' && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them">{rival?.short}{server === 1 && <Ball />}</span></div>}
     {run && <RunBoard r={run} />}
@@ -118,10 +118,14 @@ function Hud({ game }: P) {
     {rally >= 4 && mode === 'match' && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
     {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
     {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
-    {hint && <div className="hint">{hint}</div>}
+    {zone && !u.panel && <Zone nudge={zone === 'nudge'} stick={u.moves === 'stick'} />}
+    {hint && zone !== 'nudge' && <div className="hint">{hint}</div>}
     {u.moves === 'stick' && !u.panel && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}
   </div>;
 }
+
+/** Where the thumb belongs: the lower part, where it hides nothing. */
+const Zone = ({ nudge, stick }: { nudge?: boolean; stick?: boolean }) => <div className={`zone ${nudge ? 'nudge' : ''} ${stick ? 'half' : ''}`}><span><Thumb />{nudge ? 'Swipe down here' : 'Swipe here'}</span></div>;
 
 function LessonCard({ v, game, keys }: { v: NonNullable<Ui['lesson']>; game: Game; keys: boolean }) {
   return <div className={`lesson ${v.praise ? 'praise' : ''}`} key={v.n}><Move g={v.show} keys={keys} /><div><h3>{v.title}<small>{v.n} of {v.of}</small></h3><p>{v.text}</p><div className="dots">{Array.from({ length: v.need }, (_, i) => <i key={i} className={i < v.done ? 'on' : ''} />)}<button type="button" className="skip" onClick={() => game.skipStep()}>Skip</button></div></div></div>;
@@ -129,7 +133,7 @@ function LessonCard({ v, game, keys }: { v: NonNullable<Ui['lesson']>; game: Gam
 
 function Grip({ game }: P) {
   const moves = useUi(game.ui, u => u.moves);
-  return <div className="grip"><Move g={moves === 'keys' ? 'up' : 'turn'} /><b>Get ready</b><p>{moves === 'tilt' ? 'Hold the phone the way you like it' : moves === 'stick' ? 'Left thumb moves, right thumb hits' : 'A and D to run, drag the mouse to hit'}</p></div>;
+  return <>{moves !== 'keys' && <Zone stick={moves === 'stick'} />}<div className="grip"><Move g={moves === 'keys' ? 'up' : 'turn'} /><b>Get ready</b><p>{moves === 'tilt' ? 'Hold the phone the way you like it' : moves === 'stick' ? 'Left thumb moves, right thumb hits' : 'A and D to run, drag the mouse to hit'}</p></div></>;
 }
 
 // ---- after the match -------------------------------------------------------------------------------------------------
@@ -185,6 +189,7 @@ function SensorPanel({ game }: P) {
 export const SHOT_LIST: [Gesture, string, string, string][] = [
   ['up', 'Drive', 'Swipe up. Faster flick, faster ball', '#ff9a2e'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
   ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'],
+  ['tip', 'Lean in', 'Short ball: tip forward, over the table', '#7dffa8'], ['up', 'High ball', 'Stand in the circle, wait for the ring', '#ffe14d'],
 ];
 function ShotsPanel({ game }: P) {
   return <Panel title="All shots" wide onClose={() => game.closePanel()}><div className="shots" data-scroll>{SHOT_LIST.map(([g, name, text, c]) => <div key={name}><Move g={g} /><span><b style={{ color: c }}>{name}</b>{text}</span></div>)}</div><p className="foot">Trail colours: <b style={{ color: '#ff9a2e' }}>orange topspin</b> · <b style={{ color: '#36c5ff' }}>blue backspin</b> · <b style={{ color: '#c77dff' }}>purple sidespin</b>. A block fails against blue, a chop pops up against orange.</p></Panel>;

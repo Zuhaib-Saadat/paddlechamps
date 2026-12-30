@@ -12,18 +12,18 @@ import { Human, PEOPLE } from '../tools/human.ts';
 const rival = (id: string) => RIVALS.find(r => r.id === id)!;
 /** What an opponent plays against a good player, serves not counted. */
 function habits(id: string, points = 60) {
-  const m = new Match({ endless: true, first: 0, help: [{ feet: FEET.some, ease: 1.08 }, {}] }), them = new Brain(m, 1, rival(id).style, 11), me = new Human(m, 0, PEOPLE[2]!, 12), shots: Record<string, number> = {}, sides: number[] = []; let n = 0, done = 0, next = false;
+  const m = new Match({ endless: true, first: 0, help: [{ feet: FEET.some, ease: 1.08 }, {}] }), them = new Brain(m, 1, rival(id).style, 11), me = new Human(m, 0, PEOPLE[2]!, 12), shots: Record<string, number> = {}, sides: number[] = [], aims: number[] = []; let n = 0, done = 0, next = false;
   for (let i = 0; i < 120 * 60 * 40 && done < points; i++) {
     them.step(); me.step(); m.step();
-    for (const e of m.drain()) { if (e.type === 'hit') { next = e.side === 1 && e.shot !== 'serve'; if (next) { n++; shots[e.shot] = (shots[e.shot] ?? 0) + 1; } } if (e.type === 'bounce' && e.side === 0 && next) { sides.push(e.x); next = false; } if (e.type === 'point') { done++; next = false; } }
+    for (const e of m.drain()) { if (e.type === 'hit') { next = e.side === 1 && e.shot !== 'serve'; if (next) { n++; const s = m.players[1].swing!.stroke; if (s.kind === 'swipe') aims.push(s.aim); shots[e.shot] = (shots[e.shot] ?? 0) + 1; } } if (e.type === 'bounce' && e.side === 0 && next) { sides.push(e.x); next = false; } if (e.type === 'point') { done++; next = false; } }
   }
-  return { share: (...k: string[]) => k.reduce((s, x) => s + (shots[x] ?? 0), 0) / n, sides, n };
+  return { share: (...k: string[]) => k.reduce((s, x) => s + (shots[x] ?? 0), 0) / n, sides, aims, n };
 }
 test('every opponent plays in character', () => {
   const chip = habits('chip'), dizzy = habits('dizzy'), skye = habits('skye'), smash = habits('smashley'), gramps = habits('gramps'), polly = habits('polly');
   assert.ok(chip.share('chop', 'drop') > 0.5, `Chip chops ${chip.share('chop', 'drop')}`); assert.ok(dizzy.share('curve') > 0.35, `Dizzy bends ${dizzy.share('curve')}`); assert.ok(skye.share('lob') > 0.25, `Skye lobs ${skye.share('lob')}`);
   const hard = (h: typeof chip) => h.share('smash', 'power'); assert.ok(hard(smash) > 0.22 && [chip, dizzy, skye, gramps, polly].every(o => hard(o) < hard(smash) / 3), `Smashley hits hard ${hard(smash)}`);
-  const turns = polly.sides.filter((x, i) => i && x * polly.sides[i - 1]! < 0).length / (polly.sides.length - 1); assert.ok(turns > 0.6, `Polly alternates ${turns}`);
+  const turns = polly.aims.filter((x, i) => i && x * polly.aims[i - 1]! < 0).length / (polly.aims.length - 1); assert.ok(turns > 0.65, `Polly alternates ${turns}`);
   const wide = (l: number[]) => l.reduce((s, x) => s + Math.abs(x), 0) / l.length; assert.ok(wide(gramps.sides) < wide(polly.sides), 'Gramps plays to the middle');
 });
 test('the computer never reacts to a swipe before the ball is hit', () => {

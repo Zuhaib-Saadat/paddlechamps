@@ -2,7 +2,7 @@
 // Works in the hitter's own frame (they stand at +z and hit towards -z) and searches with the real flight,
 // so air drag and spin are included and a perfectly struck ball lands where it was aimed, every time.
 import { copyBall, newBall, stepBall, type Ball } from './ball.ts';
-import { BALL, NET_TOP, STEP, TABLE } from './constants.ts';
+import { BALL, CEILING, NET_TOP, STEP, TABLE } from './constants.ts';
 
 export interface Launch { vx: number; vy: number; vz: number; time: number; clear: number }
 export interface Spot { x: number; z: number }
@@ -45,11 +45,15 @@ export function aimAt(from: Ball, spot: Spot, speed: number, top: number, side: 
   for (let tries = 0; tries < 16; tries++) {
     const hit = solve(from, spot, s, top, side);
     if (!best || hit.clear > best.clear) best = hit;
-    if (hit.clear >= clear) return hit;
+    if (hit.clear >= clear) { best = hit; break; }
     s *= 0.93;
   }
+  // Too slow means too high: a little faster, until it stays on the picture.
+  for (let tries = 0; tries < 14 && peak(from, best!) > CEILING; tries++) best = solve(from, spot, s *= 1.07, top, side);
   return best!;
 }
+
+const peak = (from: Ball, l: Launch) => (l.vy > 0 ? from.y + (l.vy * l.vy) / (2 * BALL.g) : from.y);
 
 function solve(from: Ball, spot: Spot, speed: number, top: number, side: number): Launch {
   let aimX = spot.x, wasX = 0, wasMiss = 0, vx = 0, vz = 0, vy = 0, last: Landing = { x: 0, z: 0, t: 0, net: 0 };
