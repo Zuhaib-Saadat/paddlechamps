@@ -19,7 +19,7 @@ Timing is everything: on the beat the ball goes exactly where you aimed. Too lat
 
 Trail colours tell the spin: orange topspin, blue backspin, purple sidespin. A block fails against blue, a chop pops up against orange.
 
-**The tour**: eight opponents, each with one idea to figure out. **Endless rally**: three balls, how many hits? **Learn to play**: two minutes, inside real rallies.
+**Endless rally**: beat your opponent and the next one runs in and plays the same ball on, in another place. Three balls, a multiplier up to ×10, and your own record to chase. **The tour**: eight opponents, each with one idea to figure out. **Learn to play**: two minutes, inside real rallies.
 
 One hand is enough: the hand turns the phone, its thumb swipes anywhere on the lower part of the screen. Without a motion sensor (or without permission for it) a stick under the other thumb moves the player. Phones share the sensor only with pages opened over https.
 
@@ -33,6 +33,7 @@ npm run dev       # http://127.0.0.1:5195, reloads by itself
 npm run check     # types
 npm test          # rules, physics, gestures, tilt, opponents, network
 npm run balance   # simulated people of different skill against all opponents
+npm run balance:run -- normal 40   # the same people in the endless rally
 npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095
 ```
@@ -50,6 +51,7 @@ Every push to `main` runs the tests, builds the game and publishes it on GitHub 
 | `src/app` | menus, score, settings, tutorial, saved progress (React) |
 | `src/net` | what two phones would tell each other, tested over a simulated bad line. Not reachable from the menu yet |
 | `src/game.ts` | the conductor that connects all of them |
+| `src/road.ts` | the way through the endless rally: who comes when, where, and how good |
 | `src/roster.ts` | the eight opponents: how they play, look and talk |
 | `tools` | simulated matches, simulated people, and `lab.html`, a page that shows single characters and arenas |
 

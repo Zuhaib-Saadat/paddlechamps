@@ -1,12 +1,13 @@
 // All menus and the scoreboard. Shows what the game puts in the store and passes taps back; it knows nothing about the 3D scene.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Game } from '../game.ts';
 import { ARENAS } from '../render/arenas.ts';
+import { heat } from '../core/heat.ts';
+import { points, type Game } from '../game.ts';
 import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
-import { Back, Ball, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars } from './icons.tsx';
+import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars } from './icons.tsx';
 import type { Settings } from './save.ts';
-import { useUi, type Gesture, type Ui } from './store.ts';
+import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
 
 type P = { game: Game };
 const Btn = ({ kind = '', onClick, children, label, disabled }: { kind?: string; onClick: () => void; children: ReactNode; label?: string; disabled?: boolean }) => <button type="button" className={`btn ${kind}`} onClick={onClick} aria-label={label} disabled={disabled}>{children}</button>;
@@ -32,16 +33,14 @@ export function App({ game }: P) {
 
 function Title({ game }: P) {
   useUi(game.ui, u => u.saved);
-  const { learned, best, stars } = game.saved, next = game.next, sum = Object.values(stars).reduce((a, b) => a + b, 0);
-  const learn = <Btn kind={learned ? '' : 'main'} onClick={() => void game.play('lesson')}><b>Learn to play</b>{!learned && <small>Two minutes, start here</small>}</Btn>;
+  const { learned, stars } = game.saved, best = game.record, next = game.next, sum = Object.values(stars).reduce((a, b) => a + b, 0);
   return <div className="screen title">
     <div className="side">
       <Logo />
       <p className="tagline">Turn the phone to run. Swipe to hit.</p>
       <nav>
-        {!learned && learn}
-        <Btn kind={learned ? 'main' : ''} onClick={() => game.tour()}><b>{learned ? 'Play' : 'The tour'}</b>{learned && <small>{sum === 24 ? 'All stars!' : `Next: ${next.name}`}</small>}</Btn>
-        <div className="row">{learned && learn}<Btn onClick={() => void game.play('rally')}><b>Endless rally</b>{best > 0 && <small>Best: {best}</small>}</Btn></div>
+        <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
+        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? 'Nine small lessons' : 'New? Two minutes'}</small></Btn></div>
       </nav>
     </div>
     <div className="corner"><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
@@ -91,18 +90,34 @@ function Versus({ game }: P) {
 
 // ---- during the match ------------------------------------------------------------------------------------------------
 
+/** The endless rally: score and record in the middle, balls on the left, multiplier and streak on the right. Everything above the table. */
+function RunBoard({ r }: { r: RunView }) {
+  const color = heat(r.mult), way = r.goal ? Math.min(1, r.score / r.goal) : 0;
+  return <div className="run" style={{ '--h': color } as React.CSSProperties}>
+    <div className="balls" aria-label={`${r.balls} balls left`}>{[1, 2, 3].map(i => <i key={i} className={i <= r.balls ? '' : 'gone'}><Ball /></i>)}</div>
+    <div className="points"><b key={r.plus?.id ?? 0}>{points(r.score)}</b>{r.plus && <span key={`plus${r.plus.id}`} className="plus">+{points(r.plus.points)}{r.plus.extra && <small>{r.plus.extra}</small>}</span>}</div>
+    <div className={`goal ${r.broke ? 'broke' : way >= 0.9 ? 'close' : way >= 0.75 ? 'near' : ''}`}>
+      {r.goal > 0 && <span className="way"><i style={{ width: `${way * 100}%` }} /></span>}
+      {r.note ? <span key={r.note.id} className={`note ${r.note.tone}`} role="status">{r.note.text}</span> : null}
+      <span key={r.note ? `after${r.note.id}` : 'best'} className={`best ${r.note ? 'after' : ''}`}>{r.goal > 0 ? <><Crown />{r.broke ? 'New record' : points(r.goal)}</> : 'First run: set a record'}</span>
+    </div>
+    <div className={`mult ${r.mult > 1 ? 'on' : ''} ${r.mult > 9 ? 'top' : ''}`}><svg viewBox="0 0 48 48" aria-hidden><circle cx="24" cy="24" r="20.5" /><circle cx="24" cy="24" r="20.5" className="fed" pathLength="100" strokeDasharray={`${r.fed * 100} 100`} /></svg><b key={r.mult}>×{r.mult}</b></div>
+    {r.streak >= 3 && <div className="inrow"><b key={r.streak}>{r.streak}</b><span>in a row</span></div>}
+  </div>;
+}
+
 const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>{n}</b></span>;
 
 function Hud({ game }: P) {
-  const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, lives, best } = u;
+  const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run } = u;
   return <div className="hud">
     {mode === 'match' && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them">{rival?.short}{server === 1 && <Ball />}</span></div>}
-    {mode === 'rally' && <div className="board"><span className="you">Hits</span><Flip n={best} /><span className="lives">{[1, 2, 3].map(i => <i key={i} className={i <= lives ? '' : 'gone'}><Ball /></i>)}</span></div>}
+    {run && <RunBoard r={run} />}
     {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}
     <div className="corner">{u.moves === 'tilt' && <Btn kind="round small" label="Set the way I hold the phone now as level" onClick={() => game.recenter()}><Level /></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>
-    {rally >= 4 && mode !== 'lesson' && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
+    {rally >= 4 && mode === 'match' && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
     {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
-    {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''}`} role="status"><b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
+    {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
     {hint && <div className="hint">{hint}</div>}
     {u.moves === 'stick' && !u.panel && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}
   </div>;
@@ -119,17 +134,36 @@ function Grip({ game }: P) {
 
 // ---- after the match -------------------------------------------------------------------------------------------------
 
+/** Counts up to n, so that the score feels earned. */
+function useCount(n: number, secs = 0.9) {
+  const [v, set] = useState(0);
+  useEffect(() => { let id = 0; const t0 = performance.now(), f = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 1000 / secs)); set(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [n, secs]);
+  return v;
+}
+const LEVEL = { easy: 'Relaxed', normal: 'Normal', pro: 'Pro' } as const;
+function RunCard({ game, r, who }: { game: Game; r: RunResult; who: Rival }) {
+  const shown = useCount(r.score), first = r.before === 0, near = !r.record && r.score >= r.before * 0.75, facts: [string, string, boolean][] = [['Opponents beaten', String(r.beaten), r.news.beaten], ['Returns', String(r.returns), r.news.returns], ['Longest streak', String(r.streak), r.news.streak], ['Best multiplier', `×${r.mult}`, r.news.mult]];
+  return <div className="screen result runs"><div className="side">
+    <h2>{r.record ? (first ? 'First record!' : 'New record!') : near ? 'So close!' : r.beaten >= 8 ? 'What a run!' : 'Good run!'}</h2>
+    <div className={`total ${r.record ? 'record' : ''}`}><b>{points(shown)}</b><span>{r.record ? (first ? 'Now it has to be beaten' : <><Crown />Before: {points(r.before)}</>) : <><Crown />{points(r.before)}{near && ` · only ${points(r.before - r.score + 1)} short`}</>}</span></div>
+    <div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}, {r.place}</b>{who.won}</blockquote></div>
+    <dl>{facts.map(([k, v, n]) => <div key={k} className={n ? 'new' : ''}><dt>{k}</dt><dd>{n && <i>Best!</i>}{v}</dd></div>)}</dl>
+    {r.level !== 'normal' && <p className="job">Record on {LEVEL[r.level]}</p>}
+    <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn><Btn kind="main" onClick={() => void game.play('rally', true)}><b>Play again</b></Btn></div>
+  </div></div>;
+}
+
 function ResultCard({ game }: P) {
   const r = useUi(game.ui, u => u.result), who = useUi(game.ui, u => u.rival); if (!r || !who) return null;
-  const facts: [string, string][] = r.mode === 'rally' ? [['Best ever', String(r.best)], ['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Off the beat by', `${r.timing} ms`]] : [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Off the beat by', `${r.timing} ms`]];
+  if (r.run) return <RunCard game={game} r={r.run} who={who} />;
+  const facts: [string, string][] = [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Off the beat by', `${r.timing} ms`]];
   return <div className="screen result"><div className="side">
-    <h2>{r.mode === 'lesson' ? 'You are ready!' : r.mode === 'rally' ? (r.record ? 'New record!' : 'Good rally!') : r.won ? 'You win!' : `${who.short} wins`}</h2>
+    <h2>{r.mode === 'lesson' ? 'You are ready!' : r.won ? 'You win!' : `${who.short} wins`}</h2>
     {r.mode === 'match' && <><div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{r.won && <span className="stars big">{[1, 2, 3].map(i => <i key={i} className={i <= r.stars ? 'won' : ''} style={{ animationDelay: `${0.2 + i * 0.38}s` }}><Star on={i <= r.stars} /></i>)}</span>}</div><div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}</b>{r.won ? who.lost : who.won}</blockquote></div>{!r.won && <div className="tip"><b>Tip</b> {who.tip}</div>}</>}
-    {r.mode === 'rally' && <div className="final"><Flip n={r.total} /><span className="unit">hits</span></div>}
-    {r.mode === 'lesson' ? <p className="job">Eight opponents are waiting. The first one is an old friend.</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    {r.mode === 'lesson' ? <p className="job">Now see how far you get. The first ones go easy on you.</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
     {r.racket && <div className="prize"><Racket {...r.racket.look.racket} /><span><b>You won {r.racket.short}'s racket</b>{r.unlocked && <small>Next up: {r.unlocked.name}</small>}</span></div>}
     <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn>
-      {r.mode === 'match' && r.won && who.id !== 'grand' ? <Btn kind="main" onClick={() => game.versus(RIVALS[RIVALS.findIndex(x => x.id === who.id) + 1]!)}><b>Next opponent</b></Btn> : r.mode === 'lesson' ? <Btn kind="main" onClick={() => game.versus(RIVALS[0]!)}><b>First match</b></Btn> : null}
+      {r.mode === 'match' && r.won && who.id !== 'grand' ? <Btn kind="main" onClick={() => game.versus(RIVALS[RIVALS.findIndex(x => x.id === who.id) + 1]!)}><b>Next opponent</b></Btn> : r.mode === 'lesson' ? <Btn kind="main" onClick={() => void game.play('rally', true)}><b>Endless rally</b></Btn> : null}
       {r.mode !== 'lesson' && <Btn kind={r.mode === 'match' && r.won ? '' : 'main'} onClick={() => void game.play(r.mode, true)}><b>{r.mode === 'match' && !r.won ? 'Rematch' : 'Again'}</b></Btn>}
     </div>
   </div></div>;

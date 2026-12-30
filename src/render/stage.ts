@@ -111,11 +111,15 @@ export class Stage {
     return home;
   }
 
+  /** The picture lights up for a moment: another place appears. */
+  flash(k: number) { if (!this.calm) this.glare = k; }
+  private glare = 0;
   /** A push, for example when somebody smashes. */
   bump(strength: number) { if (!this.calm) { this.jolt = Math.max(this.jolt, strength); this.joltT = 0; } }
 
   /** playerX, playerZ, ballX: the camera leans a little the way the action goes. zoom: 0..1 closer for tense moments. */
   update(dt: number, playerX: number, playerZ: number, ballX: number, zoom: number) {
+    if (this.glare > 0) { this.glare = Math.max(0, this.glare - dt * 3.2); this.gl.toneMappingExposure = 1.05 * (1 + 1.5 * this.glare * this.glare); }
     const w = this.sway;
     w.x += (playerX * this.frame.follow + ballX * 0.06 - w.x) * (1 - Math.exp(-dt * 5));
     w.back += (clamp((playerZ - 2) / (BACK - 2 - 0.05)) - w.back) * (1 - Math.exp(-dt * 6));

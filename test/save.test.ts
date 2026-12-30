@@ -11,6 +11,13 @@ test('progress and settings survive closing the game', () => {
   s.stars['gramps'] = 3; s.best = 41; s.lag = 0.08; s.racket = 'gramps'; s.learned = true; s.settings.level = 'pro'; s.settings.music = 0; store(s);
   assert.deepEqual(load(), s);
 });
+test('records of the endless rally survive, one set per difficulty, and junk in them does not', () => {
+  disk.clear(); const s = load(); assert.deepEqual(s.runs, {}); assert.equal(s.played, 0);
+  s.runs.normal = { score: 12345, returns: 60, streak: 31, mult: 7, beaten: 8 }; s.runs.easy = { score: 5, returns: 1, streak: 1, mult: 1, beaten: 0 }; s.played = 4; store(s); assert.deepEqual(load(), s);
+  for (const runs of ['x', 7, null, [], { normal: null }, { normal: 3 }, { nobody: { score: 9 } }]) assert.deepEqual(read({ runs }).runs, {});
+  assert.deepEqual(read({ runs: { pro: { score: 'many', returns: -4, mult: 0, beaten: 2.4 } } }).runs, { pro: { score: 0, returns: 0, streak: 0, mult: 1, beaten: 2 } });
+  assert.deepEqual(read({ best: 41 }).runs, {}); assert.equal(read({ best: 41 }).best, 41); // from before there were scores
+});
 test('a broken, old or tampered file never stops the game', () => {
   for (const junk of ['', '{', 'null', '[]', '7', '"x"', { settings: null }, { settings: 5, stars: 'x', best: 'many', lag: null, racket: 9 }, { stars: { gramps: 'three' } }]) { const s = read(junk); assert.deepEqual(s.settings, DEFAULTS); assert.deepEqual(s.stars, {}); assert.equal(s.best, 0); assert.equal(s.lag, 0.055); }
   const s = read({ settings: { level: 'impossible', tilt: 7, sound: 40, music: -3, buzz: 'yes', calm: true, constructor: 'x', nonsense: 1 }, stars: { polly: 99, chip: -4 }, best: 1e99, lag: 5 });

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { LEAD, STEP, facing, other, type Side } from '../core/constants.ts';
 import { clamp, lerp } from '../core/math.ts';
-import { TOSS, type GameEvent, type Match } from '../core/match.ts';
+import { heat } from '../core/heat.ts';
+import { RELAY, TOSS, type GameEvent, type Match } from '../core/match.ts';
 import { swipe, windows } from '../core/shots.ts';
 import { makeArena, type Arena, type ArenaName } from './arenas.ts';
 import { BallView, SPIN, spinColor } from './ballview.ts';
@@ -11,6 +12,7 @@ import { Effects } from './effects.ts';
 import type { Look } from './looks.ts';
 import { Ponger, type Scene } from './ponger.ts';
 import { Stage } from './stage.ts';
+import { HOME, PLACES, type PlaceId } from './places.ts';
 import { Table } from './table.ts';
 
 interface Place { x: number; z: number }
@@ -22,8 +24,16 @@ export class World {
   readonly cue = new Cue();
   readonly fx = new Effects();
   arena!: Arena;
-  private table!: Table;
-  private kind: ArenaName | null = null;
+  private table: Table | undefined;
+  private place: PlaceId | null = null;
+  /** Everything stays once it is built: in the endless rally the next place has to be there at once. */
+  private built = new Map<ArenaName, Arena>();
+  private tables = new Map<PlaceId, Table>();
+  private stock = new Map<Look, Ponger>();
+  /** The next place and opponent of the endless rally, and the moment of the match when the last one was beaten. */
+  private turn: { place: PlaceId; look: Look; at: number } | null = null;
+  /** Seconds since the arena popped up. */
+  private popped = 9;
   private seats = [new THREE.Group(), new THREE.Group()] as const;
   readonly cast: [Ponger | null, Ponger | null] = [null, null];
   private from: { ball: { x: number; y: number; z: number }; who: [Place, Place] } = { ball: { x: 0, y: 1, z: 0 }, who: [{ x: 0, z: 1.95 }, { x: 0, z: 1.95 }] };
@@ -43,15 +53,37 @@ export class World {
   }
 
   setArena(name: ArenaName) {
-    if (this.kind === name) return;
-    this.arena?.dispose(); this.table?.root.removeFromParent();
-    this.kind = name; this.arena = makeArena(name); this.table = new Table(this.arena.table);
-    this.stage.scene.add(this.arena.root, this.table.root); this.stage.light(this.arena.light);
+    this.go(HOME[name]);
   }
+  /** Shows a place at once. */
+  go(id: PlaceId) {
+    this.turn = null; this.popped = 9; if (this.arena) this.arena.root.scale.set(1, 1, 1); if (this.place === id) return;
+    if (this.arena) { this.arena.root.visible = false; this.table!.root.visible = false; }
+    const p = PLACES[id]; this.place = id; this.arena = this.make(p.arena); this.table = this.tableOf(id);
+    this.arena.root.visible = this.table.root.visible = true; this.arena.root.scale.set(1, 1, 1); this.arena.dusk(!!p.dusk); this.stage.light({ ...this.arena.light, ...p.light }); this.shine();
+  }
+  private make(name: ArenaName) { let a = this.built.get(name); if (!a) { a = makeArena(name); a.root.visible = false; this.stage.scene.add(a.root); this.built.set(name, a); } return a; }
+  private tableOf(id: PlaceId) { let t = this.tables.get(id); if (!t) { const p = PLACES[id]; t = new Table({ ...this.make(p.arena).table, ...p.table }); t.root.visible = false; this.stage.scene.add(t.root); this.tables.set(id, t); } return t; }
+  /** Builds a place that will be needed later and hands it to the graphics chip, so that changing over costs nothing. True if there was something to do. */
+  prepare(id: PlaceId): boolean {
+    if (this.tables.has(id)) return false; const fresh = !this.built.has(PLACES[id].arena), a = this.make(PLACES[id].arena), t = this.tableOf(id); if (!fresh) return true;
+    const { gl, scene, camera } = this.stage; a.dusk(true); void gl.compileAsync(a.root, camera, scene).catch(() => { /* it will compile while drawing */ }); a.dusk(false); void t;
+    a.root.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) for (const x of [m.map, m.emissiveMap]) if (x) gl.initTexture(x); }); return true;
+  }
+  /** The same for an opponent. */
+  meet(look: Look): boolean { if (this.stock.has(look)) return false; this.stock.set(look, new Ponger(look)); return true; }
   setPlayer(side: Side, look: Look, hand: 1 | -1 = 1) {
-    const old = this.cast[side]; if (old) { old.root.removeFromParent(); old.dispose(); }
-    const p = new Ponger(look, hand); this.cast[side] = p; this.seats[side].add(p.root);
+    const old = this.cast[side]; if (old) { old.root.removeFromParent(); if (this.stock.get(old.look) !== old) old.dispose(); }
+    let p = hand === 1 ? this.stock.get(look) : undefined; if (p && this.cast[side ? 0 : 1] === p) p = undefined;
+    if (p) p.reset(); else { p = new Ponger(look, hand); if (side === 1 && hand === 1 && !this.stock.has(look)) this.stock.set(look, p); }
+    this.cast[side] = p; this.seats[side].add(p.root);
   }
+  /** Endless rally: somebody was beaten. The place folds up, and with the match's `enter` the next place and opponent are there. */
+  next(place: PlaceId, look: Look, now: number) { this.turn = { place, look, at: now }; }
+  /** Table and ball dress in the colour of the multiplier. */
+  wear(mult: number) { this.mult = mult; this.shine(); if (this.ball.wear(mult) && mult > 1) { const p = this.ball.at; this.fx.sparks(p.x, p.y, p.z, 10, 2.2, heat(mult), 1); } }
+  private mult = 1;
+  private shine() { this.table?.glow(this.mult > 1 ? heat(this.mult) : null, 0.35 + 0.05 * this.mult); }
   /** Builds all shaders before the first ball is played, so that nothing stutters. */
   async warm() { try { await this.stage.gl.compileAsync(this.stage.scene, this.stage.camera); } catch { /* it will compile while drawing */ } }
 
@@ -78,8 +110,18 @@ export class World {
       case 'whiff': { const p = m.players[e.side], f = facing(e.side); fx.whoosh((p.x + 0.3) * f, 1, (p.z - 0.4) * f); this.cast[e.side]?.feel('shock', 0.8); if (e.side === this.you) this.cue.flash('miss'); break; }
       case 'bounce': fx.bounce(e.x, e.z, e.speed, this.hot > 0.5 ? SPIN.smash : C); ball.bounce(e.speed); break;
       case 'floor': fx.ring(e.x, 0.01, e.z, 0.24, 0.28, '#ffffff', { power: 0.45 }); ball.bounce(e.speed); break;
-      case 'net': this.table.shake(e.x, clamp(e.speed / 8), Math.sign(m.ball.vz) || 1); fx.sparks(e.x, e.y, 0, 4, 0.9, '#ffffff'); break;
+      case 'net': this.table!.shake(e.x, clamp(e.speed / 8), Math.sign(m.ball.vz) || 1); fx.sparks(e.x, e.y, 0, 4, 0.9, '#ffffff'); break;
+      case 'relay': ball.cut(); this.hot = 0.75; fx.ring(m.ball.x, m.ball.y, m.ball.z, 0.5, 0.35, '#fff1a6', { power: 0.8 }); fx.sparks(m.ball.x, m.ball.y, m.ball.z, 10, 2.4, '#ffd23e', 1); break;
+      case 'enter': {
+        const t = this.turn; if (!t) break;
+        this.go(t.place); this.setPlayer(1, t.look); this.popped = 0; this.arena.root.scale.y = 0.02; this.arena.score(m.score[0], m.score[1]); this.arena.cheer(0.5);
+        stage.flash(1); fx.ring(0, 0.03, 0, 5, 0.5, '#ffffff', { thick: 0.14, power: 0.45 }); for (let i = 0; i < 6; i++) fx.dust(-this.scenes[1].x + (Math.random() - 0.5) * 0.7, -this.scenes[1].z + (Math.random() - 0.5) * 0.5, this.arena.dust); break;
+      }
       case 'point': {
+        if (m.phase === 'relay') {
+          this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.arena.cheer(0.9); if (e.by === 'smash') stage.bump(0.6);
+          const s = this.scenes[1]; fx.sparks(-s.x, 1.35, -s.z, 14, 2.4, '#ffe14d', 1); fx.confetti(-s.x, 1.1, -s.z, 26, 0.8); break;
+        }
         const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
         w?.play(big ? 'cheer' : 'pump', big ? 1.7 : 1.3); w?.feel('happy', 1.7); l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
         this.arena.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
@@ -90,6 +132,8 @@ export class World {
       }
     }
   }
+  /** A record falls in the middle of a rally: only beside the court, so that the ball stays in sight. */
+  party() { for (const s of [-1, 1]) for (const z of [-1.6, 0.4, 2]) this.fx.confetti(s * 2, 0.6, z, 16, 0.55); }
   confetti() { const p = this.scenes[0]; for (const s of [-1, 1]) this.fx.confetti(p.x + s * 0.8, 0.9, p.z - 0.4, 55); this.fx.confetti(0, 1.2, -0.6, 60, 1.6); }
 
   /** k: how far the picture is between the last two steps of the match. lag: how much earlier the ring closes, for a slow screen. */
@@ -99,20 +143,29 @@ export class World {
     this.beat = o.beat ?? this.beat + dt * this.tempo; if (this.mark.visible) (this.mark.material as THREE.ShaderMaterial).uniforms.t!.value += dt;
     for (const side of [0, 1] as const) {
       const who = this.cast[side]; if (!who) continue;
+      if (side === 1) this.leave(who, m, t);
       const p = m.players[side], q = facing(side), s = this.scenes[side];
       s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
-      s.inc = m.phase === 'rally' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       who.update(d, s);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
       if (who.legs.stepped) { who.legs.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }
     }
+    if (this.popped < 1) { this.popped += d; const k = clamp(this.popped / 0.42); this.arena.root.scale.y = Math.max(0.02, 1 + 2.1 * (k - 1) ** 3 + 1.1 * (k - 1) ** 2); }
     this.ball.root.visible = !o.bare; // nobody plays on while a result is shown
     this.hot *= Math.exp(-d * 1.6); this.ball.burn(this.hot > 0.12 ? this.hot : 0);
     this.ball.update(d, bx, by, bz, held ? 0 : b.top, held ? 0 : b.side, b.vx, b.vz, !held && !o.paused, this.stage.camera.position);
     this.showCue(m, t, d, o.lag ?? 0);
-    this.fx.update(d, this.stage.camera); this.table.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat);
+    this.fx.update(d, this.stage.camera); this.table?.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat);
     const me = this.scenes[this.you ?? 0]; this.stage.update(dt, this.you === null ? 0 : me.x, this.you === null ? 1.95 : me.z, bx, o.zoom ?? 0);
+  }
+
+  /** Beaten: spins away while the arena folds up like a pop-up book. */
+  private leave(who: Ponger, m: Match, t: number) {
+    const n = this.turn; if (!n || m.phase !== 'relay') { if (this.turn && m.phase !== 'relay') this.turn = null; return; }
+    const k = clamp((t - n.at - RELAY.up) / (RELAY.enter - RELAY.up)); who.root.scale.setScalar(who.look.tall * Math.max(0.01, 1 - k ** 3)); who.root.rotation.y = k * k * 9;
+    this.arena.root.scale.y = Math.max(0.02, 1 - k ** 2.4);
   }
 
   private showCue(m: Match, t: number, dt: number, lag: number) {

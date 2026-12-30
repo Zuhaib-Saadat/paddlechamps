@@ -10,7 +10,8 @@ A 3D arcade table tennis game for phones, held upright and played with one hand:
 | Camera | Bird's eye, slightly angled | 56 degrees down, behind your player. The table is long, and so is the screen. The camera runs along a little, so that everything can be drawn larger |
 | Orientation | Upright | Easy to play with one hand. The court fills the upper two thirds; the lower third is only floor, so the thumb never covers the ball, the ring or your player. Menus have their buttons at the bottom. Computers show a wide picture (44 degrees). The first version was landscape; the owner changed that on 2026-12-30 |
 | Controls | Motion and touch | Turn = left/right, tip = forward/back, thumb = shots, hold = power |
-| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so a friend's phone can take the other side later (section 9) |
+| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so a friend's phone can take the other side later (section 10) |
+| Main attraction | Endless rally | Since 2026-12-30: first on the title screen, built around chasing your own record. Whoever you beat is replaced by the next one while the ball stays in the air. The tour and the lessons come second |
 | Physics | Hybrid | Real flight, spin, bounce and net, with lighter gravity and an aim solver: a well-timed ball always lands where it was aimed |
 | Platform | Mobile browser | No app store, no install. Android Chrome first, iPhone Safari second |
 | Tools | TypeScript, three.js, React, Vite | Own ball physics instead of Rapier: one ball, one table and one net do not need a physics engine, spin needs special rules anyway, and it stays small and exactly repeatable |
@@ -97,7 +98,7 @@ The computer plays through the same commands as a thumb, with human limits: reac
 
 When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
 
-**Three ways to play.** *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only). *Endless rally*: three balls against a wall of a bricklayer, faster and wider the longer it lasts; the best is kept. *Lessons*: nine small goals inside real rallies, from turning the phone to serving.
+**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: nine small goals inside real rallies, from turning the phone to serving.
 
 **How hard it is**, on *Normal*, in simulated matches with people who react late, tilt inexactly and swipe with a natural scatter (80, 58, 42 and 30 ms):
 
@@ -116,17 +117,50 @@ When an opponent slips, the ball mostly floats back instead of flying out: a cha
 
 These people are a model. The play test decides.
 
-## 8. Look, sound, feel
+## 8. Endless rally
+
+One ball, one opponent after the other, one number to beat: your own. There are always two goals, surviving the next ball and beating the best run.
+
+**The handover.** Win the point and your opponent is out. The ball goes up in a golden arc, the place folds up like a pop-up book, the next place stands up around the table and the next opponent runs in and plays that same ball on, 1.75 seconds after the point. Score, streak and multiplier carry on. In the match this is a phase of its own (`relay`), so it is part of the rules and not only an animation.
+
+**Three balls.** A lost ball costs one, ends the streak and halves the multiplier. The same opponent serves again. After the third the run is over. Every fifth opponent beaten brings a ball back. One single ball was considered and rejected: a beginner would play for ten seconds.
+
+| Points (all times the multiplier) | |
+|---|---|
+| Return: perfect / good / early or late | 20 / 12 / 8 |
+| into a corner / full power / smash | +10 / +10 / +20 |
+| Opponent beaten | 100, and 25 more for each one before; +50 with a smash |
+| Streak of 5, 10, 20, 30, 50, 75, 100, then every 50 | 0, 100, 250, 500, 1,000, 2,000, 3,000 (not multiplied) |
+
+**Multiplier**, ×1 to ×10. Good returns fill the ring, perfect ones fill it faster, and each step needs more than the last. Its colour is worn by the badge, the lines of the table and the ball, which changes its design at ×2, ×4, ×6, ×8 and ×10. The ball is always light and warm, never the blue or green of a table; its trail keeps telling the spin.
+
+**The record.** Its bar fills under the score. Three quarters and nine tenths of the way there are announced, and so is the moment it falls; nothing stops for that. Afterwards the bar shines until the run ends. Records are kept per difficulty (score, returns, streak, multiplier, opponents beaten), and a run counts for the easiest difficulty it was played on. They are plain values in one place (`save.ts`), ready to be compared with others one day.
+
+**Who and where.** Eight opponents make a round: Gramps and Polly, then Chip and Dizzy, then Brick, Skye and Smashley, mixed inside each group; the champion closes the round in the Dome. Nine places: the five arenas, three of them again in the evening, and Orbit Station, which opens the second round and is seen nowhere else. The very first run always starts with Gramps in the village hall.
+
+**Difficulty** comes from the opponents and never from the physics. The first ones take it easy and the timing windows are 30% wider, and the ring shows it; from the sixth on they are normal. From the ninth on everybody plays like a champion in their own style and gets better each time. It depends on the number of the opponent only: nothing gets harder because a record is near.
+
+| *Normal*, simulated, half of the runs get at least | First day | Warmed up | Good | Expert |
+|---|---|---|---|---|
+| Opponents beaten | 3 | 7 | 11 | 21 |
+| Points | 3,055 | 10,398 | 38,344 | 154,905 |
+| Minutes | 1.7 | 2.8 | 4.7 | 11.6 |
+
+On *Relaxed* it is 4, 7, 16 and 24 opponents, on *Pro* 1, 3, 7 and 15.
+
+**What keeps people playing is the game.** No waiting, no lives to buy, no daily duties, no reminders, no rigged near misses. After a run: what was reached, what was new, what was missing, and one button to go again.
+
+## 9. Look, sound, feel
 
 - Rounded, soft, bright; no dark outlines (that is Whabbam!'s look). The sport's own things are the design: table blue with white lines, orange ball, red and black rubber, and the umpire's flip-card scoreboard for all numbers.
 - Characters with big heads, bendy arms and faces that react. They get ready, wind up, stretch, celebrate and sulk. The racket leaves a streak in the colour of the spin. Shots on the run become a lunge; a late dash or a ball far away becomes a dive with a landing. That is only for the eye: reach and timing come from the rules. Arms may stretch, legs never do.
-- Five arenas: village hall, forest deck, rooftop disco, pier beach, and the Ponger Dome. The audience follows the ball with its heads.
+- Six arenas: village hall, forest deck, rooftop disco, pier beach, the Ponger Dome, and Orbit Station with the Earth under its floor windows. Hall, forest and beach also exist in the evening. In the endless rally the next one is built while the ball is not in play, so changing over costs no time. The audience follows the ball with its heads.
 - Nothing big is written over the table while the ball is in play.
 - Every hit is felt: sound, ring, spark, a short buzz, a breath of stillness on a smash. A *calm picture* setting turns shaking and flashes down.
-- Sound and music are made in code. The music gains instruments as the rally gets longer.
+- Sound and music are made in code. The music gains instruments as the rally gets longer and the multiplier higher.
 - 60 pictures a second on a mid-range phone; the resolution adapts by itself.
 
-## 9. How it is built
+## 10. How it is built
 
 ```
 src/core    the rules: ball, shots, timing, match, computer opponent. No screen, no browser. 120 steps a second, repeatable
@@ -141,7 +175,7 @@ src/net     what two phones would tell each other, and a match that runs on it
 
 **Online play is prepared, not switched on.** Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line. Still needed: a place where two players meet, and the owner's decision where that runs.
 
-## 10. Order of work
+## 11. Order of work
 
 1. Ball, table, shots, timing, rules, computer opponent; tuned with simulated matches
 2. Tilt and thumb; tested with a simulated phone in every grip
@@ -149,11 +183,12 @@ src/net     what two phones would tell each other, and a match that runs on it
 4. Score, menus, calibration, tutorial, settings, sound
 5. Network layer
 6. **Play test on a real phone**, then tune from what it feels like
-7. Later, if wanted: online matches, clothes and rackets, more arenas, daily challenges
+7. Later, if wanted: online matches, clothes and rackets, more arenas, comparing records
 
-## 11. How it is tested
+## 12. How it is tested
 
 - `npm test`: physics, aim, timing, rules, gestures, tilt, network, lessons, saving, web server; and that every opponent plays in character, gets harder one after the other, and never reacts to a swipe before the ball is hit.
 - `npm run balance`: thousands of points between simulated players of different skill and every opponent.
+- `npm run balance:run`: whole endless rallies of the same simulated players.
 - A robot plays the real game in a browser through real touch and sensor events.
 - What only a person can judge: whether tilting feels natural, whether hits feel good, whether losing feels fair.

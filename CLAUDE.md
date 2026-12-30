@@ -8,11 +8,12 @@ Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why) and the READM
 - **Both sides are equal.** Everything a player can do goes through the commands of `Match` (`move`, `wind`, `toss`, `swing`, `refine`), whether it comes from a thumb, the computer or a friend's phone. Each side thinks in its own frame: +z is my half, +x is my right. `facing(side)` turns it into world coordinates.
 - **No dice in shots.** The same swipe at the same moment gives the same ball. Difficulty comes from windows, speed and the opponent, never from luck.
 - **The ring must stay honest.** Its moment is fixed `LOCK` seconds before contact. Nothing may move it after that.
-- **Changed a number that shapes difficulty?** Run `npm run balance` before and after and look at the whole table. The tour should get harder step by step.
+- **Changed a number that shapes difficulty?** Run `npm run balance` before and after and look at the whole table. The tour should get harder step by step. For the endless rally: `npm run balance:run -- normal 40` (also `easy`, `pro`).
 - React never touches the 3D scene and the scene never touches React: `game.ts` puts what the menus show into the store.
 - Fast on phones: create nothing per frame, share the one `vinyl` material, stay under 100 draw calls and 250,000 triangles (shadows included). Respect the calm setting.
 - **Phones are upright and played with one hand.** Look at every change at 414x900 first. The lower third of the picture belongs to the thumb: nothing to look at there while the ball is in play. The wide picture is for computers.
 - Nothing big over the table while the ball is in play.
+- **The endless rally never stops** for a message, a record or a new place. Whatever it needs later is built ahead of time (`chores` in `game.ts`). It must not get harder because a record is near.
 - Styles: 1 `--u` is a hundredth of the wide picture's height, upright about a hundredth of its width. Use it for every size; the page may be turned by CSS, so never use `vw` or `vh`.
 - Old saves must keep loading: give new values in `save.ts` a default and never rename keys.
 - Jokes come from jobs and hobbies, never from where somebody is from. No real money, no pressure tricks, no tracking.

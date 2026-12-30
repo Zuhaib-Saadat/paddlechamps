@@ -12,7 +12,8 @@
     "test": "node --import ./tools/ts.mjs --test --test-timeout=60000 \"test/*.test.ts\"",
     "build": "tsc -p tsconfig.json && vite build",
     "start": "node server.mjs",
-    "balance": "node --import ./tools/ts.mjs tools/balance.ts"
+    "balance": "node --import ./tools/ts.mjs tools/balance.ts",
+    "balance:run": "node --import ./tools/ts.mjs tools/run.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

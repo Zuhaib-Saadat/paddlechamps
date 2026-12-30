@@ -1,4 +1,4 @@
-// Five little tunes, one per arena. Each is a loop of four bars with layers that join in as the rally gets longer.
+// Six little tunes, one per arena. Each is a loop of four bars with layers that join in as the rally gets longer.
 import type { ArenaName } from '../render/arenas.ts';
 
 /** 16 steps per bar. Drums: x hit, o soft. Bass, arp: digits pick chord notes (0 the root, 3 the root an octave up). Tune: 1-7 notes of the scale, a-g an octave higher, - holds. */
@@ -19,6 +19,7 @@ const STYLES: Record<ArenaName, Style> = {
   disco: { bpm: 120, swing: 0, root: 45, minor: true, chords: [[0, 3, 7], [8, 12, 15], [10, 14, 17], [7, 10, 14]], kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', extra: '....x..x....x.x.', extraIs: 'clap', bass: '0.3.0.3.0.3.0.32', stab: '..x..x....x..x..', arp: '0123432101234321', tune: ['a-..5.a.c-..b.a.', 'a-..6.a.c-..b.a.', 'b-..g.b.d-..c.b.', '5-..7.b.7-..5...'], voice: { chord: 'synth', arp: 'synth', tune: 'synth', bass: 'sub' } },
   beach: { bpm: 100, swing: 0.12, root: 41, chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]], kick: '........x.......', snare: '........o.....o.', hat: 'x.o.x.o.x.o.x.oo', extra: 'x.xxx.xxx.xxx.xx', extraIs: 'shaker', bass: '0..0..2...1.0...', stab: '....x.......x...', arp: '..2...3...2...4.', tune: ['5.5.3.5.a-.5....', '6.6.4.6.a-.6....', '7.7.5.7.b-.a.7..', '6-.5-.4.3---....'], voice: { chord: 'organ', arp: 'steel', tune: 'steel', bass: 'bass' } },
   champs: { bpm: 126, swing: 0, root: 38, minor: true, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], kick: 'x..x..x.x..x..x.', snare: '....x.......x..o', hat: 'x.x.x.x.x.x.x.xx', extra: '....x.......x...', extraIs: 'clap', bass: '0.00.0.00.00.0.2', stab: 'x..x..x.....x...', arp: '0.2.3.4.3.2.3.4.', tune: ['5-.5.a--c--b.a..', 'a-.a.6--a--g.6..', '3-.5.g--c--b.g..', '7-.b.d--b--a.7..'], voice: { chord: 'brass', arp: 'synth', tune: 'brass', bass: 'sub' } },
+  orbit: { bpm: 122, swing: 0, root: 43, chords: [[0, 4, 7], [4, 7, 11], [5, 9, 12], [7, 11, 14]], kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: '..o.x.o...o.x.o.', extra: 'x..x..x...x..x..', extraIs: 'shaker', bass: '0..0..0.3..0..2.', stab: 'x.....x.........', arp: '0.3.2.4.3.5.4.2.', tune: ['5-..a-..g-..c-..', 'b-..g-..e-..5-..', 'a-..c-..f-..e-..', 'd---b---g---7-..'], voice: { chord: 'organ', arp: 'mallet', tune: 'synth', bass: 'sub' } },
 };
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 /** From which level on each layer plays. */

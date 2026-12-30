@@ -16,6 +16,15 @@ export function spinColor(top: number, side: number, to = new THREE.Color()) {
 }
 
 const MOST = 40;
+/** What the ball looks like, by multiplier. Always light and warm, never the blue or green of a table; the trail keeps telling the spin. */
+const SKINS: { from: number; main: string; glow: string; k: number; paint?: (x: number, y: number, z: number) => string }[] = [
+  { from: 1, main: '#ff9d33', glow: '#ff6a00', k: 0.34 },
+  { from: 2, main: '#ffe14d', glow: '#ffa800', k: 0.36, paint: (x, y) => (Math.abs(y - 0.35 * Math.sin(x * 2.4)) < 0.13 ? '#ffffff' : '#ffd829') },
+  { from: 4, main: '#ff8a3c', glow: '#ff5a1c', k: 0.4, paint: (x, _y, z) => (Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 2 ? '#fff6e8' : '#ff6a2b') },
+  { from: 6, main: '#ff5c9a', glow: '#ff2f86', k: 0.45, paint: (x, y, z) => (Math.sin(x * 7) + Math.sin(y * 7) + Math.sin(z * 7) > 0.9 ? '#fff3a8' : '#ff4f97') },
+  { from: 8, main: '#fff3b0', glow: '#ffb02e', k: 0.6, paint: (x, y, z) => (Math.sin(Math.atan2(z, x) * 3 + y * 7) > 0.15 ? '#fffbe6' : '#ff7ad1') },
+  { from: 10, main: '#ffd84a', glow: '#ffb400', k: 0.85, paint: (x, y, z) => (Math.abs(x) < 0.16 || Math.abs(y) < 0.16 || Math.abs(z) < 0.16 ? '#ffffff' : '#ffcf2e') },
+];
 export class BallView {
   readonly root = new THREE.Group();
   readonly at = new THREE.Vector3();
@@ -32,9 +41,22 @@ export class BallView {
   private t = 0;
   private squash = 0;
 
+  private skins: THREE.BufferGeometry[] = [];
+  private worn = 0;
+  /** Another design for another multiplier. True when it changed. */
+  wear(mult: number): boolean {
+    let i = 0; while (i < SKINS.length - 1 && mult >= SKINS[i + 1]!.from) i++;
+    if (i === this.worn) return false;
+    this.worn = i; const s = SKINS[i]!, m = this.mesh.material as THREE.MeshStandardMaterial; this.mesh.geometry = this.skins[i]!; m.emissive.set(s.glow); m.emissiveIntensity = s.k; return true;
+  }
+
   constructor() {
     const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, emissive: new THREE.Color('#ff6a00'), emissiveIntensity: 0.34 });
-    this.mesh = new THREE.Mesh(merge([paint(sphere(BALL_SHOWN, 24, 18), '#ff9d33'), paint(ring(BALL_SHOWN * 0.985, 0.004, Math.PI * 2, 40), '#ffe9c9')]), skin);
+    this.skins = SKINS.map(s => {
+      const g = paint(sphere(BALL_SHOWN, 32, 24), s.main); if (!s.paint) return merge([g, paint(ring(BALL_SHOWN * 0.985, 0.004, Math.PI * 2, 40), '#ffe9c9')]);
+      const p = g.attributes.position!, c = g.attributes.color!; for (let i = 0; i < p.count; i++) { C1.set(s.paint(p.getX(i) / BALL_SHOWN, p.getY(i) / BALL_SHOWN, p.getZ(i) / BALL_SHOWN)); c.setXYZ(i, C1.r, C1.g, C1.b); } return g;
+    });
+    this.mesh = new THREE.Mesh(this.skins[0]!, skin);
     // A darker rim, so that it stands out from every background.
     this.halo = new THREE.Mesh(sphere(BALL_SHOWN * 1.2, 20, 14), new THREE.MeshBasicMaterial({ color: '#35124a', side: THREE.BackSide, transparent: true, opacity: 0.6 }));
     const soft = drawn(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, w * 0.2, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });

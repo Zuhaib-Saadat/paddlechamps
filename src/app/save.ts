@@ -15,14 +15,22 @@ export interface Settings {
 export const DEFAULTS: Settings = { tilt: 'mid', style: 'lean', feet: 'some', level: 'normal', ring: 'on', swipe: 'normal', hand: 'right', sound: 0.8, music: 0.5, buzz: true, calm: false, picture: 'auto' };
 /** The words each setting may have. Anything else in an old or broken file is ignored. */
 const WORDS: { [K in keyof Settings]?: readonly Settings[K][] } = { tilt: ['low', 'mid', 'high'], style: ['lean', 'steer'], feet: ['full', 'some', 'none'], level: ['easy', 'normal', 'pro'], ring: ['on', 'fade', 'off'], swipe: ['short', 'normal', 'long'], hand: ['right', 'left'], picture: ['auto', 'sharp', 'fast'] };
+/** The best run of the endless rally. Every value is the best one ever, not necessarily from the same run. */
+export interface Best { score: number; returns: number; streak: number; mult: number; beaten: number }
+export type Level = Settings['level'];
+export const LEVELS: readonly Level[] = ['easy', 'normal', 'pro'];
 export interface Saved {
   settings: Settings;
   /** Stars per opponent, 1 to 3. Beaten means at least one. */
   stars: Record<string, number>;
-  best: number; learned: boolean; lag: number; racket: string;
+  /** Endless rally: the most returns in one run, on any difficulty. */
+  best: number;
+  /** Records, one set per difficulty: a relaxed run should not make a normal one look small. */
+  runs: Partial<Record<Level, Best>>; played: number;
+  learned: boolean; lag: number; racket: string;
 }
 const KEY = 'pongerchamps';
-const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, learned: false, lag: 0.055, racket: 'hero' });
+const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, learned: false, lag: 0.055, racket: 'hero' });
 
 export function load(): Saved {
   const base = fresh();
@@ -35,7 +43,9 @@ export function load(): Saved {
       if (words ? words.includes(v) : typeof v === typeof now) s[k] = typeof now === 'number' ? num(v, now, 0, 1) : v;
     }
     const stars: Record<string, number> = {}; for (const [k, v] of Object.entries(o.stars ?? {})) if (typeof v === 'number') stars[k] = Math.min(3, Math.max(0, Math.round(v)));
-    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), learned: o.learned === true, lag: num(o.lag, base.lag, -0.04, 0.14), racket: typeof o.racket === 'string' ? o.racket : base.racket };
+    const runs: Saved['runs'] = {}, old = (o.runs ?? {}) as Record<string, Partial<Best> | null>;
+    for (const l of LEVELS) { const r = Object.hasOwn(old, l) ? old[l] : null; if (r && typeof r === 'object') runs[l] = { score: Math.round(num(r.score, 0, 0, 1e9)), returns: Math.round(num(r.returns, 0, 0, 1e6)), streak: Math.round(num(r.streak, 0, 0, 1e6)), mult: Math.round(num(r.mult, 1, 1, 99)), beaten: Math.round(num(r.beaten, 0, 0, 1e5)) }; }
+    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played: Math.round(num(o.played, 0, 0, 1e6)), learned: o.learned === true, lag: num(o.lag, base.lag, -0.04, 0.14), racket: typeof o.racket === 'string' ? o.racket : base.racket };
   } catch { return base; }
 }
 export function store(s: Saved) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: it just will not be remembered */ } }

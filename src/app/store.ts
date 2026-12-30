@@ -3,27 +3,39 @@ import { useSyncExternalStore } from 'react';
 import type { Side } from '../core/constants.ts';
 import type { Moves } from '../input/controls.ts';
 import type { Rival } from '../roster.ts';
+import type { Best, Level } from './save.ts';
 
 export type Screen = 'boot' | 'title' | 'tour' | 'versus' | 'grip' | 'play' | 'result';
 export type Tone = 'gold' | 'green' | 'blue' | 'orange' | 'red' | 'white';
 /** A word that pops up next to the ball. */
 export interface Call { id: number; x: number; y: number; text: string; sub?: string; tone: Tone; big?: boolean }
 /** A word across the middle of the screen. */
-export interface Banner { id: number; text: string; sub?: string; tone: Tone; big?: boolean }
+export interface Banner { id: number; text: string; sub?: string; tone: Tone; big?: boolean; /** The next opponent of the endless rally introduces themself. */ who?: Rival }
 export interface LessonView { n: number; of: number; title: string; text: string; need: number; done: number; show: Gesture; praise: boolean }
 export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short';
+/** The endless rally while it runs. */
+export interface RunView {
+  score: number; goal: number; balls: number; streak: number; mult: number;
+  /** 0..1: how far to the next multiplier. */
+  fed: number; beaten: number; broke: boolean;
+  /** Takes the place of the record for a moment. */
+  note: { id: number; text: string; tone: Tone } | null;
+  plus: { id: number; points: number; extra: string } | null;
+}
+export interface RunResult { score: number; before: number; record: boolean; returns: number; streak: number; mult: number; beaten: number; place: string; best: Best; level: Level; news: { returns: boolean; streak: boolean; mult: boolean; beaten: boolean } }
 export interface Result {
+  run: RunResult | null;
   won: boolean; mode: 'match' | 'rally' | 'lesson'; score: [number, number]; stars: number; newStars: boolean; unlocked: Rival | null; racket: Rival | null;
-  perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number; total: number; best: number; record: boolean;
+  perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number;
 }
 export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'shots' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson';
-  rival: Rival | null; score: [number, number]; server: Side | null; rally: number; best: number; lives: number; point: Side | null;
+  rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', rival: null, score: [0, 0], server: null, rally: 0, best: 0, lives: 0, point: null, call: null, banner: null, hint: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

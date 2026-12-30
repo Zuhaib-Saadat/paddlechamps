@@ -1,13 +1,13 @@
-// The five places to play. Everything that does not move is melted into one mesh per arena, so a whole arena costs about a dozen draw calls.
+// The six places to play. Everything that does not move is melted into one mesh per arena, so a whole arena costs about a dozen draw calls.
 // What the game camera sees: about 2.7 m to each side near you, 5.4 m at the far end, and at the back only the lowest 0.8 m.
 import * as THREE from 'three';
 import { Rng, clamp } from '../core/math.ts';
 import { Crowd, rows, type Fan } from './crowd.ts';
 import type { Light } from './stage.ts';
 import type { TableLook } from './table.ts';
-import { ball, box, cone, disc, drawn, merge, paint, ring, tint, tube, turned, vinyl, type V3 } from './shape.ts';
+import { ball, box, cone, disc, drawn, merge, paint, pill, ring, tint, tube, turned, vinyl, type V3 } from './shape.ts';
 
-export type ArenaName = 'hall' | 'forest' | 'disco' | 'beach' | 'champs';
+export type ArenaName = 'hall' | 'forest' | 'disco' | 'beach' | 'champs' | 'orbit';
 type G = THREE.BufferGeometry;
 type C2 = CanvasRenderingContext2D;
 
@@ -17,6 +17,8 @@ export interface Arena {
   update(dt: number, ballX: number, ballZ: number, tension: number, beat: number): void;
   cheer(k: number): void;
   score(a: number, b: number): void;
+  /** Evening: lamps on, sunbeams off. The light itself comes from places.ts. */
+  dusk(on: boolean): void;
   dispose(): void;
 }
 
@@ -28,6 +30,8 @@ class Build {
   solid: G[] = [];
   crowd: Crowd | null = null;
   moving: ((dt: number, t: number, tension: number, beat: number) => void)[] = [];
+  /** Only there by day, or only in the evening. */
+  day: THREE.Object3D[] = []; night: THREE.Object3D[] = []; dusky: ((on: boolean) => void)[] = [];
   private junk: { dispose(): void }[] = [];
   add(...g: G[]) { this.solid.push(...g); }
   keep<T extends { dispose(): void }>(x: T): T { this.junk.push(x); return x; }
@@ -41,16 +45,23 @@ class Build {
   decal(w: number, d: number, at: V3, map: THREE.Texture, o: { opacity?: number; add?: boolean } = {}) {
     this.keep(map); return this.mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: o.opacity ?? 1, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { at, receive: false, order: 1 });
   }
+  /** Lamps for the evening: glowing bulbs, and the light they throw on the floor. */
+  lamps(at: V3[], color: string, pool: number, o: { r?: number; strength?: number } = {}) {
+    const bulbs = this.mesh(merge(at.map(p => paint(ball(o.r ?? 0.06, 10, 8), '#ffffff', p))), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6) }), { receive: false });
+    const glow = this.keep(drawn(128, 128, (c, W) => { const g = c.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); }));
+    const pools = this.mesh(merge(at.map(p => new THREE.PlaneGeometry(pool, pool).rotateX(-Math.PI / 2).translate(p[0], 0.024, p[2]))), new THREE.MeshBasicMaterial({ map: glow, color, transparent: true, depthWrite: false, opacity: o.strength ?? 0.5, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { receive: false, order: 1 });
+    this.night.push(bulbs, pools); return bulbs;
+  }
   seat(fans: Fan[], colors: string[], critters = false) { this.crowd = new Crowd(fans, { colors, critters }); this.root.add(this.crowd.root); }
 
   done(o: Pick<Arena, 'name' | 'title' | 'light' | 'table' | 'dust'> & { umpire: { shirt: string; hat?: string; critter?: boolean } }): Arena {
     const board = umpire(this, o.umpire);
     if (this.solid.length) { const m = this.mesh(merge(this.solid), vinyl({ roughness: 0.72, rim: 0.16 }), { cast: true }); m.frustumCulled = false; }
-    let t = 0; const { crowd, moving, junk, root } = this;
+    let t = 0; const { crowd, moving, junk, root, day, night, dusky } = this, dusk = (on: boolean) => { for (const m of day) m.visible = !on; for (const m of night) m.visible = on; for (const f of dusky) f(on); }; dusk(false);
     return {
       ...o, root,
       update(dt, bx, bz, tension, beat) { t += dt; crowd?.update(dt, bx, bz, tension); board.look(dt, bx, bz); for (const f of moving) f(dt, t, tension, beat); },
-      cheer(k) { crowd?.cheer(k); }, score: board.score,
+      cheer(k) { crowd?.cheer(k); }, score: board.score, dusk,
       dispose() { crowd?.dispose(); for (const j of junk) j.dispose(); root.removeFromParent(); },
     };
   }
@@ -111,9 +122,10 @@ function hall(): Arena {
   b.decal(9.6, 9.6, [0, 0.003, -0.6], drawn(1024, 1024, (c, W) => { // the lines of all the other sports played here
     const m = W / 9.6; c.translate(W / 2, W / 2); c.lineWidth = 0.05 * m; c.strokeStyle = 'rgba(38,92,170,.5)'; c.beginPath(); c.arc(0, 0, 3.9 * m, 0, 7); c.stroke(); c.strokeStyle = 'rgba(255,248,230,.62)'; c.strokeRect(-2.75 * m, -4.3 * m, 5.5 * m, 9 * m); c.strokeStyle = 'rgba(190,56,46,.42)'; c.beginPath(); c.moveTo(-4.8 * m, -2.2 * m); c.lineTo(4.8 * m, -2.2 * m); c.stroke();
   }));
-  b.decal(9, 8, [0.3, 0.005, -0.8], drawn(512, 512, (c, W, H) => { // sun through the windows
+  b.lamps([[-2.75, 1.0, -3.1], [2.75, 1.0, -3.1], [-2.75, 1.0, -0.9], [2.75, 1.0, -0.9], [-2.75, 1.0, 1.3], [2.75, 1.0, 1.3], [-1.4, 0.95, 3.6], [1.4, 0.95, 3.6]], '#ffb45a', 3.4, { r: 0.075, strength: 0.42 });
+  const beams = b.decal(9, 8, [0.3, 0.005, -0.8], drawn(512, 512, (c, W, H) => { // sun through the windows
     c.filter = 'blur(5px)'; c.fillStyle = '#ffe2a6'; for (let i = 0; i < 3; i++) for (let u = 0; u < 2; u++) for (let v = 0; v < 3; v++) { const x = 40 + i * 165 + u * 52 + v * 14, y = 60 + v * 122; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 44, y); c.lineTo(x + 58, y + 110); c.lineTo(x + 14, y + 110); c.fill(); } void W; void H;
-  }), { opacity: 0.2, add: true });
+  }), { opacity: 0.2, add: true }); b.day.push(beams);
   panels(b, { color: '#1f5f57', ink: '#f6ead0', h: 0.42 });
   // Stage front with a red curtain, benches, tea table.
   b.add(paint(box(12, 0.8, 0.12, 0.02), '#8d5a35', [0, 0.4, -5.0]), paint(box(12, 0.06, 0.8, 0.02), '#a86e42', [0, 0.82, -5.3])); for (let i = -18; i <= 18; i++) b.add(paint(tube(0.17, 0.19, 1.1, 10), i % 2 ? '#b8323a' : '#a62a33', [i * 0.33, 1.38, -5.55]));
@@ -157,6 +169,10 @@ function forest(): Arena {
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = s * k.range(3.3, 6), z = k.range(-5, 1.6), r = k.range(0.1, 0.26); b.add(tint(paint(ball(r, 9, 7), k.pick(['#4a9448', '#6db35a', '#8a93a0']), [x, r * 0.35, z], [1, 0.8, 1]), (_x, y) => 0.8 + y)); }
   const leaves = b.decal(11, 11, [0, 0.016, -0.8], drawn(512, 512, (c, W, H) => { c.filter = 'blur(7px)'; speckle(c, W, H, 70, ['rgba(20,40,50,.5)'], 14, 44, 21); }), { opacity: 0.55 });
   b.moving.push((_dt, t) => { leaves.position.x = Math.sin(t * 0.5) * 0.09; leaves.position.z = -0.8 + Math.sin(t * 0.37) * 0.07; });
+  // Night: lanterns on the posts, fireflies over the deck.
+  b.lamps([[-X, 0.7, BACK + 0.1], [X, 0.7, BACK + 0.1], [-X, 0.7, BACK + 1.9], [X, 0.7, BACK + 1.9], [-X, 0.7, BACK + 3.7], [X, 0.7, BACK + 3.7], [-X, 0.7, BACK + 5.5], [X, 0.7, BACK + 5.5]], '#ffcf6b', 2.6, { r: 0.085, strength: 0.55 }); b.day.push(leaves);
+  const flies = [0, 1, 2].map(i => { const m = b.mesh(merge(Array.from({ length: 9 }, (_, q) => paint(ball(0.018, 6, 5), '#ffffff', [k.range(-2.7, 2.7), k.range(0.15, 0.6), k.range(-3, 3.8) + q * 0]))), new THREE.MeshBasicMaterial({ color: new THREE.Color('#d9ff7a').multiplyScalar(1.4), transparent: true }), { receive: false }); b.night.push(m); return { m, i }; });
+  b.moving.push((_dt, t) => { for (const { m, i } of flies) { m.position.set(Math.sin(t * 0.5 + i * 2) * 0.35, Math.sin(t * 0.8 + i) * 0.12, Math.cos(t * 0.4 + i * 3) * 0.35); (m.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.7 + i * 2.1)); } });
   b.seat(fans, ['#8a5a3a'], true);
   return b.done({ name: 'forest', title: 'Forest Deck', dust: '#d8c3a3', umpire: { shirt: '#6d4a34', critter: true }, table: { top: '#1d8a6b', line: '#ffffff', frame: '#7a5136', leg: '#5a3a26', net: '#ffffff' }, light: { sun: '#fff0c4', sunPower: 2.8, from: [-3.0, 7, 2.6], sky: '#d6f0ff', ground: '#5f8a4a', fill: 0.9, back: '#3d6b45' } });
 }
@@ -203,12 +219,12 @@ function disco(): Arena {
 function beach(): Arena {
   const b = new Build(), sand = drawn(1024, 1024, (c, W, H) => { c.fillStyle = '#efcf95'; c.fillRect(0, 0, W, H); speckle(c, W, H, 200, ['rgba(226,184,120,.35)', 'rgba(255,232,186,.4)'], 20, 90, 6); c.strokeStyle = 'rgba(205,160,98,.25)'; c.lineWidth = 5; for (let y = 10; y < H; y += 34) { c.beginPath(); for (let x = 0; x <= W; x += 32) c.lineTo(x, y + Math.sin(x * 0.0245 + y) * 9); c.stroke(); } speckle(c, W, H, 420, ['rgba(160,118,70,.35)', 'rgba(255,248,226,.8)'], 1.5, 3, 2); }, { repeat: [2, 2] });
   b.ground(20, 18, sand, { rough: 0.95, y: -0.02 });
-  const u = { t: { value: 0 } };
-  const sea = b.mesh(new THREE.PlaneGeometry(24, 9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: u, vertexShader: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `uniform float t; varying vec3 at;
+  const u = { t: { value: 0 }, dye: { value: new THREE.Color('#ffffff') } }; b.dusky.push(on => u.dye.value.set(on ? '#ff9d8a' : '#ffffff'));
+  const sea = b.mesh(new THREE.PlaneGeometry(24, 9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, uniforms: u, vertexShader: 'varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `uniform float t; uniform vec3 dye; varying vec3 at;
     float n(vec2 p) { return sin(p.x * 1.7 + sin(p.y * 1.3 + t * .4)) * sin(p.y * 2.1 + sin(p.x * 1.1 - t * .5)); }
     void main() { float shore = -4.15 + .22 * sin(at.x * .8) + .1 * sin(at.x * 2.1 + t * .3) + .2 * sin(t * .9), d = shore - at.z; if (d < 0.) discard;
       vec3 c = mix(vec3(.5, .9, .86), vec3(.1, .56, .8), smoothstep(0., 2.6, d)); float w = n(at.xz * 2.2) * .5 + .5; c += vec3(.16) * smoothstep(.82, .95, w);
-      float foam = smoothstep(.17, .1, d) + smoothstep(.09, .02, abs(d - .52 - .16 * sin(t * .9 + at.x))) * .7; c = mix(c, vec3(1.), clamp(foam, 0., 1.)); gl_FragColor = vec4(c, mix(.55, .96, smoothstep(0., .5, d)));
+      float foam = smoothstep(.17, .1, d) + smoothstep(.09, .02, abs(d - .52 - .16 * sin(t * .9 + at.x))) * .7; c = mix(c, vec3(1.), clamp(foam, 0., 1.)); gl_FragColor = vec4(c * dye, mix(.55, .96, smoothstep(0., .5, d)));
       #include <colorspace_fragment>
     }` }), { at: [0, 0.012, -7], receive: false }); sea.renderOrder = 1;
   b.moving.push((_dt, t) => { u.t.value = t; });
@@ -222,6 +238,7 @@ function beach(): Arena {
   parasol(-4.35, -2.6, 0.95, '#ff6b5e', '#fff6e8', 1.0); parasol(4.45, -2.3, 1.0, '#2fc6c0', '#fff6e8', 1.0); parasol(-4.6, -0.2, 0.85, '#ffd23e', '#fff6e8', 0.95); parasol(4.8, 0.1, 0.9, '#4aa8ff', '#fff6e8', 0.95);
   const towel = (x: number, z: number, a: string, c: string, turn: number) => { for (let i = 0; i < 6; i++) b.add(paint(box(0.62, 0.02, 0.2, 0.004), i % 2 ? a : c, [x + Math.sin(turn) * (i - 2.5) * 0.2, 0.012, z + Math.cos(turn) * (i - 2.5) * 0.2], 1, [0, turn, 0])); };
   towel(-3.75, -3.35, '#4aa8ff', '#ffffff', 0.3); towel(3.7, -3.3, '#ff6b5e', '#ffe9b8', -0.35);
+  b.lamps([0, 1, 2, 3].flatMap(i => [-X, X].map(x => [x, 0.72, BACK + 0.35 + i * 1.72] as V3)), '#ffb066', 2.2, { r: 0.07, strength: 0.4 });
   // Brick's sandcastle, laid in proper brickwork.
   const S: V3 = [2.35, 0, -2.75]; const sandy = (y: number) => new THREE.Color('#e2b46f').multiplyScalar(0.9 + 0.12 * Math.sin(y * 91)); for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) for (const [dx, dz, turn] of [[(i - 2.5 + (r % 2) * 0.5) * 0.115, 0.3, 0], [0.34, (i - 2.5 + (r % 2) * 0.5) * 0.11, Math.PI / 2], [-0.34, (i - 2.5 + (r % 2) * 0.5) * 0.11, Math.PI / 2]] as const) b.add(paint(box(0.106, 0.052, 0.07, 0.008, 1), sandy(r * 3 + i), [S[0] + dx, 0.03 + r * 0.058, S[2] + dz], 1, [0, turn, 0]));
   for (const [dx, dz] of [[-0.34, 0.3], [0.34, 0.3], [0, -0.05]] as const) b.add(paint(tube(0.11, 0.13, dz < 0 ? 0.52 : 0.38, 12), '#e8bd7c', [S[0] + dx, dz < 0 ? 0.26 : 0.19, S[2] + dz]), paint(cone(0.13, 0.15, 12), '#d99a55', [S[0] + dx, dz < 0 ? 0.59 : 0.45, S[2] + dz])); b.add(paint(tube(0.008, 0.008, 0.24, 6), '#ffffff', [S[0], 0.74, S[2] - 0.05]), paint(box(0.13, 0.08, 0.008, 0), '#ff6b5e', [S[0] + 0.07, 0.82, S[2] - 0.05]));
@@ -260,6 +277,38 @@ function champs(): Arena {
   return b.done({ name: 'champs', title: 'The Ponger Dome', dust: '#ffd3da', umpire: { shirt: '#20242f' }, table: { top: '#1c5fd6', line: '#ffffff', frame: '#15357e', leg: '#e8ecf6', net: '#ffffff' }, light: { sun: '#ffffff', sunPower: 2.8, from: [-2.4, 7.6, 2.4], sky: '#cdd6ff', ground: '#8a3a56', fill: 0.85, back: '#0e1230' } });
 }
 
-const MAKE: Record<ArenaName, () => Arena> = { hall, forest, disco, beach, champs };
+// ---- 6. Orbit Station: only in the endless rally, for those who get past the Dome. Windows in the floor, the Earth below ---------
+
+function orbit(): Arena {
+  const b = new Build(), W = 13, D = 13;
+  // The windows are holes in the floor, so that the Earth really moves when the camera does.
+  const holes: [number, number, number][] = [[-1.75, 3.35, 0.72], [0, 3.75, 0.72], [1.75, 3.35, 0.72], [-2.05, 1.35, 0.5], [2.05, 1.35, 0.5], [-2.0, -0.6, 0.42], [2.0, -0.6, 0.42], [-1.5, -2.75, 0.36], [1.5, -2.75, 0.36], [0, -2.95, 0.26]];
+  const deck = drawn(1300, 1300, (c, w) => {
+    const m = w / W, at = (x: number, z: number) => [(x + W / 2) * m, (z + D / 2) * m] as const, r = rand(15); c.fillStyle = '#7886b4'; c.fillRect(0, 0, w, w);
+    for (let x = 0; x < 13; x++) for (let z = 0; z < 13; z++) { const k = r.next(); c.fillStyle = k < 0.5 ? '#8593c0' : k < 0.85 ? '#7785b4' : '#6a78a8'; c.beginPath(); c.roundRect(x * m + 3, z * m + 3, m - 6, m - 6, 9); c.fill(); c.fillStyle = 'rgba(40,52,96,.3)'; for (const [p, q] of [[12, 12], [m - 12, 12], [12, m - 12], [m - 12, m - 12]] as const) { c.beginPath(); c.arc(x * m + p, z * m + q, 2.6, 0, 7); c.fill(); } }
+    c.strokeStyle = '#ff8a3c'; c.lineWidth = 7; const [ax, az] = at(-2.75, -3.05), [bx, bz] = at(2.75, 4.6); c.beginPath(); c.roundRect(ax, az, bx - ax, bz - az, 60); c.stroke();
+    for (const [x, z, R] of holes) { const [p, q] = at(x, z); c.fillStyle = '#5a679a'; c.beginPath(); c.arc(p, q, (R + 0.09) * m, 0, 7); c.fill(); c.strokeStyle = '#e8edfb'; c.lineWidth = 5; c.beginPath(); c.arc(p, q, (R + 0.045) * m, 0, 7); c.stroke(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(p, q, R * m, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; }
+  });
+  b.keep(deck); b.mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: deck, roughness: 0.45, alphaTest: 0.5 }));
+  const glass = b.mesh(merge(holes.map(([x, z, R]) => paint(disc(R, 32), '#9fd0ff', [x, -0.012, z]))), new THREE.MeshStandardMaterial({ color: '#8fc4ff', transparent: true, opacity: 0.14, roughness: 0.08, depthWrite: false }), { order: 2 }); glass.castShadow = false;
+  const stars = b.keep(drawn(1024, 1024, (c, w, h) => { c.fillStyle = '#070b22'; c.fillRect(0, 0, w, h); speckle(c, w, h, 26, ['rgba(110,80,200,.09)', 'rgba(60,120,220,.09)'], 60, 170, 4); speckle(c, w, h, 700, ['#ffffff', '#bfd4ff', '#ffe2b8'], 0.8, 2.6, 6); }, { repeat: [2, 2] }));
+  b.mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: stars }), { at: [0, -16, -6], receive: false });
+  const land = b.keep(drawn(1024, 512, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#e9f4ff'); g.addColorStop(0.14, '#2f86d8'); g.addColorStop(0.5, '#2a9be0'); g.addColorStop(0.86, '#2f86d8'); g.addColorStop(1, '#e9f4ff'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const r = rand(22); for (let i = 0; i < 44; i++) { const x = r.next() * w, y = h * r.range(0.12, 0.88), col = r.pick(['#4fae5c', '#6fbf62', '#d2ba70', '#3f9a58']); for (let q = 0; q < 12; q++) { c.fillStyle = q > 8 ? '#8fce74' : col; c.beginPath(); c.ellipse(x + r.range(-34, 34), y + r.range(-24, 24), r.range(6, 22), r.range(4, 15), r.next() * 3, 0, 7); c.fill(); } }
+    c.filter = 'blur(1.5px)'; for (let i = 0; i < 130; i++) { c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.ellipse(r.next() * w, h * r.range(0.08, 0.92), r.range(8, 34), r.range(2, 6), r.range(-0.3, 0.3), 0, 7); c.fill(); }
+  }));
+  const earth = b.mesh(new THREE.SphereGeometry(5.6, 48, 32), new THREE.MeshBasicMaterial({ map: land, color: '#c2d0ee' }), { at: [1.6, -9.6, -1.0], receive: false }); earth.rotation.z = 0.35;
+  b.mesh(new THREE.SphereGeometry(5.95, 32, 20), new THREE.MeshBasicMaterial({ color: '#5fb4ff', transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }), { at: [1.6, -9.6, -1.0], receive: false });
+  panels(b, { color: '#222c5e', ink: '#7fe9ff', edge: '#ff8a3c', h: 0.42, glow: true });
+  // Consoles, a solar wing on each side, tanks, a satellite, a toolbox that has floated away.
+  for (const s of [-1, 1]) { b.add(paint(box(0.7, 0.62, 0.55, 0.08), '#e9edf8', [s * 2.45, 0.31, -2.95]), paint(box(0.56, 0.05, 0.36, 0.02), '#25305f', [s * 2.45, 0.63, -2.92])); for (let i = 0; i < 6; i++) b.add(paint(ball(0.026, 8, 6), ['#ff5f5f', '#ffd23e', '#5dffa0'][i % 3]!, [s * 2.45 + (i % 3 - 1) * 0.14, 0.665, -3.0 + (i > 2 ? 0.14 : 0)])); for (let i = 0; i < 4; i++) b.add(paint(box(0.86, 0.03, 0.62, 0.01), i % 2 ? '#2b4fb8' : '#3560cf', [s * 5.4, 0.5, -3.4 + i * 0.7], 1, [0, 0, s * 0.35]), paint(tube(0.03, 0.03, 0.5, 8), '#cdd6ee', [s * 5.4, 0.25, -3.4 + i * 0.7])); for (const z of [-4.3, 2.2]) b.add(paint(pill(0.24, 0.5, 14), '#f3f5fc', [s * 4.8, 0.5, z]), paint(tube(0.245, 0.245, 0.1, 18), '#ff8a3c', [s * 4.8, 0.5, z])); }
+  const sat = b.mesh(merge([paint(box(0.26, 0.26, 0.26, 0.04), '#ffd23e'), ...[-1, 1].flatMap(s => [paint(box(0.42, 0.02, 0.24, 0.006), '#3560cf', [s * 0.4, 0, 0]), paint(tube(0.012, 0.012, 0.2, 6), '#cdd6ee', [s * 0.17, 0, 0], 1, [0, 0, Math.PI / 2])]), paint(cone(0.1, 0.08, 16), '#f3f5fc', [0, 0.17, 0], 1, [Math.PI, 0, 0])]), vinyl({ rim: 0.4 }), { cast: true });
+  b.moving.push((_dt, t) => { earth.rotation.y = t * 0.035; sat.position.set(Math.sin(t * 0.16) * 2.2, 0.85 + Math.sin(t * 0.7) * 0.06, -4.6); sat.rotation.set(0.3, t * 0.4, 0.2); });
+  b.seat([...rows({ x: 3.55, z: 0, along: 'z', from: -2.7, to: 1.1, gap: 0.6, rows: 2, back: 0.68, rise: 0.1, miss: 0.14 }), ...rows({ x: -3.55, z: 0, along: 'z', from: -2.7, to: 1.1, gap: 0.6, rows: 2, back: -0.68, rise: 0.1, miss: 0.14 }), ...rows({ x: 0, z: -3.9, along: 'x', from: -2.0, to: 2.0, gap: 0.62, rows: 1, back: 0, rise: 0, miss: 0.1 })], ['#f3f5fc', '#ff8a3c', '#e4e9f7', '#7fc8ff', '#ffffff']);
+  return b.done({ name: 'orbit', title: 'Orbit Station', dust: '#dfe8ff', umpire: { shirt: '#ff8a3c', hat: '#f3f5fc' }, table: { top: '#23307f', line: '#ffffff', frame: '#e9edf8', leg: '#8b97bd', net: '#ffffff', glow: '#5fd9ff' }, light: { sun: '#fff6ea', sunPower: 2.7, from: [-3.2, 6.6, 2.2], sky: '#bcd4ff', ground: '#4a5ea8', fill: 0.9, back: '#070b22' } });
+}
+
+const MAKE: Record<ArenaName, () => Arena> = { hall, forest, disco, beach, champs, orbit };
 export const makeArena = (name: ArenaName): Arena => MAKE[name]();
-export const ARENAS: Record<ArenaName, string> = { hall: 'Village Hall', forest: 'Forest Deck', disco: 'Rooftop Disco', beach: 'Pier Beach', champs: 'The Ponger Dome' };
+export const ARENAS: Record<ArenaName, string> = { hall: 'Village Hall', forest: 'Forest Deck', disco: 'Rooftop Disco', beach: 'Pier Beach', champs: 'The Ponger Dome', orbit: 'Orbit Station' };

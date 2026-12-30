@@ -55,10 +55,14 @@ export type GameEvent =
   | { type: 'floor'; x: number; z: number; speed: number }
   | { type: 'net'; x: number; y: number; cord: boolean; speed: number }
   | { type: 'let' }
+  /** Endless rally: the beaten opponent's ball goes up in the air, to be met by the next one at time t. */
+  | { type: 'relay'; side: Side; t: number }
+  /** The next opponent runs in. From here on `side` is somebody else. */
+  | { type: 'enter'; side: Side }
   | { type: 'point'; winner: Side; why: PointWhy; rally: number; by: ShotKind | null; score: [number, number] }
   | { type: 'over'; winner: Side; score: [number, number] };
 
-export type Phase = 'serve' | 'rally' | 'point' | 'over';
+export type Phase = 'serve' | 'rally' | 'relay' | 'point' | 'over';
 
 export const TOSS = { up: 2.3, y: 0.98, best: 0.7, z: 0.4, x: 0.05 } as const;
 /** From this many seconds before contact on, the best moment no longer moves with the player's feet: whoever trusts the ring must be able to rely on it. */
@@ -66,7 +70,10 @@ export const LOCK = 0.34;
 /** Seconds between the end of a point and the next serve. */
 export const BREAK = 1.9;
 
-export interface MatchOptions { first?: Side; to?: number; help?: [Partial<Help>, Partial<Help>]; hands?: [1 | -1, 1 | -1]; endless?: boolean; /** For lessons: always the same side serves. */ server?: Side }
+/** The handover in the endless rally, in seconds after the winning shot: the ball rolls out, goes up, the next opponent runs in and plays it. */
+export const RELAY = { up: 0.5, enter: 0.8, hit: 1.75, rest: 1.5 } as const;
+
+export interface MatchOptions { /** Endless rally: whoever stands on side 1 is replaced when they lose a point, and the same ball is played on. */ relay?: boolean; first?: Side; to?: number; help?: [Partial<Help>, Partial<Help>]; hands?: [1 | -1, 1 | -1]; endless?: boolean; /** For lessons: always the same side serves. */ server?: Side }
 
 export class Match {
   t = 0;
@@ -87,6 +94,7 @@ export class Match {
   readyT = 0;
   readonly to: number;
   readonly endless: boolean;
+  readonly relay: boolean;
   /** Set for lessons: this side always serves. */
   onlyServer: Side | null;
   /** Online: this side is played on another phone. Its hits, and the fate of every ball that flies to it, are decided there. */
@@ -102,9 +110,10 @@ export class Match {
   private pointT = 0;
   private spinIn: { top: number; side: number; speed: number } = { top: 0, side: 0, speed: 0 };
   private queued: Stroke | null = null;
+  private pass: { vx: number; vy: number; vz: number; entered: boolean } | null = null;
 
   constructor(o: MatchOptions = {}) {
-    this.onlyServer = o.server ?? null; this.server = o.server ?? o.first ?? 0; this.to = o.to ?? 7; this.endless = !!o.endless;
+    this.onlyServer = o.server ?? null; this.server = o.server ?? o.first ?? 0; this.to = o.to ?? 7; this.relay = !!o.relay; this.endless = !!o.endless || this.relay;
     const make = (side: Side): Player => ({
       side, hand: o.hands?.[side] ?? 1, x: 0, z: COURT.zReady, vx: 0, vz: 0, wantX: 0, wantZ: COURT.zReady,
       winding: false, windAt: 0, charge: 0, swing: null, help: plainHelp(o.help?.[side]),
@@ -206,15 +215,17 @@ export class Match {
     this.t += STEP;
     for (const p of this.players) this.walk(p);
     if (this.phase === 'serve') this.stepServe();
+    else if (this.phase === 'relay') this.stepRelay();
     else {
       for (const p of this.players) this.stepSwing(p);
       const touch = stepBall(this.ball, this.elsewhere ? STEP * this.away : STEP);
       if (touch) this.touched(touch);
       if (this.phase === 'rally') this.expect();
     }
-    if (this.phase === 'point' && this.t >= this.pointT + BREAK) this.nextServe();
+    if (this.phase === 'point' && this.t >= this.pointT + this.rest) this.nextServe();
   }
 
+  private get rest() { return this.relay ? RELAY.rest : BREAK; }
   /** The ball flies to somebody on another phone. */
   private get elsewhere() { return this.remote !== null && this.receiver === this.remote; }
 
@@ -241,7 +252,7 @@ export class Match {
     if (p.z < COURT.zNear) { p.z = COURT.zNear; p.vz = Math.max(0, p.vz); }
   }
   legsOf: [number, number] = [BODY.speed, BODY.speed];
-  private legs(p: Player) { return this.legsOf[p.side]; }
+  private legs(p: Player) { return this.phase === 'relay' ? BODY.speed : this.legsOf[p.side]; }
 
   // ---- hitting ---------------------------------------------------------------------------------------------------
 
@@ -373,6 +384,41 @@ export class Match {
     this.after(p.side, 'serve', { top, side });
   }
 
+  // ---- the handover ----------------------------------------------------------------------------------------------
+
+  /** The rally never stops: the winning ball bounces on, goes up in a high arc, and the next opponent, just running in, plays it back. */
+  private stepRelay() {
+    const since = this.t - this.pointT, b = this.ball, p = this.players[1], hitT = this.pointT + RELAY.hit;
+    if (!this.pass) {
+      const touch = stepBall(b, STEP); if (touch) this.touched(touch);
+      if (since < RELAY.up) return;
+      const time = RELAY.hit - since, x = clamp(b.x * 0.4, -0.45, 0.45), y = 1.05, z = -(COURT.zReady - BODY.front);
+      this.pass = { vx: (x - b.x) / time, vy: (y - b.y) / time + BALL.g * time / 2, vz: (z - b.z) / time, entered: false }; b.top = b.side = 0;
+      this.incoming[1] = { t: hitT, x: -x, y, z: -z, speed: 3, stretch: 0, reach: true, high: false, bounceT: this.t, bounceX: -x, bounceZ: -z };
+      this.emit({ type: 'relay', side: 1, t: hitT });
+    }
+    const go = this.pass; b.x += go.vx * STEP; b.y += go.vy * STEP - BALL.g / 2 * STEP * STEP; b.z += go.vz * STEP; go.vy -= BALL.g * STEP; b.vx = go.vx; b.vy = go.vy; b.vz = go.vz;
+    const inc = this.incoming[1]!;
+    if (!go.entered && since >= RELAY.enter) {
+      go.entered = true; Object.assign(p, { x: b.x > 0 ? 1.35 : -1.35, z: COURT.zFar, vx: 0, vz: 0, swing: null, winding: false, charge: 0 });
+      this.emit({ type: 'enter', side: 1 });
+    }
+    if (!go.entered) return;
+    this.move(1, inc.x - p.hand * BODY.fore, inc.z + BODY.front);
+    if (!p.swing && this.t >= hitT - LEAD) {
+      // A friendly first ball, to where you stand.
+      const stroke: Stroke = { kind: 'swipe', aim: clamp(this.players[0].x / -TABLE.halfW, -0.6, 0.6), up: true, pace: 0.3, curve: 0, charge: 0 }, w = windows(stroke, 0, 1);
+      p.swing = { at: this.t, contact: hitT, until: hitT + 0.28, stroke, w, e: w.perfect * 1.05, shot: 'drive', done: false, miss: null, from: null, meet: null, hitAt: 0 };
+      this.emit({ type: 'swing', side: 1, shot: 'drive', charge: 0 });
+    }
+    if (this.t < hitT) return;
+    const sw = p.swing!; sw.done = true; sw.hitAt = this.t; sw.from = this.own(1, b); sw.meet = { y: b.y, z: sw.from.z, speed: 3, top: 0, side: 0, stretch: 0, across: 1 };
+    this.pass = null; this.phase = 'rally'; this.serving = false; this.servedOwn = true; this.rally = 1;
+    const r = this.launch(b, 1, sw);
+    this.emit({ type: 'hit', side: 1, shot: r.plan.kind, grade: r.grade, e: sw.e, x: b.x, y: b.y, z: b.z, speed: Math.sqrt(r.vx ** 2 + r.vz ** 2), top: r.top, bend: r.side, charge: 0, stretch: 0, rally: 1 });
+    this.after(1, r.plan.kind, { top: r.top, side: r.side });
+  }
+
   // ---- the rules -------------------------------------------------------------------------------------------------
 
   private touched(touch: Touch) {
@@ -396,7 +442,7 @@ export class Match {
     if (++this.bounced === 2) this.point(h, this.wonBy());
   }
   private replay = false;
-  private let() { this.emit({ type: 'let' }); this.phase = 'point'; this.pointT = this.t - BREAK + 1.1; this.replay = true; this.path = null; this.incoming = [null, null]; }
+  private let() { this.emit({ type: 'let' }); this.phase = 'point'; this.pointT = this.t - this.rest + 1.1; this.replay = true; this.path = null; this.incoming = [null, null]; }
 
   // ---- what the other phone says -----------------------------------------------------------------------------------
 
@@ -424,7 +470,7 @@ export class Match {
   }
 
   /** Stops the rally without a point and begins with the next serve. For lessons. */
-  again() { if (this.phase === 'over') return; this.phase = 'point'; this.pointT = this.t - BREAK; this.replay = true; this.path = null; this.incoming = [null, null]; }
+  again() { if (this.phase === 'over') return; this.phase = 'point'; this.pointT = this.t - this.rest; this.replay = true; this.path = null; this.incoming = [null, null]; }
 
   private wonBy(): PointWhy {
     const sw = this.players[other(this.hitter!)].swing;
@@ -438,6 +484,7 @@ export class Match {
     this.score[winner]++;
     this.emit({ type: 'point', winner, why, rally: this.rally, by: winner === this.hitter ? this.lastShot : null, score: [this.score[0], this.score[1]] });
     const a = this.score[winner], b = this.score[other(winner)];
+    if (this.relay && winner === 0) { this.phase = 'relay'; this.pass = null; }
     if (!this.endless && a >= this.to && a - b >= 2) { this.phase = 'over'; this.emit({ type: 'over', winner, score: [this.score[0], this.score[1]] }); }
   }
 

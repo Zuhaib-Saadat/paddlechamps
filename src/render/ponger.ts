@@ -98,7 +98,7 @@ export class Ponger {
   private swingAt = -1;
   private side: 1 | -1 = 1;
   /** Steps, lunges and dives. */
-  readonly legs = new Footwork();
+  legs = new Footwork();
   /** Seconds since the last ball was met: until then the arms belong to the ball, afterwards to the body. */
   private free = 9;
   private gaze = { yaw: 0, pitch: 0 };
@@ -169,6 +169,8 @@ export class Ponger {
     this.capeRest = (geo.attributes.position!.array as Float32Array).slice();
   }
 
+  /** Comes back after a while: nothing of the last time is left. */
+  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.swingAt = -1; this.free = 9; this.headSize = 1; this.root.scale.setScalar(this.look.tall); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
   /** Something happened that shows on the whole body. */
   play(kind: Act, len = 1.7) { this.act = { kind, t: 0, len }; }
   feel(m: Mood, secs = 0.6) { this.mood = m; this.moodFor = secs; }

@@ -8,6 +8,7 @@ import { Table } from '../src/render/table.ts';
 import { RIVALS } from '../src/roster.ts';
 import { loadFonts } from '../src/app/fonts.ts';
 import { makeArena, type ArenaName } from '../src/render/arenas.ts';
+import { PLACES, type PlaceId } from '../src/render/places.ts';
 import { BallView } from '../src/render/ballview.ts';
 import { Cue } from '../src/render/cue.ts';
 
@@ -26,7 +27,7 @@ const all: { p: Ponger; s: Scene }[] = [];
 const put = (look: Look, x: number, z: number, turn = Math.PI, o: Partial<Scene> = {}, hand: 1 | -1 = 1) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; const p = new Ponger(look, hand); g.add(p.root); stage.scene.add(g); all.push({ p, s: still(o) }); return p; };
 
 if (view === 'arena') {
-  const a = makeArena((q.get('name') ?? 'hall') as ArenaName); stage.scene.add(a.root, new Table(a.table).root); stage.light(a.light); a.score(3, 2); a.cheer(Number(q.get('cheer') ?? 0));
+  const pl = PLACES[q.get('place') as PlaceId], a = makeArena(pl?.arena ?? (q.get('name') ?? 'hall') as ArenaName); a.dusk(!!pl?.dusk); stage.scene.add(a.root, new Table({ ...a.table, ...pl?.table }).root); stage.light({ ...a.light, ...pl?.light }); a.score(3, 2); a.cheer(Number(q.get('cheer') ?? 0));
   put(looks[0]!, 0.4, 1.95, 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI);
   const b = new BallView(), c = new Cue(); stage.scene.add(b.root, c.mesh); let t = 0;
   tick.push(dt => { t += dt; const u = Math.min(1, t / 1.4), x = -0.4 + 0.9 * u, y = 1.05 + 0.3 * Math.sin(u * 3), z = -1.5 + 2.4 * u; b.update(dt, x, y, z, Number(q.get('top') ?? 0.6), Number(q.get('side') ?? 0), 0.7, 1.8, true, stage.camera.position); c.update(dt, { x: 0.75, y: 1.05, z: 1.5, left: 0.24, window: 0.045, reach: true, high: false, held: false, off: 0 }); a.update(dt, x, z, 0.4, t * 1.9); });

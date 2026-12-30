@@ -24,7 +24,7 @@ export class Table {
       line(e, halfL * 2 - 0.012, -halfW + e / 2 + 0.006, 0), line(e, halfL * 2 - 0.012, halfW - e / 2 - 0.006, 0),
       line(halfW * 2 - 0.012, e, 0, -halfL + e / 2 + 0.006), line(halfW * 2 - 0.012, e, 0, halfL - e / 2 - 0.006), line(0.014, halfL * 2 - 0.03, 0, 0),
     ]), vinyl({ roughness: 0.5, rim: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...(look.glow ? { emissive: new THREE.Color(look.glow), emissiveIntensity: 0.9 } : {}) }));
-    lines.receiveShadow = true;
+    lines.receiveShadow = true; this.lines = lines.material; this.rest0 = { color: new THREE.Color(look.glow ?? '#000000'), k: look.glow ? 0.9 : 1 };
 
     const legs: THREE.BufferGeometry[] = [paint(box(halfW * 2 - 0.12, 0.07, halfL * 2 - 0.12, 0.02), look.frame, [0, H - 0.068, 0])];
     for (const z of [-0.88, 0.88]) {
@@ -53,6 +53,11 @@ export class Table {
     this.root.add(top, lines, frame, post, this.net, band);
   }
   private band: THREE.Mesh;
+  private lines: THREE.MeshStandardMaterial;
+  private rest0: { color: THREE.Color; k: number };
+  /** The lines light up in the colour of the multiplier. null: as they are painted. */
+  glow(color: string | null, k = 0.7) { if (color) this.lines.emissive.set(color); else this.lines.emissive.copy(this.rest0.color); this.lines.emissiveIntensity = color ? k : this.rest0.k; }
+  dispose() { this.root.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } }); this.root.removeFromParent(); }
 
   /** Hit at x with this strength (0..1), pushed away from the hitter (dir -1 or +1 along z). */
   shake(x: number, strength: number, dir: number) { this.waveX = x; this.wave = Math.min(1, 0.3 + strength) * dir; this.t = 0; }

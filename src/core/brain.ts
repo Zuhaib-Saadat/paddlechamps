@@ -66,6 +66,7 @@ export class Brain {
   step() {
     const m = this.match, me = m.players[this.side];
     if (m.phase === 'serve') return this.serve();
+    if (m.phase === 'relay') return; // somebody else is taking over
     if (m.phase !== 'rally') { m.move(this.side, this.homeX() * 0.3, this.homeZ()); return; }
     if (m.receiver !== this.side) { // I have just hit it: back to a good spot, a little to the side the answer will probably come to
       m.move(this.side, this.homeX(), this.homeZ()); this.stroke = null;

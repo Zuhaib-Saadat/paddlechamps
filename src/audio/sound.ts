@@ -2,6 +2,7 @@
 import { clamp, lerp } from '../core/math.ts';
 import type { Side } from '../core/constants.ts';
 import type { GameEvent, Match } from '../core/match.ts';
+import type { RunEvent } from '../core/run.ts';
 import type { ArenaName } from '../render/arenas.ts';
 import { Music } from './music.ts';
 
@@ -113,9 +114,22 @@ export class Sound {
         else { this.tone('triangle', 392, 370, 0.14, 0.17, { at: 0.05, wet: true }); this.tone('triangle', 330, 262, 0.3, 0.17, { at: 0.2, wet: true }); if (big) this.cheer(0.3); else this.aww(); } break;
       }
       case 'over': if (this.you === null) break; if (e.winner === this.you) { ([[0, 0], [0, 0.12], [0, 0.24], [4, 0.36], [7, 0.54], [4, 0.72], [7, 0.86], [12, 1.0]] as const).forEach(([n, at]) => { this.bell(n + 5, 0.15, 0.5 + at, 0.5); this.bell(n - 7, 0.09, 0.5 + at, 0.4); }); this.cheer(1); } else [7, 5, 3, 0].forEach((n, i) => this.tone('triangle', 330 * 2 ** (n / 12), 326 * 2 ** (n / 12), 0.3, 0.15, { at: 0.5 + i * 0.24, wet: true })); break;
+      case 'relay': this.tone('sine', 420, 1500, 0.32, 0.26, { a: 0.02, wet: true }); this.hiss('bandpass', 700, 2600, 1, 0.34, 0.3, { a: 0.08 }); break;
+      case 'enter': this.hiss('bandpass', 2400, 600, 0.7, 0.3, 0.6, { a: 0.02, wet: true }); this.tone('square', 520, 180, 0.12, 0.34, { wet: true, low: 2400 }); [0, 7, 12].forEach((n, i) => this.bell(n + 5, 0.1, 0.05 + i * 0.05, 0.5)); break;
       default: break;
     }
     void m;
+  }
+
+  /** The endless rally: points, multiplier, streaks and records. */
+  run(e: RunEvent) {
+    switch (e.type) {
+      case 'mult': if (e.up) [0, 4, 7].forEach((n, i) => this.bell(e.now + 3 + n, 0.1 + 0.006 * e.now, i * 0.045, 0.3)); else { this.tone('triangle', 520, 300, 0.22, 0.14, { at: 0.25, wet: true }); } break;
+      case 'streak': { const k = clamp(e.n / 60); SCALE.slice(0, 4 + Math.round(5 * k)).forEach((n, i) => this.bell(n + 7, 0.07 + 0.05 * k, i * 0.04, 0.3)); if (e.n >= 10) this.cheer(0.25 + 0.6 * k); break; }
+      case 'near': if (e.k < 1) [7, 12, ...(e.k > 0.8 ? [16] : [])].forEach((n, i) => this.bell(n, 0.12, i * 0.09, 0.4)); else { ([[0, 0], [4, 0.09], [7, 0.18], [12, 0.3], [7, 0.42], [12, 0.52], [16, 0.64]] as const).forEach(([n, at]) => { this.bell(n + 5, 0.16, at, 0.6); this.bell(n - 7, 0.08, at, 0.4); }); this.cheer(1); } break;
+      case 'ball': [0, 4, 7, 12, 16, 19].forEach((n, i) => this.bell(n + 7, 0.12, 0.5 + i * 0.06, 0.3)); break;
+      default: break;
+    }
   }
 
   /** The rising tone while a power shot is wound up. */
