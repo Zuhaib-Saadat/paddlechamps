@@ -35,7 +35,10 @@ Everything in the game serves these four steps.
 | Tip backward | away from the table |
 
 - **The tilt is a place, not a speed.** Turn 17 degrees and your player runs to the right edge and stays; level the phone and they return to the middle. This is quicker and more exact than steering, and coming back to the middle after each shot is what good players do anyway. A setting offers steering instead.
-- The natural grip is learned in a quarter of a second at the start and follows slow changes of posture. Small tremors (1.2 degrees) do nothing. Three sensitivities. A button recentres.
+- **Level is the middle.** Sideways is measured against gravity, so a phone held straight always means the middle, and a crooked start moves it by 3 degrees at most. Only how far the phone is tipped back is learned: in the first quarter of a second in which it is still. It follows slow changes of posture.
+- **Cars, buses, swivel chairs.** A turn about the vertical alone never steers. It only makes a lean stronger that gravity confirms, because a twist of the wrist is partly such a turn. Limits: braking hard feels like tipping the phone for a moment, and a phone held almost vertical has to be turned like a wheel.
+- **Recentre**, a button at the top left during play: everything stops for about a second, until the thumb is back and the phone still. Then exactly that position is the middle, however crooked, also after a pause and in the next match. Continuing after a pause sets the middle again too.
+- Small tremors (1.2 degrees) do nothing. Three sensitivities.
 - Works lying flat, upright, or in between. If the phone turns the page while the player steers, the picture is turned back and stays where it is.
 - **One hand does both.** A swiping thumb rocks the phone it is held by. For a fifth of a second after a swipe sets off only slow movements count, so a shot does not push the player away from the ball.
 - The table has its real length but is wider than a real one (2.1 m instead of 1.5 m): running sideways is what turning the phone is for.

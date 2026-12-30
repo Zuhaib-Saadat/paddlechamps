@@ -57,7 +57,8 @@ export class Controls {
     return 'ok';
   }
   useStick() { removeEventListener('deviceorientation', this.sense); this.sensed = 0; this.moves = matchMedia('(pointer: coarse)').matches ? 'stick' : 'keys'; this.lean.x = this.lean.y = 0; }
-  recenter() { this.tilt.recenter(); this.lean.x = this.lean.y = 0; }
+  /** asked: the player pressed the button and wants exactly this position. */
+  recenter(asked = false) { this.tilt.recenter(asked); this.lean.x = this.lean.y = 0; }
 
   private sense = (e: DeviceOrientationEvent) => {
     if (e.beta === null || e.gamma === null) return;
@@ -100,7 +101,7 @@ export class Controls {
   /** Once per picture. */
   update(dt: number, now: number) {
     this.thumb.tick(now);
-    if (this.moves === 'tilt') { this.lean.x = this.tilt.x; this.lean.y = this.tilt.y; return; }
+    if (this.moves === 'tilt') { this.tilt.tick(now); this.lean.x = this.tilt.x; this.lean.y = this.tilt.y; return; }
     if (this.moves === 'stick') { const s = this.stick, bent = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.08) / 0.92; this.lean.x = s ? bent(s.dx) : 0; this.lean.y = s ? -bent(s.dy) : 0; if (!s) return; return; }
     const k = this.keys, on = (...c: string[]) => (c.some(x => k.has(x)) ? 1 : 0), x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), go = dt * 4.5;
     this.lean.x += clamp(x - this.lean.x, -go, go); this.lean.y += clamp(y - this.lean.y, -go, go);

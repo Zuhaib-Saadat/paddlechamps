@@ -27,6 +27,7 @@ h1, h2, h3, .btn b, .flip, .banner b, .call b, .rally b { font-family: "Paytone 
 .btn.main b { font-size: calc(6 * var(--u)); }
 .btn.round { flex: none; padding: 0; width: calc(12 * var(--u)); height: calc(12 * var(--u)); min-height: 0; border-radius: 50%; font-size: calc(7 * var(--u)); line-height: 1; } .btn.round svg { width: 56%; fill: currentColor; display: block; } .btn .hole { fill: var(--blue); }
 .btn.round.small { width: calc(10.5 * var(--u)); height: calc(10.5 * var(--u)); }
+.btn.level { flex: none; display: flex; flex-direction: row; align-items: center; gap: calc(1.4 * var(--u)); padding: 0 calc(3 * var(--u)) 0 calc(2 * var(--u)); min-height: 0; height: calc(10.5 * var(--u)); border-radius: calc(5.25 * var(--u)); } .btn.level svg { width: calc(6 * var(--u)); fill: currentColor; } .btn.level b { font-size: calc(3.8 * var(--u)); }
 button:focus-visible { outline: calc(.8 * var(--u)) solid var(--gold); outline-offset: calc(.5 * var(--u)); }
 .row { display: flex; gap: calc(2.4 * var(--u)); align-items: center; } .corner { position: absolute; right: calc(3 * var(--u) + var(--sr)); top: calc(3 * var(--u) + var(--st)); display: flex; gap: calc(2 * var(--u)); }
 
@@ -125,7 +126,7 @@ dl { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.9 * var(--u)) cal
   .tour header { flex-wrap: wrap; } .rackets { width: 100%; margin: 0; min-height: calc(12 * var(--u)); justify-content: space-between; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; align-items: start; align-content: start; gap: calc(4 * var(--u)); overflow: hidden auto; touch-action: pan-y; } .card { touch-action: pan-y; }
   .versus .side { gap: calc(2.6 * var(--u)); } blockquote::after { right: auto; left: calc(8 * var(--u)); top: calc(-2.9 * var(--u)); transform: none; border: calc(1.6 * var(--u)) solid transparent; border-top: 0; border-bottom: calc(3 * var(--u)) solid var(--paper); } .tip { max-width: none; } .versus .pick { align-self: stretch; } .versus .pick button { flex: 1; min-height: calc(10.5 * var(--u)); font-size: calc(4.2 * var(--u)); }
-  .hud .corner { flex-direction: column; } .rally { top: calc(30 * var(--u) + var(--st)); right: calc(3 * var(--u) + var(--sr)); } .banner { top: 33cqh; }
+  .hud .corner { flex-direction: column; } .hud .btn.level { position: fixed; left: calc(3 * var(--u) + var(--sl)); top: calc(20 * var(--u) + var(--st)); } .rally { top: calc(30 * var(--u) + var(--st)); right: calc(3 * var(--u) + var(--sr)); } .banner { top: 33cqh; }
 
   .mult { right: calc(3 * var(--u) + var(--sr)); top: calc(26 * var(--u)); width: calc(14.5 * var(--u)); height: calc(14.5 * var(--u)); } .mult b { font-size: calc(7 * var(--u)); } .mult.top b { font-size: calc(6 * var(--u)); } .inrow { right: calc(3 * var(--u) + var(--sr)); top: calc(42 * var(--u)); width: calc(14.5 * var(--u)); } .inrow b { font-size: calc(7.6 * var(--u)); }
   .title nav .btn.hero { min-height: calc(23 * var(--u)); } .title nav .btn.hero b { font-size: calc(9.4 * var(--u)); } .title nav .row .btn { flex-basis: 0; } .title nav .row .btn b { font-size: calc(5 * var(--u)); } .runs dl { max-width: none; width: 100%; grid-template-columns: minmax(0, 1fr); } .runs dl div { font-size: calc(4.3 * var(--u)); } .total b { font-size: calc(19 * var(--u)); }

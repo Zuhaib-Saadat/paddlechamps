@@ -186,7 +186,7 @@ export class Game {
     else if (this.stop1) this.brains = [this.meet(this.stop1)];
     else { this.brains = []; this.lesson = new Lesson(); }
     this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.world.cast[1]!.play('none', 0); this.world.cast[0]!.play('none', 0);
-    this.ui.set({ screen: 'grip', zone: null, mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null });
+    this.ui.set({ screen: 'grip', centring: false, zone: null, mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null });
     this.grip(() => { if (this.lesson) this.stepIn(); });
   }
 
@@ -228,19 +228,26 @@ export class Game {
     this.ui.set({ rival: s.rival, call: null, banner: { id: this.ids++, text: s.rival.short, sub: s.n > ROUND ? 'Back, and better' : s.rival.trick, tone: 'white', who: s.rival } });
   }
 
-  /** A moment to get comfortable: however the phone is held now is "level". */
-  private grip(then: () => void) {
+  /** A moment to get comfortable, then the grip is learned. The ball waits until the phone was still, but not for ever. */
+  private grip(then: () => void, asked = false) {
     this.still = true; this.controls.playing = false; this.controls.thumb.clear();
-    this.later(850, () => this.controls.recenter());
-    this.later(1350, () => { this.still = false; this.controls.playing = true; this.ui.set({ screen: 'play' }); then(); });
+    this.later(850, () => this.controls.recenter(asked));
+    const go = (tries: number) => { if (tries > 0 && this.controls.moves === 'tilt' && !this.controls.tilt.ready) return this.later(60, () => go(tries - 1));
+      this.still = false; this.controls.playing = true; this.ui.set({ screen: 'play', centring: false }); then(); };
+    this.later(1350, () => go(15));
   }
 
   pause() { const u = this.ui.get(); if ((u.screen !== 'play' && u.screen !== 'grip') || u.panel === 'pause' || u.panel === 'second' || u.panel === 'advert') return; this.clear(); this.still = true; this.controls.playing = false; this.sound.wind(false); this.match.unwind(0); this.ui.set({ panel: 'pause' }); }
-  resume() { this.sound.click(); void goFullscreen(); void stayAwake(true); this.ui.set({ panel: null, screen: 'grip' }); this.grip(() => { if (this.match.phase === 'over') this.finish(); else if (this.lesson?.praise) this.nextStep(); }); }
+  resume() { this.sound.click(); void goFullscreen(); void stayAwake(true); this.ui.set({ panel: null, screen: 'grip', centring: false }); this.grip(() => { if (this.match.phase === 'over') this.finish(); else if (this.lesson?.praise) this.nextStep(); }); }
   quit() { if (this.run && !this.run.over && this.run.returns) this.note('quit'); this.title(); }
   panel(p: Ui['panel']) { this.sound.click('soft'); this.ui.set({ panel: p }); }
   closePanel() { this.sound.click('no'); this.ui.set({ panel: this.ui.get().screen === 'play' && this.still ? 'pause' : null }); }
-  recenter() { this.sound.click('soft'); this.controls.recenter(); this.banner('Centred', '', 'white'); }
+  /** In the middle of a rally: everything stops until the thumb is back from the button and the phone is held still. */
+  recenter() {
+    const u = this.ui.get(); if (u.screen !== 'play' || u.panel || !this.controls.playing) return;
+    this.sound.click('soft'); this.sound.wind(false); this.match.unwind(0); this.ui.set({ screen: 'grip', centring: true, banner: null });
+    this.grip(() => { this.banner('Centred', '', 'white'); this.buzz(20); }, true);
+  }
 
   // ---- the thumb ---------------------------------------------------------------------------------------------------
 
@@ -406,7 +413,7 @@ export class Game {
     this.ui.set({ panel: 'advert' }); const ads = this.run ? this.ads : PRETEND, seen = await Promise.race([ads.show(), new Promise<boolean>(ok => { this.shut = () => ok(false); })]); if (this.ui.get().panel !== 'advert') return; this.ui.set({ panel: null });
     if (!this.run) return; // it was only a look at it, from the title
     if (!seen || !this.run.second()) return this.finish();
-    this.notes.second = 'yes'; this.brains = [this.meet(this.stop1!)]; this.ui.set({ screen: 'grip', banner: null, run: this.view() }); this.grip(() => this.banner('Last ball!', 'The run goes on', 'gold'));
+    this.notes.second = 'yes'; this.brains = [this.meet(this.stop1!)]; this.ui.set({ screen: 'grip', centring: false, banner: null, run: this.view() }); this.grip(() => this.banner('Last ball!', 'The run goes on', 'gold'));
   }
 
   closeAd() { this.shut(); }

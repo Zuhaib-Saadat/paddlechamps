@@ -120,7 +120,7 @@ function Hud({ game }: P) {
     {mode === 'match' && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them">{rival?.short}{server === 1 && <Ball />}</span></div>}
     {run && <RunBoard r={run} />}
     {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}
-    <div className="corner">{u.moves === 'tilt' && <Btn kind="round small" label="Set the way I hold the phone now as level" onClick={() => game.recenter()}><Level /></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>
+    <div className="corner">{u.moves === 'tilt' && <Btn kind="level" label="Recentre: set the way I hold the phone now as the middle" onClick={() => game.recenter()}><Level /><b>Recentre</b></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>
     {rally >= 4 && mode === 'match' && <div className={`rally ${rally >= 20 ? 'hot' : rally >= 10 ? 'warm' : ''}`}><b key={rally}>{rally}</b><span>rally</span></div>}
     {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
     {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
@@ -138,8 +138,9 @@ function LessonCard({ v, game, keys }: { v: NonNullable<Ui['lesson']>; game: Gam
 }
 
 function Grip({ game }: P) {
-  const moves = useUi(game.ui, u => u.moves);
-  return <>{moves !== 'keys' && <Zone stick={moves === 'stick'} />}<div className="grip"><Move g={moves === 'keys' ? 'up' : 'turn'} /><b>Get ready</b><p>{moves === 'tilt' ? 'Hold the phone the way you like it' : moves === 'stick' ? 'Left thumb moves, right thumb hits' : 'A and D to run, drag the mouse to hit'}</p></div></>;
+  const moves = useUi(game.ui, u => u.moves), centring = useUi(game.ui, u => u.centring);
+  if (centring) return <div className="grip"><Move g="turn" /><b>Hold still</b><p>This becomes the middle</p></div>;
+  return <>{moves !== 'keys' && <Zone stick={moves === 'stick'} />}<div className="grip"><Move g={moves === 'keys' ? 'up' : 'turn'} /><b>Get ready</b><p>{moves === 'tilt' ? 'Hold the phone level, tipped back as you like it' : moves === 'stick' ? 'Left thumb moves, right thumb hits' : 'A and D to run, drag the mouse to hit'}</p></div></>;
 }
 
 // ---- after the match -------------------------------------------------------------------------------------------------
@@ -186,7 +187,7 @@ function Panel({ title, onClose, children, wide }: { title: string; onClose?: ()
   return <div className="veil"><section className={`panel ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}><header><h2>{title}</h2>{onClose && <Btn kind="round small" label="Close" onClick={onClose}>×</Btn>}</header>{children}</section></div>;
 }
 function PausePanel({ game }: P) {
-  return <Panel title="Paused"><div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn><Btn onClick={() => game.panel('shots')}><b>All shots</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn><Btn onClick={() => game.quit()}><b>Leave</b></Btn></div></Panel>;
+  return <Panel title="Paused">{game.controls.moves === 'tilt' && <p>The middle is set again when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn><Btn onClick={() => game.panel('shots')}><b>All shots</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn><Btn onClick={() => game.quit()}><b>Leave</b></Btn></div></Panel>;
 }
 function SensorPanel({ game }: P) {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

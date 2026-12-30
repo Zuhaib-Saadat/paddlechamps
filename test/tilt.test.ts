@@ -28,9 +28,11 @@ function hold(angle: number, grip: number, turns: ['x' | 'y' | 'z', number][], f
 }
 
 for (const angle of [90, 270, 0]) for (const grip of [8, 30, 50, 70, 85]) test(`steering and tipping, phone at ${grip} degrees, picture turned by ${angle}`, () => {
-  assert.ok(hold(angle, grip, [['z', -17]]).x > 0.93, 'clockwise like a wheel is right');
-  assert.ok(hold(angle, grip, [['z', 17]]).x < -0.93, 'counterclockwise is left');
-  assert.ok(hold(angle, grip, [['y', 17]]).x > 0.93, 'right side down is right');
+  // Lying flat a wheel turn, and upright a turn of one side away, is only a turn about the vertical, which a car makes too: there it may do less.
+  const wheel = grip < 20 ? 0.2 : 0.93, side = grip > 80 ? 0.12 : grip > 60 ? 0.85 : 0.93;
+  assert.ok(hold(angle, grip, [['z', -17]]).x > wheel, 'clockwise like a wheel is right');
+  assert.ok(hold(angle, grip, [['z', 17]]).x < -wheel, 'counterclockwise is left');
+  assert.ok(hold(angle, grip, [['y', 17]]).x > side, 'right side down is right');
   assert.ok(hold(angle, grip, [['x', -13]]).y > 0.93, 'top edge away is forward');
   assert.ok(hold(angle, grip, [['x', 13]]).y < -0.93, 'top edge closer is back');
   assert.ok(Math.abs(hold(angle, grip, [['z', -17]]).y) < 0.1, 'steering does not walk forward');
@@ -57,7 +59,8 @@ test('a slowly changing grip is followed, a deliberate lean is not', () => {
   for (let i = 0; i < 60 * 60; i++) T.feed(...sensor(45 + i / 180, 90, []), 90, t += 1 / 60); // 20 degrees in a minute
   assert.ok(Math.abs(T.y) < 0.35, `after a slow drift ${T.y}`);
   assert.ok(hold(90, 45, [['z', -14]], 60 * 6).x > 0.7, 'leaning for six seconds still counts');
-  assert.ok(Math.abs(hold(90, 45, [['z', -40]], 60 * 6).x) < 0.2, 'a phone that stays turned far away is a new grip');
+  assert.ok(Math.abs(hold(90, 45, [['z', -60]], 60 * 6).x) < 0.2, 'a phone that stays turned far away: the player lay down');
+  assert.ok(Math.abs(hold(90, 45, [['x', 30]], 60 * 6).y) < 0.2, 'tipped far back for seconds is a new grip');
 });
 
 test('a phone lying still that sends hardly any samples still learns its grip', () => {
@@ -82,4 +85,47 @@ test('steering during a swipe arrives a moment later, but it arrives', () => {
   const T = hold(0, 50, []); let t = 9; T.feed(...sensor(50, 0, []), 0, t); T.steady(t, 0.2);
   for (let i = 0; i < 18; i++) T.feed(...sensor(50, 0, [['z', -17]]), 0, t += 1 / 60);
   assert.ok(T.x > 0.9, String(T.x));
+});
+
+/** Feeds poses for some seconds and tells where the player was led. car: heading; wheel: degrees to the right. */
+function ride(secs: number, pose: (t: number) => { car?: number; grip?: number; wheel?: number }, T = new Tilt(), from = 0) {
+  let most = 0;
+  for (let i = 0; i < secs * 60; i++) { const t = i / 60, p = pose(t), [a, b, g] = sensor(p.grip ?? 50, 0, [['z', -(p.wheel ?? 0)]]); T.feed((a + (p.car ?? 0) + 720) % 360, b, g, 0, from + t); if (T.ready) most = Math.max(most, Math.abs(T.x), Math.abs(T.y)); }
+  return { T, most, end: from + secs };
+}
+const bend = (t: number, deg: number, secs: number) => deg * Math.min(1, t / secs);
+
+test('a car going round a bend does not steer, and steering in a bend works both ways', () => {
+  assert.ok(ride(10, t => ({ car: bend(t, 90, 5) })).most < 0.02); assert.ok(ride(16, t => ({ car: bend(t, -270, 14) })).most < 0.02);
+  for (const way of [1, -1]) for (const to of [1, -1]) {
+    const x = ride(4, t => ({ car: bend(t, 80 * way, 4), wheel: t > 3 ? 17 * to : 0 })).T.x * to; assert.ok(x > 0.9, `${way} ${to} ${x}`);
+    assert.ok(Math.abs(ride(5, t => ({ car: bend(t, 90 * way, 5), wheel: t > 2 && t < 3.5 ? 17 * to : 0 })).T.x) < 0.02, 'and lets go again');
+  }
+});
+
+test('a crooked start does not make a crooked middle, unless the player asks for it', () => {
+  assert.ok(Math.abs(ride(3, t => ({ wheel: t < 0.5 ? -15 : 0 })).T.x) < 0.2, 'held upright is close to the middle');
+  const T = new Tilt(); T.recenter(true); let r = ride(2, () => ({ wheel: -20 }), T); assert.ok(r.most < 0.01, 'asked for: exactly this');
+  T.recenter(); r = ride(2, () => ({ wheel: -20 }), T, r.end); assert.ok(r.most < 0.01, 'and still after a pause');
+  T.recenter(); r = ride(2, () => ({ wheel: 0 }), T, r.end); assert.ok(r.most < 0.01, 'level always works too');
+});
+
+test('the grip is learned when the phone is still, not while it is being lifted', () => {
+  assert.ok(ride(4, t => ({ grip: t < 0.6 ? 10 + t * 66 : 50 })).most < 0.1);
+  const T = new Tilt(); ride(1.4, t => ({ wheel: 12 * Math.sin(t * 20) }), T); assert.ok(T.ready, 'but it does not wait for ever');
+});
+
+test('somebody who tips the phone a bit further for good is not stuck at the back', () => {
+  assert.ok(Math.abs(ride(45, t => ({ grip: t < 2 ? 50 : 62 })).T.y) < 0.15);
+});
+
+test('lying on one side works, and so does sitting up again', () => {
+  const r = ride(2, () => ({ wheel: 90 })); assert.ok(r.most < 0.01); assert.ok(ride(0.5, () => ({ wheel: 107 }), r.T, r.end).T.x > 0.93);
+  assert.ok(Math.abs(ride(2, () => ({ wheel: 0 }), r.T, r.end + 0.5).T.x) < 0.02);
+});
+
+test('a browser that is silent while the phone is still: the last position is the middle, not the next movement', () => {
+  const T = new Tilt(); let r = ride(2, () => ({ wheel: 0 }), T); T.recenter(true);
+  for (let i = 0; i < 40; i++) T.tick(r.end + i / 60); assert.ok(T.ready);
+  r = ride(1 / 60, () => ({ wheel: 17 }), T, r.end + 1); for (let i = 1; i < 30; i++) T.tick(r.end + i / 60); assert.ok(T.x > 0.93, `one sample is enough: ${T.x}`);
 });
