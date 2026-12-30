@@ -41,11 +41,11 @@ Everything in the game serves these four steps.
 - Small tremors (1.2 degrees) do nothing. Three sensitivities.
 - Works lying flat, upright, or in between. If the phone turns the page while the player steers, the picture is turned back and stays where it is.
 - **One hand does both.** A swiping thumb rocks the phone it is held by. For a fifth of a second after a swipe sets off only slow movements count, so a shot does not push the player away from the ball.
-- The table has its real length but is wider than a real one (2.1 m instead of 1.5 m): running sideways is what turning the phone is for.
+- The table has its real length but is much wider than a real one (2.4 m instead of 1.5 m): running sideways is what turning the phone is for. From the middle a player reaches 0.8 m to each side, so about every third ordinary ball asks for a step. A ball placed on purpose goes 87% of the way to the edge at most.
 - Going forward and back matters: short balls die unless you step in, fast ones give you more time if you step back.
 - **Leaning in.** The feet stop at the table, the body does not: whoever tips the phone forward leans up to 0.6 m in over it, for balls that stay short. The footwork help does half of it by itself. It costs time to straighten up again, and an ordinary ball needs none of it.
 - **The thumb belongs in the lower part of the screen**, where it hides nothing. That place is marked while the player gets ready and in the first swiping lesson, where only swipes from there count. In a real rally a swipe from anywhere counts, but one that starts too high gets a friendly word, at most three times a game and nine times ever.
-- **Footwork help**: the feet cover the last bit to the ball by themselves (full, some, none).
+- **Footwork help**: the feet cover the last bit to the ball by themselves (full, some, none). With *some*, the default, that is up to 0.38 m forward and back but only 0.2 m sideways. With 0.38 m sideways on a 2.1 m table hardly any ball needed the tilt at all.
 - No sensor, or no permission: a stick under the left thumb, and the right thumb hits. On a computer: keys and mouse.
 
 ## 4. Shots
@@ -111,16 +111,16 @@ When an opponent slips, the ball mostly floats back instead of flying out: a cha
 
 | Chance to win a match | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|
-| Gramps | 52% | 100% | 100% | 100% |
-| Polly | 33% | 98% | 100% | 100% |
-| Chip | 4% | 80% | 100% | 100% |
-| Dizzy | 3% | 84% | 100% | 100% |
-| Brick | 0% | 75% | 100% | 100% |
-| Skye | 3% | 53% | 100% | 100% |
-| Smashley | 0% | 8% | 98% | 100% |
-| The Grand Ponger | 0% | 1% | 68% | 100% |
+| Gramps | 76% | 100% | 100% | 100% |
+| Polly | 24% | 99% | 100% | 100% |
+| Chip | 7% | 92% | 100% | 100% |
+| Dizzy | 4% | 93% | 100% | 100% |
+| Brick | 3% | 87% | 100% | 100% |
+| Skye | 0% | 65% | 100% | 100% |
+| Smashley | 0% | 3% | 99% | 100% |
+| The Grand Ponger | 0% | 1% | 79% | 100% |
 
-*Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 87% and Chip in 58% of the matches, on *Pro* a good player beats the champion in 5%. A rally has 6 to 31 shots, a point takes 12 to 29 seconds.
+*Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 89% and Chip in 45% of the matches, on *Pro* a good player beats the champion in 21%. A rally has 6 to 25 shots, a point takes 11 to 24 seconds.
 
 These people are a model. The play test decides.
 
@@ -170,11 +170,11 @@ All of it are numbers in one table (`RULES`) with a name. Every run is written i
 
 | First run on *Normal*, simulated, half of them get at least | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|
-| Opponents beaten | 2 | 7 | 15 | 27 |
-| Points | 2,927 | 10,810 | 60,782 | 231,999 |
-| Minutes | 2.0 | 3.2 | 7.1 | 17.9 |
+| Opponents beaten | 3 | 7 | 15 | 28 |
+| Points | 1,915 | 11,836 | 56,313 | 242,775 |
+| Minutes | 1.5 | 3.2 | 7.1 | 16.0 |
 
-On *Relaxed* it is 3, 10, 17 and 30 opponents, on *Pro* 1, 3, 7 and 14.
+On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 
 **What keeps people playing is the game.** No waiting, no lives to buy, no daily duties, no reminders, no loss that could not have been avoided. After a run: what was reached, what was new, what was missing, and one button to go again.
 

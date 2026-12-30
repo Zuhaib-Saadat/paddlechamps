@@ -11,8 +11,8 @@ export interface Light { sun: THREE.ColorRepresentation; sunPower: number; from:
  * Upright, the lower part stays free: that is where the thumb is.
  */
 interface Frame { pitch: number; fov: number; top: number; low: number; side: number; follow: number }
-const WIDE: Frame = { pitch: 44, fov: 44, top: 0.985, low: -0.985, side: 1.95, follow: 0.16 };
-const TALL: Frame = { pitch: 56, fov: 58, top: 0.76, low: -0.42, side: 1.4, follow: 0.34 };
+const WIDE: Frame = { pitch: 44, fov: 44, top: 0.985, low: -0.985, side: 2.05, follow: 0.16 };
+const TALL: Frame = { pitch: 56, fov: 58, top: 0.76, low: -0.42, side: 1.56, follow: 0.38 };
 /** In the lessons a card is at the top, about this many hundredths of the picture's width high with its margin. */
 const CARD: Frame = { ...TALL, low: -0.62 }, CARD_HIGH = 55;
 /** What has to be on the picture: the opponent's head at the top, you down to the hips, the way to the sides. */

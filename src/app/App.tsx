@@ -229,7 +229,7 @@ function SettingsPanel({ game }: P) {
   const put = (o: Partial<Settings>) => { game.set(o); set({ ...game.saved.settings }); game.sound.click('soft'); }, near = (v: number) => [0, 0.3, 0.5, 0.8].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
   return <Panel title="Settings" wide onClose={() => game.closePanel()}><div className="sets" data-scroll>
     <Row name="Difficulty" note="Timing and speed. In the endless rally the opponents also adjust to you"><Pick value={s.level} options={[['easy', 'Relaxed'], ['normal', 'Normal'], ['pro', 'Pro']]} onPick={level => put({ level })} /></Row>
-    <Row name="Footwork help" note="Feet find the ball"><Pick value={s.feet} options={[['full', 'Full'], ['some', 'Some'], ['none', 'None']]} onPick={feet => put({ feet })} /></Row>
+    <Row name="Footwork help" note="How far the feet find the ball by themselves"><Pick value={s.feet} options={[['full', 'Full'], ['some', 'Some'], ['none', 'None']]} onPick={feet => put({ feet })} /></Row>
     {moves !== 'keys' && <><Row name="Tilt" note="High: small turns"><Pick value={s.tilt} options={[['low', 'Low'], ['mid', 'Medium'], ['high', 'High']]} onPick={tilt => put({ tilt })} /></Row>
       <Row name="Turning the phone" note={s.style === 'lean' ? 'Level: middle' : 'Level: stand still'}><Pick value={s.style} options={[['lean', 'Is a place'], ['steer', 'Is a speed']]} onPick={style => put({ style })} /></Row></>}
     <Row name="Swipe length"><Pick value={s.swipe} options={[['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]} onPick={swipe => put({ swipe })} /></Row>

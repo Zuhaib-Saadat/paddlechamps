@@ -47,6 +47,9 @@ const BRACE = 0.05;
 /** All out: metres per second, never as fast as a player can be. What one sprint takes out of it, and what it gets back with every ball it reaches easily. */
 export const SPRINT = { most: 3.3, costs: 0.24, rest: 0.08 } as const;
 
+/** Where a ball placed on purpose goes, as a part of the way to the edge. Not right to it: a corner is meant to be reached by whoever runs. */
+const CORNER = [0.48, 0.87] as const;
+
 export class Brain {
   private rng: Rng;
   private seenHit = -9;
@@ -162,7 +165,7 @@ export class Brain {
     const foeX = -foe.x / TABLE.halfW; // seen from my side, my right is their left
     let aim: number;
     if (habit.alternates) { this.turn = -this.turn; aim = this.turn * lerp(0.5, 0.95, skill.place) + r.bell() * 0.08; }
-    else if (r.next() < skill.place) aim = clamp((foeX > 0 ? -1 : 1) * r.range(0.55, 1), -1, 1);
+    else if (r.next() < skill.place) aim = (foeX > 0 ? -1 : 1) * r.range(...CORNER);
     else aim = r.bell() * lerp(0.22, 0.6, skill.place);
     aim = clamp(aim, -1, 1);
 
@@ -204,7 +207,7 @@ export class Brain {
     const me = m.players[this.side];
     if (me.swing && !me.swing.done) return;
     if (m.t >= m.tossT + 0.7 - LEAD) {
-      const a = r.next(), aim = r.next() < skill.place ? (r.next() < 0.5 ? -1 : 1) * r.range(0.5, 1) : r.bell() * 0.3;
+      const a = r.next(), aim = r.next() < skill.place ? (r.next() < 0.5 ? -1 : 1) * r.range(...CORNER) : r.bell() * 0.3;
       m.swing(this.side, a < habit.serveChop ? swipe({ aim, up: false, pace: r.next() }) : swipe({ aim, pace: r.range(0.2, 0.9), curve: a < habit.serveChop + habit.serveCurve ? (r.next() < 0.5 ? -1 : 1) * r.range(0.6, 1) : 0 }));
     }
   }

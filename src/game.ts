@@ -285,7 +285,7 @@ export class Game {
   /** From the lean of the phone to a place on the floor. */
   private steer(dt: number) {
     const { x, y } = this.controls.lean, s = this.saved.settings, z = COURT.zReady - (y > 0 ? y * 0.5 : y * 1.05);
-    if (s.style === 'steer' && this.controls.moves === 'tilt') { this.spotX = clamp(this.spotX + x * 4.4 * dt, -1.5, 1.5); this.match.move(0, this.spotX, z); } else this.match.move(0, x * 1.5, z);
+    if (s.style === 'steer' && this.controls.moves === 'tilt') { this.spotX = clamp(this.spotX + x * 4.4 * dt, -COURT.x, COURT.x); this.match.move(0, this.spotX, z); } else this.match.move(0, x * COURT.x, z);
   }
 
   // ---- the clock ---------------------------------------------------------------------------------------------------

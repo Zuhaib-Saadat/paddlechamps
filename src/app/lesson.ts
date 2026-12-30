@@ -26,7 +26,7 @@ const mine = (e: GameEvent): e is Extract<GameEvent, { type: 'hit' }> => e.type 
 const ok = (g: string) => g === 'perfect' || g === 'good';
 
 export const STEPS: Step[] = [
-  { title: 'Turn to run', text: 'Turn the phone like a steering wheel. Run into the glowing circles.', keys: 'Run into the glowing circles with A and D (or the arrow keys).', show: 'turn', need: 3, style: null, server: null, spots: [[1.05, 1.95], [-1.05, 1.95], [0.7, 1.95]] },
+  { title: 'Turn to run', text: 'Turn the phone like a steering wheel. Run into the glowing circles.', keys: 'Run into the glowing circles with A and D (or the arrow keys).', show: 'turn', need: 3, style: null, server: null, spots: [[1.25, 1.95], [-1.25, 1.95], [0.7, 1.95]] },
   { title: 'Tip to step', text: 'Tip the phone forward to step to the table, back to step away.', keys: 'W steps to the table, S steps away from it.', show: 'tip', need: 3, style: null, server: null, spots: [[0, 1.65], [0, 2.8], [0, 1.65]] },
   { title: 'Swipe to hit', text: 'Thumb in the marked field: there it hides nothing. Swipe up when the ring closes on the white circle.', keys: 'Drag the mouse up at the moment the ring closes on the white circle.', show: 'up', need: 4, style: easy, server: 1, low: true, counts: e => mine(e) && ok(e.grade), nudge: 'Watch the ring, not the ball.' },
   { title: 'Aim', text: 'The ball goes where you swipe. Hit two to the left and two to the right.', show: 'aim', need: 4, style: easy, server: 1, nudge: 'Swipe diagonally, towards the corner you want.' },

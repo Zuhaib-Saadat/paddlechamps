@@ -3,6 +3,7 @@
 import { copyBall, newBall, stepBall, type Ball, type Touch } from './ball.ts';
 import { BALL, BODY, COURT, LEAD, REFINE, STEP, TABLE, facing, other, type Side } from './constants.ts';
 import { flight, type Path } from './flight.ts';
+import { sideways } from './help.ts';
 import { clamp, lerp, span } from './math.ts';
 import { HOLD, planShot, strike, windows, type Grade, type Meeting, type ShotKind, type Stroke, type Windows } from './shots.ts';
 import { aimServe } from './solver.ts';
@@ -250,7 +251,7 @@ export class Match {
     else if (inc && p.help.feet > 0 && this.t - this.hitT > 0.1 && !p.swing?.done) {
       const h = p.help.feet, a = inc.x - p.hand * BODY.fore, b = inc.x + p.hand * BODY.back;
       const best = Math.abs(a - x) <= Math.abs(b - x) + 0.12 ? a : b;
-      x += clamp(best - x, -h, h);
+      x += clamp(best - x, -sideways(h), sideways(h));
       z += clamp(inc.z + BODY.front - z, -h * 0.8, inc.falls ? Math.max(0.7, h) : h * 0.4); // a high ball leaves time to walk back under it
     }
     x = clamp(x, -COURT.x, COURT.x); z = clamp(z, COURT.zNear, COURT.zFar);

@@ -11,8 +11,8 @@ export const other = (side: Side): Side => (side === 0 ? 1 : 0);
 /** +1 for side 0, -1 for side 1: multiplies x and z to change between the world and a side's own frame. */
 export const facing = (side: Side): 1 | -1 => (side === 0 ? 1 : -1);
 
-/** Real length and height, but wider than a real table (0.76): sideways play is what tilting is for. */
-export const TABLE = { halfL: 1.37, halfW: 1.05, y: 0.76, net: 0.1525, netOver: 0.12 } as const;
+/** Real length and height, but much wider than a real table (0.76): sideways play is what tilting is for, and even an ordinary ball should ask for a step. */
+export const TABLE = { halfL: 1.37, halfW: 1.2, y: 0.76, net: 0.1525, netOver: 0.12 } as const;
 /** No shot goes higher than this: beyond it the ball would leave the picture, and nobody could tell where it is. */
 export const CEILING = 2.6;
 export const NET_TOP = TABLE.y + TABLE.net;
@@ -45,7 +45,7 @@ export const BOUNCE = {
 } as const;
 
 /** Where a player can stand, in their own frame. The end of the table is at z = 1.37. */
-export const COURT = { x: 1.5, zNear: 1.6, zReady: 1.95, zFar: 3.0 } as const;
+export const COURT = { x: 1.65, zNear: 1.6, zReady: 1.95, zFar: 3.0 } as const;
 
 export const BODY = {
   speed: 3.8,
