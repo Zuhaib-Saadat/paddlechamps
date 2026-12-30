@@ -104,7 +104,8 @@ export class World {
       s.inc = m.phase === 'rally' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       who.update(d, s);
-      if (who.stepped) { who.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }
+      if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
+      if (who.legs.stepped) { who.legs.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }
     }
     this.ball.root.visible = !o.bare; // nobody plays on while a result is shown
     this.hot *= Math.exp(-d * 1.6); this.ball.burn(this.hot > 0.12 ? this.hot : 0);

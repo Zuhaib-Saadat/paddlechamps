@@ -6,6 +6,7 @@ import { clamp, lerp, smooth, span } from '../core/math.ts';
 import type { Incoming, Swing } from '../core/match.ts';
 import { TOSS } from '../core/match.ts';
 import { Face, type Mood } from './face.ts';
+import { Footwork } from './footwork.ts';
 import { HEAD_R, SQUASH, buildHead } from './head.ts';
 import { Limbs } from './limbs.ts';
 import type { Look } from './looks.ts';
@@ -96,13 +97,15 @@ export class Ponger {
   private hit = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
   private swingAt = -1;
   private side: 1 | -1 = 1;
-  private feet = [{ x: -0.13, z: 0, fx: 0, fz: 0, tx: 0, tz: 0, k: 1, y: 0 }, { x: 0.13, z: 0, fx: 0, fz: 0, tx: 0, tz: 0, k: 1, y: 0 }];
+  /** Steps, lunges and dives. */
+  readonly legs = new Footwork();
+  /** Seconds since the last ball was met: until then the arms belong to the ball, afterwards to the body. */
+  private free = 9;
   private gaze = { yaw: 0, pitch: 0 };
   private act: { kind: Act; t: number; len: number } = { kind: 'none', t: 0, len: 0 };
   private time = Math.random() * 9;
   private blink = 2;
   private jump = 0;
-  private wasX = 0; private wasZ = 0;
   private flow = { x: 0, z: 0 };
   mood: Mood = 'calm';
   private moodFor = 0;
@@ -175,14 +178,16 @@ export class Ponger {
     const scale = this.look.tall, h = this.hand;
     this.root.position.set(s.x, 0, s.z);
     this.flow.x += (s.vx - this.flow.x) * Math.min(1, dt * 12); this.flow.z += (s.vz - this.flow.z) * Math.min(1, dt * 12);
-    const wild = this.move(dt, s, h, scale);
+    const wild = this.move(dt, s, h, scale), legs = this.legs; legs.update(dt, s, scale); this.free = s.swing && s.t < s.swing.contact ? 0 : this.free + dt;
+    const over = Math.min(1, legs.tilt * 1.6), axis = AXIS.set(legs.dz, 0, -legs.dx); TILT.setFromAxisAngle(axis, legs.tilt);
 
     // --- body ---
     const P = this.now, breathe = Math.sin(this.time * 2.6) * 0.008;
     this.jump += ((wild.jump) - this.jump) * Math.min(1, dt * 16);
-    const low = P.low + breathe + this.stepDip;
-    this.hips.position.set(0, HIP - low + this.jump, 0);
-    this.hips.rotation.set(-(P.lean + this.flow.z * -0.045), P.yaw * 0.62, P.roll - this.flow.x * 0.055, 'YXZ');
+    const low = P.low + breathe + legs.dip;
+    this.hips.position.set(0, HIP - low + this.jump + legs.lift, 0);
+    this.hips.rotation.set(-(P.lean + this.flow.z * -0.045) * (1 - 0.7 * over), P.yaw * 0.62, (P.roll - this.flow.x * 0.055) * (1 - 0.7 * over), 'YXZ');
+    BACKQ.copy(this.hips.quaternion).invert(); this.hips.quaternion.premultiply(TILT);
     this.hips.updateMatrix();
 
     // --- head: watches the ball ---
@@ -192,29 +197,38 @@ export class Ponger {
     if (this.act.kind === 'wave' || this.act.kind === 'cheer') { yaw = Math.sin(this.time * 5) * 0.12; pitch = 0.12; }
     const k = 1 - Math.exp(-dt * 14); this.gaze.yaw += (yaw - this.gaze.yaw) * k; this.gaze.pitch += (pitch - this.gaze.pitch) * k;
     this.head.rotation.set(this.gaze.pitch * 0.8 + P.lean * 0.75, this.gaze.yaw - P.yaw * 0.62, -P.roll * 0.6 + (this.act.kind === 'dizzy' ? Math.sin(this.time * 9) * 0.18 : 0), 'YXZ');
+    // The eyes stay on the ball: the head turns most of the lean back.
+    if (over > 0) this.head.quaternion.premultiply(TURN.setFromAxisAngle(axis, -legs.tilt * 0.7).premultiply(BACKQ).multiply(FORE_Q.copy(BACKQ).invert()));
     this.head.scale.setScalar(this.headSize); this.head.position.y = NECK - HIP - HEAD_R * 0.8 * (1 - this.headSize);
     if (this.tail) { this.tail.rotation.x += ((0.25 + this.flow.z * -0.2 + this.jump * 2) - this.tail.rotation.x) * Math.min(1, dt * 7); this.tail.rotation.z += ((this.flow.x * 0.32 - P.yaw * 0.3) - this.tail.rotation.z) * Math.min(1, dt * 7); }
     if (this.cape) this.wave(dt);
 
     // --- arms ---
     const L = this.limbs.list, rh = h === 1 ? 1 : 0, oh = 1 - rh;
-    A.copy(P.b).addScaledVector(P.u, -GRIP);
-    this.arm(L[rh]!, h, A); this.arm(L[oh]!, -h as 1 | -1, B.copy(P.off));
+    // In a dive the arms go along with the body, but the racket only once it has met the ball.
+    const loose = smooth(clamp(this.free / 0.12)); TURN.setFromAxisAngle(axis, legs.tilt * loose); BL.copy(P.b); BU.copy(P.u); BN.copy(P.n);
+    if (over > 0) { BL.y -= HIP; BL.applyQuaternion(TURN); BL.y = Math.max(0.12, BL.y + HIP + legs.lift * loose); BU.applyQuaternion(TURN); BN.applyQuaternion(TURN); }
+    A.copy(BL).addScaledVector(BU, -GRIP); B.copy(P.off); if (over > 0) { B.y -= HIP; B.applyQuaternion(TILT); B.y = Math.max(0.07, B.y + HIP + legs.lift); }
+    this.arm(L[rh]!, h, A); this.arm(L[oh]!, -h as 1 | -1, B);
     this.hands[rh]!.position.copy(L[rh]!.to); this.hands[oh]!.position.copy(L[oh]!.to);
     this.aimHand(this.hands[rh]!, L[rh]!); this.aimHand(this.hands[oh]!, L[oh]!);
     // Racket: y along u, -z along n.
-    Y.copy(P.u).normalize(); Z.copy(P.n).negate(); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
-    this.racket.position.copy(P.b); this.racket.quaternion.setFromRotationMatrix(MT.makeBasis(X, Y, Z));
-    const sw = s.swing; this.swoosh.update(dt, sw && this.swingAt === sw.at && s.t < sw.contact + 0.19 ? P.b : null, Y);
+    Y.copy(BU).normalize(); Z.copy(BN).negate(); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
+    this.racket.position.copy(BL); this.racket.quaternion.setFromRotationMatrix(MT.makeBasis(X, Y, Z));
+    const sw = s.swing; this.swoosh.update(dt, sw && this.swingAt === sw.at && s.t < sw.contact + 0.19 ? BL : null, Y);
 
     // --- legs ---
-    for (const i of [0, 1]) {
-      const f = this.feet[i]!, side = i ? 1 : -1, l = L[2 + i]!, lx = (f.x - s.x) / scale, lz = (f.z - s.z) / scale;
+    for (const i of [0, 1] as const) {
+      const f = legs.feet[i], side = i ? 1 : -1, l = L[2 + i]!, shoe = this.shoes[i]!, up = f.y + this.jump * 0.85;
       l.from.set(side * 0.088 * this.look.wide, -0.03, 0).applyMatrix4(this.hips.matrix);
-      const fy = f.y + this.jump * 0.85;
-      l.to.set(lx, 0.085 + fy, lz + 0.02);
-      l.bend.addVectors(l.from, l.to).multiplyScalar(0.5); l.bend.z -= 0.05 + low * 1.3; l.bend.x += side * (0.02 + low * 0.5);
-      this.shoes[i]!.position.set(lx, fy, lz); this.shoes[i]!.rotation.set(-f.y * 2.4 - this.jump * 0.8, -side * 0.24, 0);
+      shoe.position.set((f.x - s.x) / scale, up, (f.z - s.z) / scale); shoe.rotation.set(-f.y * 2.4 - this.jump * 0.8, -side * 0.24, 0);
+      if (legs.air > 0) { // flying: the legs trail behind the body, one a little higher than the other
+        const a = legs.tilt + (i ? 0.42 : 0.12), len = i ? 0.31 : 0.36, back = -Math.sin(a) * len;
+        T.set(l.from.x + legs.dx * back + side * 0.05 * Math.abs(legs.dz), Math.max(0.01, l.from.y - Math.cos(a) * len - 0.05), l.from.z + legs.dz * back + side * 0.05 * Math.abs(legs.dx));
+        shoe.position.lerp(T, legs.air); shoe.quaternion.premultiply(TURN.setFromAxisAngle(axis, a * legs.air));
+      }
+      l.to.set(0, 0.085, 0.02).applyQuaternion(shoe.quaternion).add(shoe.position);
+      l.bend.addVectors(l.from, l.to).multiplyScalar(0.5); l.bend.z -= (0.05 + low * 1.3) * (1 - legs.air); l.bend.x += side * (0.02 + low * 0.5);
     }
     this.limbs.update();
 
@@ -232,7 +246,8 @@ export class Ponger {
     if (this.act.kind !== 'none') { this.act.t += dt; if (this.act.t > this.act.len) this.act = { kind: 'none', t: 0, len: 0 }; }
 
     if (sw && t < sw.until + 0.12) {
-      if (this.swingAt !== sw.at) { this.swingAt = sw.at; copy(P, this.from); const [color, power] = STREAK[sw.shot]; this.swoosh.start(color, power); }
+      if (this.swingAt !== sw.at) { this.swingAt = sw.at; this.lunged = false; copy(P, this.from); const [color, power] = STREAK[sw.shot]; this.swoosh.start(color, power); }
+      if (sw.shot !== 'serve' && t < sw.contact + 0.12) this.lunge(s, sw);
       const smash = sw.shot === 'smash' || sw.shot === 'power', down = sw.shot === 'chop' || sw.shot === 'drop', block = sw.shot === 'block' || sw.shot === 'lob';
       const at = sw.from ?? (s.inc && !sw.done ? s.inc : null);
       if (at && !sw.done) this.side = ((at.x - s.x) * h >= -0.02 ? 1 : -1);
@@ -291,30 +306,20 @@ export class Ponger {
       W.b.y += Math.sin(this.time * 5.2) * 0.012; W.low += 0.012 * Math.sin(this.time * 5.2 + 0.6);
     }
     if (rate) mix(P, W, 1 - Math.exp(-dt * rate), P);
-    this.step(dt, s, scale);
     return { jump };
   }
-  private stepDip = 0;
+  private lunged = false;
 
-  /** Small quick steps: a foot that is left behind is lifted and put down a little ahead. */
-  private step(dt: number, s: Scene, scale: number) {
-    const far = Math.hypot(s.x - this.wasX, s.z - this.wasZ) > 0.6; this.wasX = s.x; this.wasZ = s.z;
-    const v = Math.hypot(s.vx, s.vz), secs = lerp(0.15, 0.085, clamp(v / 3)), busy = this.feet[0]!.k < 1 || this.feet[1]!.k < 1;
-    let worst = -1, most = 0.06 + 0.03 * clamp(v);
-    this.feet.forEach((f, i) => {
-      const hx = s.x + (i ? 0.135 : -0.135) * scale, hz = s.z + (i ? 0.02 : -0.02);
-      if (far) { f.x = hx; f.z = hz; f.k = 1; }
-      if (f.k < 1) {
-        f.k = Math.min(1, f.k + dt / secs); const e = smooth(f.k);
-        f.tx = hx + s.vx * secs * 0.75; f.tz = hz + s.vz * secs * 0.75; f.x = lerp(f.fx, f.tx, e); f.z = lerp(f.fz, f.tz, e); f.y = Math.sin(f.k * Math.PI) * (0.035 + 0.02 * clamp(v));
-        if (f.k === 1) f.y = 0;
-      } else { const d = Math.hypot(hx - f.x, hz - f.z); if (d > most) { most = d; worst = i; } }
-    });
-    if (worst >= 0 && (!busy || most > 0.2)) { const f = this.feet[worst]!; f.fx = f.x; f.fz = f.z; f.k = 0; this.stepped = true; }
-    this.stepDip += ((busy ? 0.018 : 0) - this.stepDip) * Math.min(1, dt * 20);
+  /** Swinging on the run, or at a ball that is far away: the whole body goes after it. */
+  private lunge(s: Scene, sw: Swing) {
+    const v = Math.hypot(s.vx, s.vz), at = s.inc && !sw.done ? s.inc : null, run = span(v, 0.6, 1.7);
+    const x = at ? at.x - s.x : 0, z = at ? at.z - (s.z - 0.42) : 0, far = at && !this.lunged ? (at.reach ? 0.9 * span(at.stretch, 0.45, 1) : 1) : 0;
+    this.lunged = true;
+    let k = Math.max(run, far); const dx = run >= far ? s.vx : x, dz = run >= far ? s.vz : z;
+    if (at && dx * x < 0 && Math.abs(x) > 0.3) k *= 0.35; // the ball is on the other side: no throwing yourself away from it
+    if (sw.shot === 'smash') k = Math.min(k, 0.42); // that one is a jump
+    this.legs.reach(k, dx, dz);
   }
-  /** Set when a foot is lifted; whoever makes the sounds may read and clear it. */
-  stepped = false;
 
   private arm(l: { from: THREE.Vector3; to: THREE.Vector3; bend: THREE.Vector3 }, side: number, to: THREE.Vector3) {
     l.from.set(side * 0.172 * this.look.wide, 0.785 - HIP, 0).applyMatrix4(this.hips.matrix); l.to.copy(to);
@@ -332,6 +337,7 @@ export class Ponger {
   dispose() { this.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const m of this.maps) m.dispose(); this.face.dispose(); this.swoosh.dispose(); }
 }
 
+const BL = new V(), BU = new V(), BN = new V(), AXIS = new V(), TILT = new THREE.Quaternion(), TURN = new THREE.Quaternion(), BACKQ = new THREE.Quaternion(), FORE_Q = new THREE.Quaternion();
 const A = new V(), B = new V(), T = new V(), X = new V(), Y = new V(), Z = new V(), FWD = new V(0, 0, -1), MT = new THREE.Matrix4();
 const SCRATCH = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
 /** Poses are written for right-handers. */

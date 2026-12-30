@@ -15,7 +15,7 @@ const taste = (o: Partial<Style['taste']>): Style['taste'] => ({ drive: 0, curve
 export const RIVALS: Rival[] = [
   {
     id: 'gramps', name: 'Gramps Gently', short: 'Gramps', job: 'Retired. Allegedly.', arena: 'hall', color: '#6fae5c',
-    says: 'Go easy on me. I have a nap at three.', tip: 'Watch the ring: swipe up the moment it closes.', won: 'Still got it. Now, where are my slippers?', lost: 'I let you win. That is my story.',
+    says: 'Go easy on me. I have a nap at three.', tip: 'Watch the ring: swipe up the moment it closes.', won: 'Still got it. Now, where are my slippers?', lost: 'I let you win. That is my story, and I am sticking to it.',
     style: { skill: { react: 0.42, legs: 0.85, slip: 0.4, read: 0.3, place: 0.08, tempo: 0.74, power: 0.3 }, taste: taste({ drive: 5, block: 2, chop: 0.4 }), habit: { back: 0.3, serveChop: 0, serveCurve: 0 } },
     look: { skin: '#f3c6a5', hair: { style: 'ring', color: '#f1f1ee' }, eyes: 'sleepy', brows: { color: '#e9e9e6', thick: 1.5 }, shirt: '#6fae5c', shirt2: '#f7efd9', pattern: 'split', shorts: '#8c6b4a', long: true, socks: '#8c6b4a', shoes: '#c2443e', racket: { front: '#2f8f5b', back: '#c0392b', wood: '#e2b777' }, extras: { glasses: '#54402f', moustache: '#f4f4f1' }, tall: 0.95, wide: 1.06, belly: 0.55 },
   },
