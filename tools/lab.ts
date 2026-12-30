@@ -35,6 +35,8 @@ if (view === 'arena') {
 if (view === 'cast') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, Math.PI + (i - 4) * -0.05)); cam(0, 1.5, 7.2, 0, 0.72, 0, 22); }
 if (view === 'faces') { MOODS.forEach((m, i) => { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 3.5) * 0.72, 0); p.feel(m, 99); }); cam(0, 1.35, 4.4, 0, 1.05, 0, 24); }
 if (view === 'acts') { (['cheer', 'pump', 'sulk', 'shrug', 'wave', 'dizzy'] as Act[]).forEach((a, i) => { const p = put(looks[(Number(q.get('who') ?? 0) + i) % 9]!, (i - 2.5) * 1.1, 0); p.play(a, 99); }); cam(0, 1.6, 7, 0, 0.8, 0, 22); }
+// ?view=move&act=trick&of=1.3: one move from its beginning to its end, seen from the player's own side.
+if (view === 'move') { const len = Number(q.get('of') ?? 1.3); for (let i = 0; i < 9; i++) { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 4) * 1.15, 0, q.get('front') ? Math.PI : 0, {}, q.get('left') ? -1 : 1), s = all[all.length - 1]!; for (let j = 0; j < 30; j++) p.update(1 / 60, s.s); p.play(q.get('act') as Act, len); for (let t = 0; t < len * (i + 0.5) / 9; t += 1 / 60) p.update(1 / 60, s.s); } cam(0, 3.2, 8, 0, 0.95, 0, 24); }
 if (view === 'back') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, 0)); cam(0, 5.2, 5.6, 0, 0.6, 0, 22); }
 if (view === 'table') { const t = new Table({ top: '#1f6fd0', line: '#ffffff', frame: '#184f9a', leg: '#3a4256', net: '#ffffff' }); stage.scene.add(t.root); put(looks[0]!, Number(q.get('x') ?? 0), Number(q.get('z') ?? 1.95), 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI); }
 

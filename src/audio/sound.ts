@@ -143,6 +143,12 @@ export class Sound {
   click(kind: 'yes' | 'no' | 'soft' = 'yes') { if (kind === 'yes') { this.tone('triangle', 620, 930, 0.06, 0.2); this.tone('sine', 1240, 1400, 0.05, 0.07, { at: 0.03 }); } else if (kind === 'no') this.tone('triangle', 520, 340, 0.08, 0.17); else this.tone('sine', 900, 1000, 0.03, 0.09); }
   /** A friend in the stands says or throws something. Soft: whoever plays has to hear the ball. */
   pop() { if (this.c) this.tone('sine', 520, 980, 0.07, 0.11); }
+  /** Somebody says something with a face, a phrase or a move. */
+  emote(kind: string) {
+    if (kind === 'trick') { [0.2, 0.42, 0.64, 0.86].forEach((at, i) => this.hiss('bandpass', 700 + 260 * (1.5 - Math.abs(i - 1.5)), 1500, 1.6, 0.1, 0.22, { at })); this.tone('triangle', 1150, 620, 0.05, 0.22, { at: 1.02 }); }
+    else if (kind === 'disco' || kind === 'twist') for (let i = 0; i < 4; i++) { this.hiss('bandpass', 1500, 1300, 1.4, 0.05, 0.3, { at: 0.1 + i * 0.435 }); this.bell([0, 7, 3, 12][i]! + (kind === 'twist' ? 2 : 0), 0.06, 0.1 + i * 0.435, 0.16); }
+    else if (kind === 'bow') { this.bell(7, 0.06, 0.1, 0.2); this.bell(0, 0.06, 0.3, 0.3); } else this.pop();
+  }
   star(i: number) { this.bell(12 + i * 4, 0.16, 0, 0.6); }
   spot() { this.bell(16, 0.12); this.bell(19, 0.1, 0.07); }
 }

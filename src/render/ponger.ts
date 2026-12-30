@@ -60,7 +60,25 @@ const SULK = pose([0.3, 0.42, -0.16], [0, 0, -1], [0.05, -0.98, -0.12], [-0.28, 
 const SHRUG = pose([0.52, 0.98, -0.24], [0.1, 0.7, -0.7], [0.6, 0.6, -0.4], [-0.5, 1.0, -0.24], 0, 0.02, 0.01);
 const WAVE = pose([0.3, 0.72, -0.24], [0, 0.1, -1], [0.3, 0.9, -0.1], [-0.42, 1.52, -0.12], 0.1, 0.05, 0);
 
-export type Act = 'none' | 'cheer' | 'pump' | 'sulk' | 'shrug' | 'wave' | 'dizzy';
+// Moves that a player can ask for while the ball rests. They end at once when there is something to do.
+const TRICK = {
+  dip: pose([0.34, 0.74, -0.3], [0, 0.1, -1], [0.1, 0.98, -0.16], [-0.3, 0.86, -0.24], 0, 0.2, 0.1),
+  up: pose([0.33, 1.2, -0.28], [0, 0.1, -1], [0.04, 1, -0.04], [-0.4, 0.98, -0.16], 0, -0.06, 0),
+};
+const DISCO = {
+  high: pose([0.52, 1.62, -0.12], [0.1, 0.1, -1], [0.55, 0.83, 0], [-0.24, 0.66, -0.2], -0.3, 0.02, 0.03, -0.12),
+  low: pose([-0.16, 0.74, -0.4], [0, 0.2, -1], [-0.62, -0.5, -0.5], [-0.27, 0.66, -0.16], 0.4, 0.12, 0.1, 0.12),
+};
+const TWIST = pose([0.4, 0.82, -0.2], [0, 0.2, -1], [0.45, 0.4, -0.8], [-0.4, 0.82, -0.2], 0, 0.14, 0.09);
+const BOW = pose([0.44, 0.8, 0.08], [0.5, 0, -0.85], [0.8, -0.5, 0.2], [-0.06, 0.68, -0.34], 0, 0.95, 0.05);
+/** Seconds: when the racket leaves the hand, and when it is back. Turns on the way. How high, in body sizes. */
+const FLY = { from: 0.2, to: 1.02, turns: 3, high: 0.95 } as const;
+/** Beats per second of the dances. */
+const STEPS = 2.3;
+/** What a player asked for with a swipe. */
+const ASKED: ReadonlySet<Act> = new Set<Act>(['trick', 'disco', 'twist', 'bow', 'hop']);
+
+export type Act = 'none' | 'cheer' | 'pump' | 'sulk' | 'shrug' | 'wave' | 'dizzy' | 'trick' | 'disco' | 'twist' | 'bow' | 'hop';
 export interface Scene {
   t: number; x: number; z: number; vx: number; vz: number;
   /** The ball in this player's own frame. */
@@ -113,6 +131,10 @@ export class Ponger {
   private time = Math.random() * 9;
   private blink = 2;
   private jump = 0;
+  /** The racket in the air: how high above the hand, and how far around. */
+  private toss = { y: 0, a: 0 };
+  /** Dancing: how much each foot is lifted, and how far the hips are to the side. */
+  private feet: [number, number] = [0, 0]; private sway = 0; private spin = 0; private spun = false;
   private flow = { x: 0, z: 0 };
   mood: Mood = 'calm';
   private moodFor = 0;
@@ -177,7 +199,7 @@ export class Ponger {
   }
 
   /** Comes back after a while: nothing of the last time is left. */
-  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.swingAt = -1; this.free = 9; this.headSize = this.here = 1; this.root.scale.setScalar(this.scale); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
+  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.toss.y = this.toss.a = this.sway = this.spin = 0; this.feet = [0, 0]; this.swingAt = -1; this.free = 9; this.headSize = this.here = 1; this.root.scale.setScalar(this.scale); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
   /** Something happened that shows on the whole body. */
   play(kind: Act, len = 1.7) { this.act = { kind, t: 0, len }; }
   feel(m: Mood, secs = 0.6) { this.mood = m; this.moodFor = secs; }
@@ -185,7 +207,7 @@ export class Ponger {
   update(dt: number, s: Scene) {
     this.time += dt;
     const scale = this.scale, h = this.hand;
-    this.root.position.set(s.x, 0, s.z); this.root.scale.setScalar(scale * this.here);
+    this.root.position.set(s.x, 0, s.z); this.root.scale.setScalar(scale * this.here); if (this.spin || this.spun) { this.root.rotation.y = this.spin; this.spun = this.spin !== 0; }
     this.flow.x += (s.vx - this.flow.x) * Math.min(1, dt * 12); this.flow.z += (s.vz - this.flow.z) * Math.min(1, dt * 12);
     const wild = this.move(dt, s, h, scale), legs = this.legs; legs.update(dt, s, scale); this.free = s.swing && s.t < s.swing.contact ? 0 : this.free + dt;
     const over = Math.min(1, legs.tilt * 1.6), axis = AXIS.set(legs.dz, 0, -legs.dx); TILT.setFromAxisAngle(axis, legs.tilt);
@@ -194,7 +216,7 @@ export class Ponger {
     const P = this.now, breathe = Math.sin(this.time * 2.6) * 0.008;
     this.jump += ((wild.jump) - this.jump) * Math.min(1, dt * 16);
     const low = P.low + breathe + legs.dip;
-    this.hips.position.set(0, HIP - low + this.jump + legs.lift, 0);
+    this.hips.position.set(this.sway, HIP - low + this.jump + legs.lift, 0);
     this.hips.rotation.set(-(P.lean + this.flow.z * -0.045) * (1 - 0.7 * over), P.yaw * 0.62, (P.roll - this.flow.x * 0.055) * (1 - 0.7 * over), 'YXZ');
     BACKQ.copy(this.hips.quaternion).invert(); this.hips.quaternion.premultiply(TILT);
     this.hips.updateMatrix();
@@ -202,8 +224,8 @@ export class Ponger {
     // --- head: watches the ball ---
     let yaw = 0, pitch = 0;
     if (s.ball && this.act.kind !== 'sulk') { const dx = s.ball.x - s.x, dz = -(s.ball.z - s.z), dy = s.ball.y - 1.15; yaw = clamp(-Math.atan2(dx, Math.max(0.25, dz)), -1.05, 1.05); pitch = clamp(Math.atan2(dy, Math.max(0.4, Math.hypot(dx, dz))), -0.5, 0.7); }
-    if (this.act.kind === 'sulk') pitch = -0.5;
-    if (this.act.kind === 'wave' || this.act.kind === 'cheer') { yaw = Math.sin(this.time * 5) * 0.12; pitch = 0.12; }
+    if (this.act.kind === 'sulk') pitch = -0.5; if (this.act.kind === 'bow') { yaw = 0; pitch = -1.15; } if (this.toss.y > 0.05) { yaw = -h * 0.2; pitch = 0.25 + 0.5 * this.toss.y; }
+    if (this.act.kind === 'wave' || this.act.kind === 'cheer' || this.act.kind === 'disco' || this.act.kind === 'twist') { yaw = Math.sin(this.time * 5) * 0.12; pitch = 0.12; }
     const k = 1 - Math.exp(-dt * 14); this.gaze.yaw += (yaw - this.gaze.yaw) * k; this.gaze.pitch += (pitch - this.gaze.pitch) * k;
     this.head.rotation.set(this.gaze.pitch * 0.8 + P.lean * 0.75, this.gaze.yaw - P.yaw * 0.62, -P.roll * 0.6 + (this.act.kind === 'dizzy' ? Math.sin(this.time * 9) * 0.18 : 0), 'YXZ');
     // The eyes stay on the ball: the head turns most of the lean back.
@@ -224,11 +246,12 @@ export class Ponger {
     // Racket: y along u, -z along n.
     Y.copy(BU).normalize(); Z.copy(BN).negate(); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
     this.racket.position.copy(BL); this.racket.quaternion.setFromRotationMatrix(MT.makeBasis(X, Y, Z));
+    if (this.toss.y > 0) { this.racket.position.y += this.toss.y; this.racket.quaternion.multiply(TURN.setFromAxisAngle(SIDEWAYS, this.toss.a)); }
     const sw = s.swing; this.swoosh.update(dt, sw && this.swingAt === sw.at && s.t < sw.contact + 0.19 ? BL : null, Y);
 
     // --- legs ---
     for (const i of [0, 1] as const) {
-      const f = legs.feet[i], side = i ? 1 : -1, l = L[2 + i]!, shoe = this.shoes[i]!, up = f.y + this.jump * 0.85;
+      const f = legs.feet[i], side = i ? 1 : -1, l = L[2 + i]!, shoe = this.shoes[i]!, up = f.y + this.jump * 0.85 + this.feet[i];
       l.from.set(side * 0.088 * this.look.wide, -0.03, 0).applyMatrix4(this.hips.matrix);
       shoe.position.set((f.x - s.x) / scale, up, (f.z - s.z) / scale); shoe.rotation.set(-f.y * 2.4 - this.jump * 0.8, -side * 0.24, 0);
       if (legs.air > 0) { // flying: the legs trail behind the body, one a little higher than the other
@@ -252,7 +275,13 @@ export class Ponger {
   private move(dt: number, s: Scene, h: 1 | -1, scale: number): { jump: number } {
     const P = this.now, W = this.want, sw = s.swing, t = s.t;
     let jump = 0, rate = 13;
-    if (this.act.kind !== 'none') { this.act.t += dt; if (this.act.t > this.act.len) this.act = { kind: 'none', t: 0, len: 0 }; }
+    if (this.act.kind !== 'none') { this.act.t += dt; if (this.act.t > this.act.len || (ASKED.has(this.act.kind) && (s.inc || s.winding || s.serve !== null || sw && t < sw.until))) this.act = { kind: 'none', t: 0, len: 0 }; }
+    const asked = this.act.kind, a0 = this.act.t, ease = 1 - Math.exp(-dt * 14);
+    // The racket in the air comes back fast if there is suddenly something to do.
+    if (asked === 'trick' && a0 > FLY.from && a0 < FLY.to) { const k = (a0 - FLY.from) / (FLY.to - FLY.from); this.toss.y = 4 * k * (1 - k) * FLY.high; this.toss.a = k * FLY.turns * Math.PI * 2; } else { this.toss.y = Math.max(0, this.toss.y - dt * 9); if (!this.toss.y) this.toss.a = 0; }
+    const beat = a0 * STEPS * Math.PI, dance = asked === 'disco' || asked === 'twist', on = dance ? Math.min(1, (this.act.len - a0) / 0.25) : 0;
+    this.sway += ((dance ? Math.sin(beat) * 0.07 * on : 0) - this.sway) * ease; for (const i of [0, 1] as const) this.feet[i] += ((dance ? Math.max(0, Math.sin(beat + (i ? 0 : Math.PI))) * 0.09 * on : 0) - this.feet[i]) * ease;
+    const goal = asked === 'disco' ? smooth(span(a0, 0.95, 1.6)) * Math.PI * 2 * h : 0; if (goal) this.spin = Math.abs(goal) >= Math.PI * 2 - 1e-6 ? 0 : goal; else this.spin -= this.spin * ease;
 
     if (sw && t < sw.until + 0.12) {
       if (this.swingAt !== sw.at) { this.swingAt = sw.at; this.lunged = false; copy(P, this.from); const [color, power] = STREAK[sw.shot]; this.swoosh.start(color, power); }
@@ -293,8 +322,13 @@ export class Ponger {
       else if (this.act.kind === 'sulk') { mirror(SULK, h, W); W.roll = Math.sin(a * 3) * 0.04; }
       else if (this.act.kind === 'shrug') mirror(SHRUG, h, W);
       else if (this.act.kind === 'dizzy') { mirror(READY, h, W); W.roll = Math.sin(a * 7) * 0.14; W.yaw = Math.sin(a * 5) * 0.3; }
+      else if (this.act.kind === 'trick') { mirror(a < FLY.from ? TRICK.dip : TRICK.up, h, W); if (a > FLY.to) W.b.y -= 0.2 * (1 - clamp((a - FLY.to) / 0.2)); }
+      else if (this.act.kind === 'disco') { mirror(Math.sin(a * STEPS * Math.PI) >= 0 ? DISCO.high : DISCO.low, h, W); jump = Math.abs(Math.sin(a * STEPS * Math.PI)) * 0.03; }
+      else if (this.act.kind === 'twist') { mirror(TWIST, h, W); const k = Math.sin(a * STEPS * Math.PI * 1.5); W.yaw = k * 1.05; W.b.x += k * 0.3; W.off.x += k * 0.3; W.b.z += Math.cos(a * STEPS * Math.PI * 1.5) * 0.12 * h; W.low = 0.05 + 0.07 * Math.abs(k); }
+      else if (this.act.kind === 'bow') { mirror(BOW, h, W); const k = smooth(clamp(a / 0.3)) * smooth(clamp((this.act.len - a) / 0.35)); mirror(READY, h, SCRATCH); mix(SCRATCH, W, k, W); }
+      else if (this.act.kind === 'hop') { mirror(READY, h, W); jump = Math.abs(Math.sin(a * 9)) * 0.1 * out; W.off.y += 0.1; }
       else { mirror(WAVE, h, W); W.off.x += Math.sin(a * 11) * 0.11; }
-      rate = 11;
+      rate = ASKED.has(this.act.kind) ? 15 : 11;
     } else if (s.serve !== null) {
       mirror(SERVE.hold, h, W); W.off.multiplyScalar(1 / scale); // the hand stays under the ball, whatever the size
       if (s.serve >= 0) { const up = clamp(s.serve / 0.16), k = smooth(clamp((s.serve - 0.1) / 0.36)); mirror(SERVE.back, h, SCRATCH); mix(W, SCRATCH, k, W); W.off.y = lerp((TOSS.y - 0.075) / scale, 1.24 / scale, Math.sin(up * Math.PI / 2)); }
@@ -347,7 +381,7 @@ export class Ponger {
   dispose() { this.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const m of this.maps) m.dispose(); this.face.dispose(); this.swoosh.dispose(); }
 }
 
-const BL = new V(), BU = new V(), BN = new V(), AXIS = new V(), TILT = new THREE.Quaternion(), TURN = new THREE.Quaternion(), BACKQ = new THREE.Quaternion(), FORE_Q = new THREE.Quaternion();
+const SIDEWAYS = new V(1, 0, 0), BL = new V(), BU = new V(), BN = new V(), AXIS = new V(), TILT = new THREE.Quaternion(), TURN = new THREE.Quaternion(), BACKQ = new THREE.Quaternion(), FORE_Q = new THREE.Quaternion();
 const A = new V(), B = new V(), T = new V(), X = new V(), Y = new V(), Z = new V(), FWD = new V(0, 0, -1), MT = new THREE.Matrix4();
 const SCRATCH = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
 /** Poses are written for right-handers. */

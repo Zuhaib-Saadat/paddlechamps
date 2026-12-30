@@ -5,7 +5,8 @@ import { heat } from '../core/heat.ts';
 import { points, type Game } from '../game.ts';
 import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
-import { Online, Lobby, OnlineResult, Speech, Stands, Waiting } from './Online.tsx';
+import { EMOTES, FACE_ROW } from '../emotes.ts';
+import { Online, Lobby, OnlineResult, Quips, Speech, Stands, Waiting } from './Online.tsx';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
@@ -16,8 +17,9 @@ export type P = { game: Game };
 export const Btn = ({ kind = '', onClick, children, label, disabled }: { kind?: string; onClick: () => void; children: ReactNode; label?: string; disabled?: boolean }) => <button type="button" className={`btn ${kind}`} onClick={onClick} aria-label={label} disabled={disabled}>{children}</button>;
 
 export function App({ game }: P) {
-  const screen = useUi(game.ui, u => u.screen), panel = useUi(game.ui, u => u.panel);
+  const screen = useUi(game.ui, u => u.screen), panel = useUi(game.ui, u => u.panel), dark = useUi(game.ui, u => u.screen === 'grip' && u.mode === 'friend');
   return <>
+    {dark && <div className="vignette" />}
     {screen === 'boot' && <div className="boot"><Logo /></div>}
     {screen === 'title' && <Title game={game} />}
     {screen === 'tour' && <Tour game={game} />}
@@ -132,10 +134,19 @@ function Hud({ game }: P) {
     {call && <div key={call.id} className={`call ${call.tone} ${call.big ? 'big' : ''}`} style={{ left: call.x, top: call.y }}><b>{call.text}</b>{call.sub && <small>{call.sub}</small>}</div>}
     {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
     {u.bubble && <Speech key={u.bubble.id} game={game} b={u.bubble} />}
+    <Quips game={game} />
+    {u.quick && !u.panel && !zone && <Quick game={game} words={u.quick.words} trick={u.quick.trick && !hint} />}
     {zone && !u.panel && <Zone nudge={zone === 'nudge'} stick={u.moves === 'stick'} />}
     {hint && zone !== 'nudge' && <div className="hint">{hint}</div>}
-    {u.moves === 'stick' && !u.panel && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}
+    {u.moves === 'stick' && !u.panel && !u.quick && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}
   </div>;
+}
+
+/** While the ball rests: faces and phrases, one tap each. A swipe that begins here is still a swipe, see controls.ts. */
+function Quick({ game, words, trick }: P & { words: readonly number[]; trick: boolean }) {
+  // Taps come from the thumb's own controls. Only the keyboard clicks by itself.
+  const one = (i: number) => { const e = EMOTES.get(i)!; return <button type="button" key={i} data-through={i} className={e.kind} onClick={x => { if (x.detail === 0) game.emote(i); }}>{e.text}</button>; };
+  return <div className="quick" role="group" aria-label="Say something">{trick && <p>Swipe up: racket trick. Sideways: dance</p>}<div>{words.map(one)}</div><div>{FACE_ROW.map(one)}</div></div>;
 }
 
 /** Where the thumb belongs: the lower part, where it hides nothing. */
@@ -248,6 +259,7 @@ function SettingsPanel({ game }: P) {
     <Row name="Sounds"><Pick value={near(s.sound)} options={[[0, 'Off'], [0.3, 'Low'], [0.5, 'Mid'], [0.8, 'Loud']]} onPick={sound => put({ sound })} /></Row>
     <Row name="Music"><Pick value={near(s.music)} options={[[0, 'Off'], [0.3, 'Low'], [0.5, 'Mid'], [0.8, 'Loud']]} onPick={music => put({ music })} /></Row>
     <Row name="Vibration"><Pick value={s.buzz} options={[[true, 'On'], [false, 'Off']]} onPick={buzz => put({ buzz })} /></Row>
+    <Row name="Emotes" note="Faces, phrases and tricks between points"><Pick value={s.chat} options={[[true, 'On'], [false, 'Off']]} onPick={chat => put({ chat })} /></Row>
     <Row name="Calm picture" note="No shaking"><Pick value={s.calm} options={[[false, 'Off'], [true, 'On']]} onPick={calm => put({ calm })} /></Row>
     <Row name="Picture" note="Auto stays smooth"><Pick value={s.picture} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]} onPick={picture => put({ picture })} /></Row>
     <p className="foot">Everything stays on this phone{game.online && ', except what the other players need when you play online'}. <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>

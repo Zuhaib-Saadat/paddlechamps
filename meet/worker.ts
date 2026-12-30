@@ -37,7 +37,7 @@ const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket
 
 export class Rooms {
   private ctx: Ctx; private room!: Room; private known = false;
-  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
+  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
   constructor(ctx: Ctx) {
     this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE));
     ctx.blockConcurrencyWhile(async () => { const d = await ctx.storage.get<Data>('room'); if (d) { this.room = new Room(d.kind, d); this.known = true; } });
@@ -84,11 +84,14 @@ export class Rooms {
       }
       case 'watch': if (this.room.d.kind === 'lobby') this.tag(ws, { id, eyes: m.on === true }); return;
       case 'throw': if (this.room.d.kind !== 'lobby' || this.room.rival(id) || now - (this.threw.get(id) ?? 0) < 0.25) return; this.threw.set(id, now); return this.all({ room: 'thrown', from: id, what: num(m.what) });
+      // One of the few faces, phrases and moves that every game knows. Strangers may use them too, because nothing is typed.
+      case 'emote': if (now - (this.felt.get(id) ?? 0) < 0.4) return; this.felt.set(id, now); return this.all({ room: 'emote', from: id, what: num(m.what) });
+      case 'house': if (this.room.furnish(id, m)) return this.tell(now); return;
       case 'name': { const p = this.room.find(id); if (!p) return; p.name = cleanName(String(m.name ?? '')); return this.tell(now); }
       case 'score': if (this.room.scored(id, pair, num(m.me), num(m.you))) this.all({ room: 'score', pair, score: this.room.d.score }); return;
       case 'ready': this.room.ready(id, pair, m.on !== false, now); return this.tell(now);
       case 'start': this.room.started(id, pair, m); return this.tell(now);
-      case 'over': this.room.over(id, pair, m.won === true, now); return this.tell(now);
+      case 'over': this.room.over(id, pair, m.won === true, now, [num(m.me), num(m.you)]); return this.tell(now);
       // Somebody hears nothing from the other player any more. Does this place still hear them?
       case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { this.tag(w, null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
       case 'leave': this.tag(ws, null); this.room.leave(id, now); ws.close(4000, 'bye'); return this.tell(now);

@@ -14,6 +14,8 @@ export interface Call { id: number; x: number; y: number; text: string; sub?: st
 export interface Banner { id: number; text: string; sub?: string; tone: Tone; big?: boolean; /** The next opponent of the endless rally introduces themself. */ who?: Rival }
 /** who: somebody in the stands, or the side of a player. */
 export interface Bubble { id: number; who: string | Side; name: string; text: string; color: string }
+/** What one of the two players says with a tap or a swipe, above their head. */
+export interface Quip { id: number; text: string; /** A face is shown big. */ big: boolean }
 export interface LessonView { n: number; of: number; title: string; text: string; need: number; done: number; show: Gesture; praise: boolean }
 export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short';
 /** The endless rally while it runs. */
@@ -40,13 +42,15 @@ export interface Ui {
   pair: [string, string]; note: string | null;
   /** Something that a friend has just written. */
   bubble: Bubble | null;
+  /** What the two players say, and while the ball rests the phrases on offer. trick: also says what a swipe does now. */
+  quips: [Quip | null, Quip | null]; quick: { words: readonly number[]; trick: boolean } | null;
   /** Playing online: the lobby, and while a match is held up, why. */
   club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number; /** The phones talk to each other without the meeting place in between. */ direct: boolean;
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, club: null, wait: null, trip: 0, direct: false, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, club: null, wait: null, trip: 0, direct: false, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

@@ -16,7 +16,7 @@ test('records of the endless rally survive, one set per difficulty, and junk in 
   s.runs.normal = { score: 12345, returns: 60, streak: 31, mult: 7, beaten: 8 }; s.runs.easy = { score: 5, returns: 1, streak: 1, mult: 1, beaten: 0 }; s.played = 4; s.seen.high = 2; store(s); assert.deepEqual(load(), s);
   for (const runs of ['x', 7, null, [], { normal: null }, { normal: 3 }, { nobody: { score: 9 } }]) assert.deepEqual(read({ runs }).runs, {});
   assert.deepEqual(read({ runs: { pro: { score: 'many', returns: -4, mult: 0, beaten: 2.4 } } }).runs, { pro: { score: 0, returns: 0, streak: 0, mult: 1, beaten: 2 } });
-  assert.deepEqual(read({ seen: 'x' }).seen, { high: 0, short: 0, zone: 0 }); assert.equal(read({ seen: { high: 3, short: 'x' } }).seen.high, 3);
+  assert.deepEqual(read({ seen: 'x' }).seen, { high: 0, short: 0, zone: 0, trick: 0 }); assert.equal(read({ seen: { high: 3, short: 'x' } }).seen.high, 3); assert.equal(read({ seen: { high: 3, trick: 'x' } }).seen.trick, 0);
   assert.deepEqual(read({ best: 41 }).runs, {}); assert.equal(read({ best: 41 }).best, 41); // from before there were scores
 });
 test('a broken, old or tampered file never stops the game', () => {
@@ -26,4 +26,5 @@ test('a broken, old or tampered file never stops the game', () => {
 });
 test('a file from an older version keeps what it has and gets the rest from the defaults', () => {
   const s = read({ settings: { hand: 'left' }, stars: { gramps: 1 } }); assert.deepEqual(s.settings, { ...DEFAULTS, hand: 'left' }); assert.equal(s.stars['gramps'], 1); assert.equal(s.racket, 'hero');
+  assert.equal(s.settings.chat, true, 'emotes are on for everybody who has played before'); assert.equal(read({ settings: { chat: false } }).settings.chat, false); assert.equal(read({ settings: { chat: 'no' } }).settings.chat, true);
 });

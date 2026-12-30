@@ -9,7 +9,8 @@ export type ThumbEvent =
   | { type: 'press'; t: number }
   /** The thumb stays put: wind up. */
   | { type: 'hold'; t: number }
-  | { type: 'swing'; t: number; stroke: Stroke }
+  /** way: where the thumb goes, in degrees from straight up, positive to the right. */
+  | { type: 'swing'; t: number; stroke: Stroke; way: number }
   | { type: 'refine'; t: number; stroke: Stroke }
   | { type: 'tap'; t: number }
   /** Lifted after holding, without a swipe. */
@@ -65,7 +66,7 @@ export class Thumb {
     f.swung = true; f.swungAt = t;
     // Up or down is decided here, once: the racket is already moving.
     f.up = Math.abs(heading(f.anchor, p)) <= 104;
-    this.emit({ type: 'swing', t, stroke: this.read(f) });
+    this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.anchor, p) });
   }
 
   up(id: number, x: number, y: number, t: number) {
@@ -77,7 +78,7 @@ export class Thumb {
     if (f.held) return this.emit({ type: 'drop', t });
     const d = Math.hypot(x - f.down.x, y - f.down.y);
     // A very short flick is still a flick.
-    if (d >= this.o.step * 0.55) { f.up = Math.abs(heading(f.down, { x, y, t })) <= 104; f.anchor = f.down; return this.emit({ type: 'swing', t, stroke: this.read(f) }); }
+    if (d >= this.o.step * 0.55) { f.up = Math.abs(heading(f.down, { x, y, t })) <= 104; f.anchor = f.down; return this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.down, { x, y, t }) }); }
     if (t - f.down.t <= TAP_TIME && d <= TAP_MOVE) this.emit({ type: 'tap', t: f.down.t });
   }
 

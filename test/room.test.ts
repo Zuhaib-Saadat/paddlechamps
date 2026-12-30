@@ -1,7 +1,8 @@
 // The line of a lobby: winner stays, nobody blocks the others, and nobody loses their place because of a bad line.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MOST, Room, WAIT, cleanChat, cleanName, type Person } from '../meet/room.ts';
+import { MOST, Room, WAIT, cleanChat, cleanName, cleanTitle, type Person } from '../meet/room.ts';
+import { hear } from '../src/net/meeting.ts';
 import { Rng } from '../src/core/math.ts';
 
 const key = (n: number) => String(n).padStart(32, '0'), names = (r: Room) => r.d.people.map(p => p.name).join(' ');
@@ -45,6 +46,22 @@ test('those who watch learn who serves first, with which racket, and when play b
   const v = r.view('p3'); assert.equal(v.first, 1); assert.equal(v.go, go + 1); assert.ok(v.started); assert.deepEqual(v.people.map(p => [p.look, p.hand]), [['hero', 1], ['gramps', -1], ['hero', 1]]);
   r.started(get(r, 'Cat').id, pair, { first: 0 }); assert.equal(r.d.go, go + 1, 'whoever waits cannot start anything');
   const old = JSON.parse(JSON.stringify(r.d)) as Partial<typeof r.d>; delete old.go; delete old.first; assert.equal(new Room('lobby', old as typeof r.d).view('p1').go, 0, 'a lobby from before still opens');
+});
+test('whoever opened the lobby names it and chooses its arena, nobody else', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'), a = get(r, 'Ann'), b = get(r, 'Bob'); assert.equal(r.view('p2').host, a.id); assert.equal(r.view('p2').arena, 'mix', 'another one every match, until somebody chooses');
+  assert.ok(!r.furnish(b.id, { title: 'Mine', arena: 'orbit' })); assert.ok(r.furnish(a.id, { title: '  Friday\n ping pong for all of us ', arena: 'orbit' })); assert.equal(r.d.title, 'Friday ping pong for'); assert.equal(r.d.arena, 'orbit'); assert.ok(!r.furnish(a.id, { arena: 'orbit' }), 'nothing new');
+  for (const arena of ['', 'A B', '<b>', 'x'.repeat(40), 7, null]) assert.ok(!r.furnish(a.id, { arena })); assert.equal(r.d.title, 'Friday ping pong for', 'one can be changed without the other'); match(r, 'Bob'); assert.equal(r.d.arena, 'orbit'); assert.equal(r.view(b.id).host, a.id, 'losing has nothing to do with it');
+  r.away(a.id, 200); assert.equal(r.view(b.id).host, b.id, 'somebody has to be able to choose'); r.join(key(0), 'Ann', false, 210); assert.equal(r.view(b.id).host, a.id); r.leave(a.id, 220); assert.equal(r.d.host, b.id); r.leave(b.id, 230); assert.equal(r.view('p3').host, get(r, 'Cat').id);
+  const q = new Room('random'); q.join(key(1), 'a', true, 0); assert.ok(!q.furnish('p1', { title: 'typed' }), 'strangers never see anything typed'); assert.equal(cleanTitle(' '), '');
+});
+test('everybody learns how the last match ended', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'), a = get(r, 'Ann'), b = get(r, 'Bob'), pair = r.d.pair; assert.equal(r.view('p1').last, null); r.started(a.id, pair); r.scored(a.id, pair, 4, 6); r.over(b.id, pair, true, 50, [7, 4]); r.over(a.id, pair, false, 50, [4, 7]);
+  assert.deepEqual(r.view('p3').last, { n: 1, won: b.id, lost: a.id, names: ['Bob', 'Ann'], score: [7, 4] }); r.leave(a.id, 60); assert.equal(r.view('p3').last!.names[1], 'Ann', 'also when the loser has gone');
+  match(r, 'Cat'); assert.equal(r.d.last!.n, 2); assert.deepEqual(r.d.last!.names, ['Cat', 'Bob']);
+  // What the phone makes of it, from this meeting place and from an older one.
+  const said = hear(JSON.parse(JSON.stringify(r.view('p3')))); assert.ok(said?.room === 'state'); assert.deepEqual([said.last?.names, said.arena, said.host], [['Cat', 'Bob'], 'mix', b.id]);
+  const old = { ...r.view('p3') } as Record<string, unknown>; for (const k of ['host', 'title', 'arena', 'last']) delete old[k]; const o = hear(old); assert.ok(o?.room === 'state'); assert.deepEqual([o.host, o.title, o.arena, o.last], ['', '', 'mix', null]);
+  const d = JSON.parse(JSON.stringify(r.d)) as Partial<typeof r.d>; for (const k of ['host', 'title', 'arena', 'last'] as const) delete d[k]; const back = new Room('lobby', d as typeof r.d); assert.equal(back.view('p3').host, back.d.people[0]!.id, 'a lobby from before still opens'); assert.equal(back.d.arena, 'mix');
 });
 test('nobody gets to see the keys of the others', () => { const r = lobby('Ann', 'Bob'); assert.ok(!JSON.stringify(r.view('p1')).includes(key(1))); });
 test('names and messages are cut to size', () => { assert.equal(cleanName('  \u0000\u202eA very long name indeed '), 'A very long na'); assert.equal(cleanName(' \n '), 'Player'); assert.equal(cleanChat('x'.repeat(500)).length, 120); assert.equal(cleanChat('hi\n\nthere'), 'hi there'); });

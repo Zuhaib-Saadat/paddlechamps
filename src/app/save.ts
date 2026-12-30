@@ -10,9 +10,11 @@ export interface Settings {
   hand: 'right' | 'left';
   sound: number; music: number;
   buzz: boolean; calm: boolean;
+  /** Faces, phrases and moves between the points: on offer, and shown when the other player uses them. */
+  chat: boolean;
   picture: 'auto' | 'sharp' | 'fast';
 }
-export const DEFAULTS: Settings = { tilt: 'mid', style: 'lean', feet: 'some', level: 'normal', ring: 'on', swipe: 'normal', hand: 'right', sound: 0.8, music: 0.5, buzz: true, calm: false, picture: 'auto' };
+export const DEFAULTS: Settings = { tilt: 'mid', style: 'lean', feet: 'some', level: 'normal', ring: 'on', swipe: 'normal', hand: 'right', sound: 0.8, music: 0.5, buzz: true, calm: false, chat: true, picture: 'auto' };
 /** The words each setting may have. Anything else in an old or broken file is ignored. */
 const WORDS: { [K in keyof Settings]?: readonly Settings[K][] } = { tilt: ['low', 'mid', 'high'], style: ['lean', 'steer'], feet: ['full', 'some', 'none'], level: ['easy', 'normal', 'pro'], ring: ['on', 'fade', 'off'], swipe: ['short', 'normal', 'long'], hand: ['right', 'left'], picture: ['auto', 'sharp', 'fast'] };
 /** The best run of the endless rally. Every value is the best one ever, not necessarily from the same run. */
@@ -27,10 +29,10 @@ export interface Saved {
   best: number;
   /** Records, one set per difficulty: a relaxed run should not make a normal one look small. */
   runs: Partial<Record<Level, Best>>; played: number;
-  learned: boolean; /** How often a tip has been shown, so that it stops one day. */ seen: { high: number; short: number; zone: number }; lag: number; racket: string; /** What friends see in a lobby. Empty until the player has chosen one. */ name: string;
+  learned: boolean; /** How often a tip has been shown, so that it stops one day. */ seen: { high: number; short: number; zone: number; trick: number }; lag: number; racket: string; /** What friends see in a lobby. Empty until the player has chosen one. */ name: string;
 }
 const KEY = 'pongerchamps';
-const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0 }, learned: false, lag: 0.055, racket: 'hero', name: '' });
+const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0 }, learned: false, lag: 0.055, racket: 'hero', name: '' });
 
 export function load(): Saved {
   const base = fresh();
@@ -46,7 +48,7 @@ export function load(): Saved {
     const runs: Saved['runs'] = {}, old = (o.runs ?? {}) as Record<string, Partial<Best> | null>;
     for (const l of LEVELS) { const r = Object.hasOwn(old, l) ? old[l] : null; if (r && typeof r === 'object') runs[l] = { score: Math.round(num(r.score, 0, 0, 1e9)), returns: Math.round(num(r.returns, 0, 0, 1e6)), streak: Math.round(num(r.streak, 0, 0, 1e6)), mult: Math.round(num(r.mult, 1, 1, 99)), beaten: Math.round(num(r.beaten, 0, 0, 1e5)) }; }
     const seen = (o.seen && typeof o.seen === 'object' ? o.seen : {}) as Partial<Saved['seen']>;
-    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played: Math.round(num(o.played, 0, 0, 1e6)), seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99) }, learned: o.learned === true, lag: num(o.lag, base.lag, -0.04, 0.14), racket: typeof o.racket === 'string' ? o.racket : base.racket, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '' };
+    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played: Math.round(num(o.played, 0, 0, 1e6)), seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99) }, learned: o.learned === true, lag: num(o.lag, base.lag, -0.04, 0.14), racket: typeof o.racket === 'string' ? o.racket : base.racket, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '' };
   } catch { return base; }
 }
 export function store(s: Saved) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: it just will not be remembered */ } }

@@ -3,9 +3,12 @@
 
 export interface Person { id: string; /** Only this person's phone knows it: with it they get their place back. */ key: string; name: string; here: boolean; /** Has tapped "Play". */ ready: boolean; wins: number; /** Since when they are away, or in the pair. */ since: number; /** Their racket and their hand, for those who watch. */ look: string; hand: 1 | -1 }
 export type Kind = 'lobby' | 'random';
-export interface Data { kind: Kind; people: Person[]; /** Changes with every new pair of players. */ pair: number; /** Changes whenever both players are newly on the line. */ meet: number; /** The match is over and the next one has not begun. */ rest: boolean; started: boolean; /** Matches in a row won by the first one. */ streak: { id: string; n: number }; score: [number, number]; ids: number; empty: number; /** Who served first in the running match, as a place in the line. */ first: 0 | 1; /** Goes up whenever play begins or goes on after a stop. */ go: number }
+export interface Data { kind: Kind; people: Person[]; /** Changes with every new pair of players. */ pair: number; /** Changes whenever both players are newly on the line. */ meet: number; /** The match is over and the next one has not begun. */ rest: boolean; started: boolean; /** Matches in a row won by the first one. */ streak: { id: string; n: number }; score: [number, number]; ids: number; empty: number; /** Who served first in the running match, as a place in the line. */ first: 0 | 1; /** Goes up whenever play begins or goes on after a stop. */ go: number;
+  /** Who has opened the lobby and says how it looks. */ host: string; /** Empty: named after the host. */ title: string; /** A place of the game, or 'mix' for another one every time. */ arena: string; last: Last | null }
+/** The last match that was played to its end. n counts them. */
+export interface Last { n: number; won: string; lost: string; /** Their names, because they may have left. */ names: [string, string]; score: [number, number] }
 /** What everybody may know. */
-export interface View { room: 'state'; kind: Kind; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; first: 0 | 1; go: number; people: { id: string; name: string; here: boolean; ready: boolean; wins: number; look: string; hand: 1 | -1 }[] }
+export interface View { room: 'state'; kind: Kind; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; first: 0 | 1; go: number; host: string; title: string; arena: string; last: Last | null; people: { id: string; name: string; here: boolean; ready: boolean; wins: number; look: string; hand: 1 | -1 }[] }
 export type Sorry = 'gone' | 'full';
 
 export const MOST = { lobby: 8, random: 2 } as const;
@@ -15,16 +18,25 @@ export const WAIT = { player: 40, ready: 60, line: 600, room: 3600 } as const;
 const clean = (s: string, most: number) => [...s.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, most).join('').trim();
 export const cleanName = (s: string) => clean(s, 14) || 'Player';
 export const cleanChat = (s: string) => clean(s, 120);
+export const cleanTitle = (s: string) => clean(s, 20);
 
 export class Room {
   d: Data;
-  constructor(kind: Kind, d?: Data) { this.d = { kind, people: [], pair: 0, meet: 0, rest: false, started: false, streak: { id: '', n: 0 }, score: [0, 0], ids: 0, empty: 0, first: 0, go: 0, ...d }; }
+  constructor(kind: Kind, d?: Data) { this.d = { kind, people: [], pair: 0, meet: 0, rest: false, started: false, streak: { id: '', n: 0 }, score: [0, 0], ids: 0, empty: 0, first: 0, go: 0, host: d?.people[0]?.id ?? '', title: '', arena: 'mix', last: null, ...d }; }
 
   private get two(): [Person, Person] | null { const [a, b] = this.d.people; return a && b ? [a, b] : null; }
   private waiting() { return this.d.people.slice(2).filter(p => p.here); }
   find(id: string) { return this.d.people.find(p => p.id === id); }
   /** The one this player plays against, or null for somebody who only waits. */
   rival(id: string): Person | null { const t = this.two; return !t ? null : t[0].id === id ? t[1] : t[1].id === id ? t[0] : null; }
+
+  /** Whoever opened the lobby. While they are away, the first one who is there. */
+  get host(): string { const d = this.d; return (d.people.find(p => p.id === d.host && p.here) ?? d.people.find(p => p.here) ?? d.people[0])?.id ?? ''; }
+  /** Its name and its arena. Only the host may choose. Returns whether anything has changed. */
+  furnish(id: string, o: { title?: unknown; arena?: unknown }): boolean {
+    const d = this.d; if (d.kind !== 'lobby' || id !== this.host) return false; const was = d.title + '/' + d.arena;
+    if (typeof o.title === 'string') d.title = cleanTitle(o.title); if (typeof o.arena === 'string' && /^[a-z]{1,16}$/.test(o.arena)) d.arena = o.arena; return was !== d.title + '/' + d.arena;
+  }
 
   /** Lets somebody in, or back in. `make`: opens the lobby if there is none. */
   join(key: string, name: string, make: boolean, now: number): Person | Sorry {
@@ -46,9 +58,9 @@ export class Room {
   /** The score as this player sees it. */
   scored(id: string, pair: number, me: number, you: number): boolean { const d = this.d; if (pair !== d.pair || !this.rival(id)) return false; d.score = d.people[0]!.id === id ? [me, you] : [you, me]; return true; }
   /** Both players report the end; the first report counts. */
-  over(id: string, pair: number, won: boolean, now: number) {
-    const d = this.d, other = this.rival(id); if (pair !== d.pair || !other || d.rest || !d.started) return;
-    const w = won ? this.find(id)! : other; w.wins++; d.streak = d.streak.id === w.id ? { id: w.id, n: d.streak.n + 1 } : { id: w.id, n: 1 }; d.rest = true; d.started = false; for (const p of d.people) p.ready = false;
+  over(id: string, pair: number, won: boolean, now: number, score: [number, number] = [0, 0]) {
+    const d = this.d, me = this.find(id), other = this.rival(id); if (pair !== d.pair || !me || !other || d.rest || !d.started) return;
+    const w = won ? me : other, l = won ? other : me, [a, b] = score[0] !== score[1] ? score : d.score; w.wins++; d.last = { n: (d.last?.n ?? 0) + 1, won: w.id, lost: l.id, names: [w.name, l.name], score: [Math.max(a, b), Math.min(a, b)] }; d.streak = d.streak.id === w.id ? { id: w.id, n: d.streak.n + 1 } : { id: w.id, n: 1 }; d.rest = true; d.started = false; for (const p of d.people) p.ready = false;
     if (this.waiting().length) this.change(now, () => this.turn());
   }
   /** Winner first, then the next one who is there, the loser last. */
@@ -58,7 +70,7 @@ export class Room {
   }
   /** Does something to the line and notices whether two others play now. */
   private change(now: number, f: () => void) {
-    const d = this.d, was = this.two?.map(p => p.id).sort().join(); f(); const t = this.two, is = t?.map(p => p.id).sort().join();
+    const d = this.d, was = this.two?.map(p => p.id).sort().join(); f(); const t = this.two, is = t?.map(p => p.id).sort().join(); if (!this.find(d.host)) d.host = this.host;
     if (was === is) return; d.pair++; d.rest = d.started = false; d.score = [0, 0]; for (const p of d.people) p.ready = false;
     if (t) { for (const p of t) if (p.here) p.since = now; if (t[0].here && t[1].here) d.meet++; }
   }
@@ -82,5 +94,5 @@ export class Room {
   /** Nobody has been here for long. */
   dead(now: number) { return !this.d.people.some(p => p.here) && now - this.d.empty >= WAIT.room - 1; }
 
-  view(you: string): View { const d = this.d; return { room: 'state', kind: d.kind, you, pair: d.pair, meet: d.meet, rest: d.rest, started: d.started, streak: d.streak, score: d.score, first: d.first, go: d.go, people: d.people.map(({ id, name, here, ready, wins, look = 'hero', hand = 1 }) => ({ id, name, here, ready, wins, look, hand })) }; }
+  view(you: string): View { const d = this.d; return { room: 'state', kind: d.kind, you, pair: d.pair, meet: d.meet, rest: d.rest, started: d.started, streak: d.streak, score: d.score, first: d.first, go: d.go, host: this.host, title: d.title, arena: d.arena, last: d.last, people: d.people.map(({ id, name, here, ready, wins, look = 'hero', hand = 1 }) => ({ id, name, here, ready, wins, look, hand })) }; }
 }

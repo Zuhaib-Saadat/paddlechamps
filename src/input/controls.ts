@@ -25,9 +25,13 @@ export class Controls {
   /** Called with every sample of a swipe, for drawing the thumb's trail. */
   onInk: (x: number, y: number, start: boolean) => void = () => {};
   onLayout: () => void = () => {};
+  /** A tap on something that lies where the thumb plays, by its data-through. A swipe that begins there is a swipe like any other. */
+  onPick: (what: number) => void = () => {};
   private box: HTMLElement;
   private keys = new Set<string>();
   private sensed = 0;
+  /** A finger on something that lies where the thumb plays: it is not decided yet whether it taps or swipes. */
+  private maybe: { id: number; x: number; y: number; t: number; what: number } | null = null;
 
   constructor(box: HTMLElement, onThumb: (e: ThumbEvent) => void) {
     this.box = box; this.thumb = new Thumb(e => { if (e.type === 'press' || e.type === 'tap') this.tilt.steady(e.t, 0.08); else if (e.type === 'swing') this.tilt.steady(e.t, 0.2); onThumb(e); });
@@ -85,19 +89,21 @@ export class Controls {
   // ---- thumbs ------------------------------------------------------------------------------------------------------
 
   private down = (e: PointerEvent) => {
-    if (!this.playing || isButton(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const p = this.at(e);
+    const what = (e.target as Element | null)?.closest?.<HTMLElement>('[data-through]')?.dataset.through;
+    if (!this.playing || (what === undefined && isButton(e.target)) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const p = this.at(e); if (what !== undefined) { this.maybe = { id: e.pointerId, x: p.x, y: p.y, t: e.timeStamp / 1000, what: Number(what) }; return; }
     if (this.moves === 'stick' && !this.stick && p.x < this.width * 0.42) { this.stick = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; return; }
     this.from = p.y / this.height; this.onInk(p.x, p.y, true); this.thumb.down(e.pointerId, p.x, p.y, e.timeStamp / 1000);
   };
   private move = (e: PointerEvent) => {
     if (!this.playing) return;
     if (this.stick?.id === e.pointerId) { const p = this.at(e), s = this.stick, m = 58, dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy); if (d > m) { s.x += dx * (1 - m / d); s.y += dy * (1 - m / d); } s.dx = clamp((p.x - s.x) / m, -1, 1); s.dy = clamp((p.y - s.y) / m, -1, 1); return; }
+    const m = this.maybe; if (m?.id === e.pointerId) { const p = this.at(e); if (Math.hypot(p.x - m.x, p.y - m.y) < Math.min(14, this.thumb.o.step)) return; this.maybe = null; this.from = m.y / this.height; this.onInk(m.x, m.y, true); this.thumb.down(m.id, m.x, m.y, m.t); }
     const list = e.getCoalescedEvents?.() ?? [];
     for (const c of list.length ? list : [e]) { const p = this.at(c); this.onInk(p.x, p.y, false); this.thumb.move(e.pointerId, p.x, p.y, c.timeStamp / 1000); }
   };
-  private up = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) { this.stick = null; return; } const p = this.at(e); this.thumb.up(e.pointerId, p.x, p.y, e.timeStamp / 1000); };
-  private cancel = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) { this.stick = null; return; } this.thumb.cancel(e.pointerId); };
+  private up = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) { this.stick = null; return; } const m = this.maybe; if (m?.id === e.pointerId) { this.maybe = null; if (this.playing) this.onPick(m.what); return; } const p = this.at(e); this.thumb.up(e.pointerId, p.x, p.y, e.timeStamp / 1000); };
+  private cancel = (e: PointerEvent) => { if (this.stick?.id === e.pointerId) { this.stick = null; return; } if (this.maybe?.id === e.pointerId) this.maybe = null; this.thumb.cancel(e.pointerId); };
 
   /** Once per picture. */
   update(dt: number, now: number) {
