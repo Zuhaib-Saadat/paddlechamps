@@ -6,18 +6,21 @@ import { Brain, type Player } from '../src/core/brain.ts';
 import { FEET, HELP, type Level } from '../src/core/help.ts';
 import { Match } from '../src/core/match.ts';
 import { Run } from '../src/core/run.ts';
+import { Director, RULES, type Mood, type Past, type Rules } from '../src/director.ts';
 import { Road } from '../src/road.ts';
 import { Human, PEOPLE } from './human.ts';
 import { at, average } from './sim.ts';
 
-export interface Trip { score: number; beaten: number; returns: number; streak: number; mult: number; secs: number; ended: boolean; faced: number[]; fell: number[]; when: number[]; balls: number }
-export function trip(person: number, level: Level, seed: number, most = 1800): Trip {
-  const h = HELP[level], road = new Road(seed), run = new Run(), m = new Match({ relay: true, server: 1, help: [{ feet: FEET.some, ease: h.ease }, {}] }), me = new Human(m, 0, PEOPLE[person]!, seed + 2);
-  const meet = (n: number) => { const stop = road.stop(n), s: Player = stop.style; m.players[0].help.ease = h.ease * stop.ease; return new Brain(m, 1, { ...s, skill: { ...s.skill, tempo: s.skill.tempo * h.tempo } }, seed + n); };
-  let them = meet(1); const o: Trip = { score: 0, beaten: 0, returns: 0, streak: 0, mult: 1, secs: 0, ended: false, faced: [], fell: [], when: [], balls: 0 };
+export interface Trip { mood: Mood; goal: number; pushes: number[]; score: number; beaten: number; returns: number; streak: number; mult: number; secs: number; ended: boolean; faced: number[]; fell: number[]; when: number[]; balls: number }
+export function trip(person: number, level: Level, seed: number, most = 1800, past: Past[] = [], goal = 0, rules: Rules = RULES): Trip {
+  const h = HELP[level], road = new Road(seed), run = new Run(goal), boss = new Director(past, goal, seed, rules), m = new Match({ relay: true, server: 1, help: [{ feet: FEET.some, ease: h.ease }, {}] }), me = new Human(m, 0, PEOPLE[person]!, seed + 2);
+  const style = (n: number): Player => { const t = boss.style(road.stop(n), run); return { ...t, skill: { ...t.skill, tempo: t.skill.tempo * h.tempo } }; };
+  const meet = (n: number) => { m.players[0].help.ease = h.ease * boss.ease(n); o.pushes.push(boss.push(n, run)); return new Brain(m, 1, style(n), seed + n); };
+  const o: Trip = { mood: boss.mood, goal, pushes: [], score: 0, beaten: 0, returns: 0, streak: 0, mult: 1, secs: 0, ended: false, faced: [], fell: [], when: [], balls: 0 };
+  let them = meet(1);
   while (!run.over && m.t < most) {
     them.step(); me.step(); m.step();
-    for (const e of m.drain()) { if (e.type === 'enter') them = meet(run.beaten + 1); for (const r of run.on(e)) { if (r.type === 'beaten') { o.faced.push(run.beaten); o.when.push(m.t); } if (r.type === 'lost') o.fell.push(run.beaten + 1); if (r.type === 'ball') o.balls++; } }
+    for (const e of m.drain()) { if (e.type === 'enter') them = meet(run.beaten + 1); for (const r of run.on(e)) { if (r.type === 'beaten') { boss.won(); o.faced.push(run.beaten); o.when.push(m.t); } if (r.type === 'lost') { boss.lost(); them.tune(style(run.beaten + 1)); o.fell.push(run.beaten + 1); } if (r.type === 'near') them.tune(style(run.beaten + 1)); if (r.type === 'ball') o.balls++; } }
   }
   return Object.assign(o, { score: run.score, beaten: run.beaten, returns: run.returns, streak: run.longest, mult: run.best, secs: m.t, ended: run.over });
 }

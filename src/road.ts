@@ -1,11 +1,11 @@
-// The way through the endless rally: who comes when, where, and how good they are. Decided by a seed, so that every run is a
-// little different but nothing in it depends on how well you are doing: it never gets harder because you are close to a record.
+// The way through the endless rally: who comes when and where, and how good they normally are. Decided by a seed, so that every
+// run is a little different. How much better or worse they play for this player and in this run is up to the director (director.ts).
 import type { Player as Style, Skill } from './core/brain.ts';
 import { Rng, clamp, lerp } from './core/math.ts';
 import { PLACES, type PlaceId } from './render/places.ts';
 import { rival, type Rival } from './roster.ts';
 
-export interface Stop { n: number; rival: Rival; place: PlaceId; style: Style; /** Multiplies your timing windows. */ ease: number }
+export interface Stop { n: number; rival: Rival; place: PlaceId }
 
 /** They come in groups, from easy to hard, mixed inside each group. The champion always closes the round. */
 const GROUPS = [['gramps', 'polly'], ['chip', 'dizzy'], ['brick', 'skye', 'smashley'], ['grand']] as const;
@@ -14,13 +14,19 @@ export const ROUND = 8;
 const FIRST: PlaceId[] = ['hall', 'forest', 'beach', 'disco', 'sunset', 'moonlight', 'evening'];
 
 /** In the first round they play as on the tour, but the first ones take it easier: everybody should get going. */
-const early = (s: Skill, n: number): Skill => { const k = clamp((n - 1) / 5); return { ...s, slip: s.slip * lerp(1.15, 0.9, k) + lerp(0.1, 0, k), tempo: s.tempo * lerp(0.88, 1, k), place: s.place * lerp(0.6, 1, k) }; };
+const early = (s: Skill, n: number): Skill => { const k = clamp((n - 1) / 5); return { ...s, slip: s.slip * lerp(1, 0.9, k), tempo: s.tempo * lerp(0.94, 1, k), place: Math.max(s.place, 0.24) }; };
 /** After that nobody is easy any more: they keep their character, but play like champions, and better each time. */
 export function late(s: Skill, n: number): Skill {
   const k = n - ROUND, up = 1 - Math.exp(-k / 14);
-  return { react: lerp(0.18, 0.12, up), legs: lerp(1.75, 2.6, up), slip: Math.max(0.012, 0.1 * 0.91 ** k), read: lerp(0.9, 1, up), place: lerp(0.55, 0.92, up), tempo: 1.02 + 0.02 * k, power: Math.max(s.power, lerp(0.6, 1, up)) };
+  return { react: lerp(0.18, 0.12, up), legs: lerp(1.75, 2.6, up), slip: Math.max(0.012, 0.1 * 0.91 ** k), read: lerp(0.9, 1, up), place: lerp(0.55, 0.92, up), tempo: 1.02 + 0.02 * k, power: Math.max(s.power, lerp(0.6, 1, up)), grit: lerp(0.85, 1, up) };
 }
-export const tuned = (style: Style, n: number): Style => ({ ...style, skill: n <= ROUND ? early(style.skill, n) : late(style.skill, n) });
+/** Somebody who takes it easy: slower, less exact, less of a runner. */
+const lazy = (s: Skill): Skill => ({ ...s, react: s.react + 0.1, legs: s.legs * 0.85, slip: Math.min(0.75, s.slip * 1.3 + 0.1), place: s.place * 0.4, tempo: s.tempo * 0.88, grit: (s.grit ?? 0) * 0.5 });
+/** Opponent n of the way. push: 0 as they normally are, up to 1 like a champion of the second round, down to -1 taking it easy. Their taste, and so their character, stays. */
+export function tuned(r: Rival, n: number, push = 0): Style {
+  const base: Skill = n <= ROUND ? { ...early(r.style.skill, n), grit: r.grit } : late(r.style.skill, n), to = push > 0 ? late(r.style.skill, Math.max(n, ROUND) + 10) : lazy(base), k = Math.min(1, Math.abs(push));
+  return { ...r.style, skill: { react: lerp(base.react, to.react, k), legs: lerp(base.legs, to.legs, k), slip: lerp(base.slip, to.slip, k), read: lerp(base.read, to.read, k), place: lerp(base.place, to.place, k), tempo: lerp(base.tempo, to.tempo, k), power: lerp(base.power, to.power, k), grit: lerp(base.grit ?? 0, to.grit ?? 0, k) } };
+}
 
 /** Warming up: the ring is more forgiving at first and has its normal width from the sixth opponent on. */
 export const warm = (n: number) => lerp(1.3, 1, clamp((n - 1) / 5));
@@ -40,6 +46,6 @@ export class Road {
     const same = (a: PlaceId | undefined, b: PlaceId | undefined) => !!a && !!b && PLACES[a].arena === PLACES[b].arena;
     for (let i = 1; i < where.length; i++) if (same(where[i - 1], where[i])) { const k = where.findIndex((_, q) => q > 0 && q !== i && !same(where[q], where[i - 1]) && !same(where[q], where[i + 1]) && !same(where[i], where[q - 1]) && !same(where[i], where[q + 1])); if (k > 0) [where[i], where[k]] = [where[k]!, where[i]!]; }
     where.push('dome');
-    who.forEach((id, i) => { const n = this.stops.length + 1, r = rival(id); this.stops.push({ n, rival: r, place: where[i]!, style: tuned(r.style, n), ease: warm(n) }); });
+    who.forEach((id, i) => { const n = this.stops.length + 1, r = rival(id); this.stops.push({ n, rival: r, place: where[i]! }); });
   }
 }

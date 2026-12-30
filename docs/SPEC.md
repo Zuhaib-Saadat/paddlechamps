@@ -142,17 +142,38 @@ One ball, one opponent after the other, one number to beat: your own. There are 
 
 **Who and where.** Eight opponents make a round: Gramps and Polly, then Chip and Dizzy, then Brick, Skye and Smashley, mixed inside each group; the champion closes the round in the Dome. Nine places: the five arenas, three of them again in the evening, and Orbit Station, which opens the second round and is seen nowhere else. The very first run always starts with Gramps in the village hall.
 
-**Difficulty** comes from the opponents and never from the physics. The first ones take it easy and the timing windows are 30% wider, and the ring shows it; from the sixth on they are normal. From the ninth on everybody plays like a champion in their own style and gets better each time. It depends on the number of the opponent only: nothing gets harder because a record is near.
+**Nobody gives up a ball.** In the endless rally an opponent who cannot reach a ball at normal speed goes all out for it (their *grit*), and one who sees the arm go back for a smash steps away from the table and blocks. What comes back is weaker and mostly high. Every such effort costs breath, so a point is won by running somebody from side to side or by a second and third smash, not by one ball into the corner. Against the first opponent a good player now needs 22 shots for a point instead of 9.
 
-| *Normal*, simulated, half of the runs get at least | First day | Warmed up | Good | Expert |
+**Difficulty** comes from the opponents and never from the physics. Each has a normal strength that grows with the number of the stop; from the ninth on everybody plays like a champion in their own style. The *director* (`src/director.ts`) moves that up or down:
+
+| It looks at | and does this |
+|---|---|
+| Form: opponents beaten in the last 8 runs | A good player meets better first opponents, a beginner gentler ones and a wider ring. Fades out by the tenth |
+| Mood of the run: generous (1 in 4), even (2 in 4), stiff (1 in 4) | Generous: weaker opponents, a wider ring, and nobody fights for the record. After two bad runs in a row it always comes, after seven runs without a record three times as often. Never two stiff runs in a row, none in the first four, and no generous one right after a new record |
+| Flow | Beating several without losing a ball makes them better, a lost ball makes the same one ease off |
+| Lifeline: last or last but one ball, still far from the record | They ease off, so that a bad start can still become a good run |
+| Final stretch: 75% to 125% of the record | In even and stiff runs they play better and better, hardest from 90% to 105%. At 90% the screen says it: "They dig in" |
+| Beyond 110% of the old record | Better and better, so that records grow in steps and the new one can be chased again |
+
+All of it are numbers in one table (`RULES`) with a name. Every run is written into a journal on the phone, with the name of the rules, the mood, how each opponent was set, where balls were lost, and when the next run began. That is what will be needed once there are real players: compare two sets of rules by how many come back, and send better ones without a new version. Until then simulated people play whole careers against it (`npm run balance:career`):
+
+| From the 13th run on, simulated | First day | Warmed up | Good |
+|---|---|---|---|
+| A new record | 3% | 10% | 13% |
+| Close: at least 75% of it (from the 6th run on) | 9% | 10% | 21% |
+| A new record is this many times the old one | 1.6 | 1.3 | 1.1 |
+
+**What was taken from Block Blast, and what was not.** Taken: easier runs after weak ones, moods, the squeeze around the record, rules as data, measuring whether another run follows. Not taken: its rule that looks at the price of the loaded advert and then deals pieces that cannot be placed, shortly before a rescue is offered for watching it. Here every ball stays playable, and the difficulty does not know that adverts exist. The place for them is ready and empty (`src/app/ads.ts`): after the last ball, once per run, one more ball for watching. It is asked only in runs that got somewhere, has no countdown, and is never shown while there is no advert.
+
+| First run on *Normal*, simulated, half of them get at least | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|
-| Opponents beaten | 3 | 6 | 11 | 23 |
-| Points | 2,447 | 9,420 | 36,782 | 206,291 |
-| Minutes | 1.7 | 2.9 | 5.5 | 14.2 |
+| Opponents beaten | 2 | 7 | 15 | 27 |
+| Points | 2,927 | 10,810 | 60,782 | 231,999 |
+| Minutes | 2.0 | 3.2 | 7.1 | 17.9 |
 
-On *Relaxed* it is 4, 8, 17 and 28 opponents, on *Pro* 2, 4, 7 and 17.
+On *Relaxed* it is 3, 10, 17 and 30 opponents, on *Pro* 1, 3, 7 and 14.
 
-**What keeps people playing is the game.** No waiting, no lives to buy, no daily duties, no reminders, no rigged near misses. After a run: what was reached, what was new, what was missing, and one button to go again.
+**What keeps people playing is the game.** No waiting, no lives to buy, no daily duties, no reminders, no loss that could not have been avoided. After a run: what was reached, what was new, what was missing, and one button to go again.
 
 ## 9. Look, sound, feel
 
@@ -194,5 +215,6 @@ src/net     what two phones would tell each other, and a match that runs on it
 - `npm test`: physics, aim, timing, rules, gestures, tilt, network, lessons, saving, web server; and that every opponent plays in character, gets harder one after the other, and never reacts to a swipe before the ball is hit.
 - `npm run balance`: thousands of points between simulated players of different skill and every opponent.
 - `npm run balance:run`: whole endless rallies of the same simulated players.
+- `npm run balance:career`: the same people run after run, each with their own history and record. The tool for trying new `RULES`.
 - A robot plays the real game in a browser through real touch and sensor events.
 - What only a person can judge: whether tilting feels natural, whether hits feel good, whether losing feels fair.

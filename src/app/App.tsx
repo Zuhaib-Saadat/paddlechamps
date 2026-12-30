@@ -7,6 +7,7 @@ import { HERO } from '../render/looks.ts';
 import { RIVALS, type Rival } from '../roster.ts';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
+import { sum } from './journal.ts';
 import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
 
 type P = { game: Game };
@@ -26,6 +27,9 @@ export function App({ game }: P) {
     {panel === 'settings' && <SettingsPanel game={game} />}
     {panel === 'shots' && <ShotsPanel game={game} />}
     {panel === 'sensor' && <SensorPanel game={game} />}
+    {panel === 'log' && <LogPanel game={game} />}
+    {panel === 'second' && <Panel title="One more ball?"><p>Watch an advert and play on from here: score, multiplier and opponent stay. Once per run.</p><div className="stack"><Btn kind="main" onClick={() => void game.second(true)}><b>Watch and play on</b></Btn><Btn onClick={() => void game.second(false)}><b>No, show my result</b></Btn></div></Panel>}
+    {panel === 'advert' && <Panel title="Advert"><p>A real one would play here. Three seconds, then the rally goes on.</p></Panel>}
   </>;
 }
 
@@ -41,6 +45,7 @@ function Title({ game }: P) {
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
         <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? 'Eleven small lessons' : 'New? Three minutes'}</small></Btn></div>
+        {game.lab && <Btn onClick={() => game.panel('log')}><b>Run log</b></Btn>}
       </nav>
     </div>
     <div className="corner"><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
@@ -154,6 +159,7 @@ function RunCard({ game, r, who }: { game: Game; r: RunResult; who: Rival }) {
     <dl>{facts.map(([k, v, n]) => <div key={k} className={n ? 'new' : ''}><dt>{k}</dt><dd>{n && <i>Best!</i>}{v}</dd></div>)}</dl>
     {r.level !== 'normal' && <p className="job">Record on {LEVEL[r.level]}</p>}
     <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn><Btn kind="main" onClick={() => void game.play('rally', true)}><b>Play again</b></Btn></div>
+    {game.lab && <Btn onClick={() => game.panel('log')}><b>Run log</b></Btn>}
   </div></div>;
 }
 
@@ -186,6 +192,14 @@ function SensorPanel({ game }: P) {
   return <Panel title="No motion sensor"><p>{!isSecureContext ? 'Phones only share their motion sensor with secure pages. Open the address that starts with https.' : ios ? 'Without permission for motion the phone cannot steer your player. To be asked again, close this tab and open the game anew.' : 'This browser does not pass on the motion sensor. In Chrome, look under Site settings, Motion sensors.'}</p><div className="stack"><Btn kind="main" onClick={() => game.sensorSkip()}><b>Play with a thumb stick</b></Btn><Btn onClick={() => void game.sensorAgain()}><b>Try the sensor again</b></Btn></div></Panel>;
 }
 
+/** For whoever works on the difficulty: what the director did in the last runs, and the numbers to copy. */
+function LogPanel({ game }: P) {
+  const [copied, set] = useState(false), l = game.journal.list, s = sum(l), pct = (n: number) => `${Math.round(n * 100)}%`, MOODS = { open: 'generous', even: 'even', stiff: 'stiff' };
+  return <Panel title="Run log" wide onClose={() => game.closePanel()}><p>{l.length ? `${s.runs} runs, half of them longer than ${Math.round(s.secs)} s. Records ${pct(s.records)}, close ${pct(s.close)}, given up ${pct(s.quit)}, another run within 15 minutes ${pct(s.again)}.` : 'No runs yet.'}</p>
+    <div className="log" data-scroll><table><thead><tr><th>Mood</th><th>Score</th><th>Of record</th><th>Beaten</th><th>Form</th><th>Opponents</th></tr></thead><tbody>{l.slice(-30).reverse().map(e => <tr key={e.from}><td>{MOODS[e.mood]}</td><td>{points(e.score)}</td><td>{e.goal ? pct(e.score / e.goal) : '-'}</td><td>{e.beaten}{e.end === 'quit' ? ' (left)' : ''}</td><td>{e.form}</td><td>{e.push.map(p => (p > 0 ? '+' : '') + Math.round(p * 100)).join(' ')}</td></tr>)}</tbody></table></div>
+    {l.length > 0 && <Btn onClick={() => void navigator.clipboard?.writeText(JSON.stringify(l)).then(() => set(true), () => {})}><b>{copied ? 'Copied' : 'Copy all numbers'}</b></Btn>}</Panel>;
+}
+
 export const SHOT_LIST: [Gesture, string, string, string][] = [
   ['up', 'Drive', 'Swipe up. Faster flick, faster ball', '#ff9a2e'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
   ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'],
@@ -203,7 +217,7 @@ function SettingsPanel({ game }: P) {
   const [s, set] = useState<Settings>({ ...game.saved.settings }), moves = useUi(game.ui, u => u.moves);
   const put = (o: Partial<Settings>) => { game.set(o); set({ ...game.saved.settings }); game.sound.click('soft'); }, near = (v: number) => [0, 0.3, 0.5, 0.8].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
   return <Panel title="Settings" wide onClose={() => game.closePanel()}><div className="sets" data-scroll>
-    <Row name="Difficulty" note="Timing and speed"><Pick value={s.level} options={[['easy', 'Relaxed'], ['normal', 'Normal'], ['pro', 'Pro']]} onPick={level => put({ level })} /></Row>
+    <Row name="Difficulty" note="Timing and speed. In the endless rally the opponents also adjust to you"><Pick value={s.level} options={[['easy', 'Relaxed'], ['normal', 'Normal'], ['pro', 'Pro']]} onPick={level => put({ level })} /></Row>
     <Row name="Footwork help" note="Feet find the ball"><Pick value={s.feet} options={[['full', 'Full'], ['some', 'Some'], ['none', 'None']]} onPick={feet => put({ feet })} /></Row>
     {moves !== 'keys' && <><Row name="Tilt" note="High: small turns"><Pick value={s.tilt} options={[['low', 'Low'], ['mid', 'Medium'], ['high', 'High']]} onPick={tilt => put({ tilt })} /></Row>
       <Row name="Turning the phone" note={s.style === 'lean' ? 'Level: middle' : 'Level: stand still'}><Pick value={s.style} options={[['lean', 'Is a place'], ['steer', 'Is a speed']]} onPick={style => put({ style })} /></Row></>}

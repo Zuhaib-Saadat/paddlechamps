@@ -21,6 +21,9 @@ export interface Skill {
   tempo: number;
   /** How far it winds up for a smash. */
   power: number;
+  /** How often it goes all out for a ball that its normal legs would not reach, 0 to 1. Every such sprint costs breath, so it is beaten by being
+   *  run from side to side and not by a single ball into the corner. Left out: never. */
+  grit?: number;
 }
 /** How much it likes each shot. Only the proportions matter. */
 export interface Taste { drive: number; curve: number; chop: number; drop: number; block: number; lob: number; hard: number; smash: number }
@@ -39,6 +42,10 @@ export interface Player { skill: Skill; taste: Taste; habit: Habit }
 const near = (a: number, b: number) => Math.abs(a - b);
 /** From this far back a tap sends the ball high. */
 const LOFT = 2.68;
+/** How often somebody with full grit sees a smash coming, per step of the wind-up: nearly always, unless the arm goes back very late. */
+const BRACE = 0.05;
+/** All out: metres per second, never as fast as a player can be. What one sprint takes out of it, and what it gets back with every ball it reaches easily. */
+export const SPRINT = { most: 3.3, costs: 0.24, rest: 0.08 } as const;
 
 export class Brain {
   private rng: Rng;
@@ -55,21 +62,29 @@ export class Brain {
   private serveAt = 0;
   private turn = 1;
   private lean = 0;
-  readonly match: Match; readonly side: Side; readonly who: Player;
+  /** Going all out for this ball? null: has not looked yet. */
+  private dash: boolean | null = null;
+  /** Has seen a smash coming and is ready to block it. */
+  private braced = false; private ready = false;
+  /** 0 fresh, 1 worn out. A new point starts fresh. */
+  tired = 0;
+  readonly match: Match; readonly side: Side; who: Player;
 
   constructor(match: Match, side: Side, who: Player, seed = 1) {
-    this.match = match; this.side = side; this.who = who; this.rng = new Rng(seed);
-    match.legsOf[side] = who.skill.legs;
-    match.players[side].help.tempo = who.skill.tempo;
+    this.match = match; this.side = side; this.who = who; this.rng = new Rng(seed); this.tune(who);
   }
+  /** Plays better or worse from now on. */
+  tune(who: Player) { this.who = who; this.match.legsOf[this.side] = who.skill.legs; this.match.players[this.side].help.tempo = who.skill.tempo; }
 
   step() {
     const m = this.match, me = m.players[this.side];
-    if (m.phase === 'serve') return this.serve();
+    if (m.phase === 'serve') { this.tired = 0; return this.serve(); }
     if (m.phase === 'relay') return; // somebody else is taking over
     if (m.phase !== 'rally') { m.move(this.side, this.homeX() * 0.3, this.homeZ()); return; }
     if (m.receiver !== this.side) { // I have just hit it: back to a good spot, a little to the side the answer will probably come to
-      m.move(this.side, this.homeX(), this.homeZ()); this.stroke = null;
+      // Sees the arm go back for a big one: steps away from the table and gets ready for it.
+      if (this.who.skill.grit && !this.braced && m.players[other(this.side)].winding && this.rng.next() < BRACE * this.who.skill.grit) this.braced = true;
+      m.move(this.side, this.homeX(), this.braced ? 2.8 : this.homeZ()); this.stroke = null; m.legsOf[this.side] = this.who.skill.legs;
       return;
     }
     if (m.hitT !== this.seenHit) { this.seenHit = m.hitT; this.think(); }
@@ -78,6 +93,7 @@ export class Brain {
     if (!inc) return; // it is going out or into the net: leave it
     if (!this.bounceSeen && m.t >= inc.bounceT) { this.bounceSeen = true; this.guess *= 0.25; }
     const beside = (inc.x - me.x) * me.hand >= -0.1 ? -BODY.fore : BODY.back;
+    if (this.dash === null) this.dash = this.hurry(inc, me.x, inc.t - LEAD - m.t);
     if (this.goZ < 0) this.goZ = this.lofty ? LOFT : inc.z + BODY.front + (inc.speed > 5.2 ? 0.25 : 0);
     m.move(this.side, inc.x + this.guess + beside * me.hand, this.goZ);
     const left = inc.t - m.t;
@@ -87,7 +103,7 @@ export class Brain {
       const when = inc.t - LEAD + this.error;
       if (m.t >= when - STEP / 2 && !(me.swing && m.t < me.swing.until)) {
         // Far out of reach it does not even try, unless it is a stretch that could just work.
-        if (near(inc.x, me.x) < BODY.reach + 0.25) m.swing(this.side, this.stroke, when);
+        if (near(inc.x, me.x) < BODY.reach + (this.who.skill.grit ? 0.8 : 0.25)) m.swing(this.side, this.stroke, when);
         this.stroke = null; this.goAt = Infinity;
       }
     }
@@ -103,12 +119,21 @@ export class Brain {
   /** The opponent has just hit the ball. */
   private think() {
     const m = this.match, { skill } = this.who, fast = span(Math.sqrt(m.ball.vx ** 2 + m.ball.vz ** 2), 4.5, 9);
-    this.goAt = m.t + skill.react * this.rng.range(0.85, 1.15);
+    this.ready = this.braced; this.braced = false; this.goAt = m.t + skill.react * this.rng.range(0.85, 1.15) * (this.ready ? 0.45 : 1);
     const bend = m.ball.side; // sees the curve only as well as it can read spin
     this.guess = (1 - skill.read) * (this.rng.bell() * 0.16 + bend * 0.4) + this.rng.bell() * 0.06 * fast;
-    this.bounceSeen = false; this.stroke = null; this.goZ = -1;
+    this.bounceSeen = false; this.stroke = null; this.goZ = -1; this.dash = null; m.legsOf[this.side] = skill.legs;
     const t = this.who.taste; this.lofty = t.lob > 0 && this.rng.next() * (t.lob + t.drive + t.curve + t.chop + t.drop + t.block + t.hard) < t.lob * (1 + 0.5 * fast);
     if (m.path?.touches.length) { const land = m.path.touches.find(t => t.touch.kind === 'table'); if (land && land.touch.kind === 'table') { const x = land.touch.x * (this.side === 0 ? 1 : -1); this.lean += (clamp(x / TABLE.halfW, -1, 1) - this.lean) * 0.22; } }
+  }
+
+  /** Can it get there at its normal speed? If not, it may go all out, if it has the breath. */
+  private hurry(inc: Incoming, x: number, time: number): boolean {
+    const { skill } = this.who, far = near(inc.x, x) - BODY.reach * 0.8, needs = far / Math.max(0.05, time - 0.12);
+    if (this.ready && inc.speed > 4.6) this.tired = Math.min(1, this.tired + SPRINT.costs * 0.8);
+    if (!skill.grit || needs <= skill.legs) { this.tired = Math.max(0, this.tired - SPRINT.rest); return false; }
+    if (this.rng.next() >= skill.grit * (1 - this.tired)) return false;
+    this.tired = Math.min(1, this.tired + SPRINT.costs); this.match.legsOf[this.side] = Math.max(skill.legs, Math.min(SPRINT.most, needs * 1.12)); this.guess *= 0.3; return true;
   }
 
   /** Decides what to do with the ball that is coming, moments before hitting it. */
@@ -126,6 +151,8 @@ export class Brain {
       ['hard', taste.hard * (fast > 0.4 || stretch > 0.3 ? 0.15 : 1) * (inc.y > 1.1 ? 1.5 : 0.6)],
       ['smash', inc.high && stretch < 0.6 ? taste.smash * 6 : 0],
     ];
+    // At the end of a sprint anything that comes over the net will do.
+    if ((this.dash && stretch > 0.3 && r.next() < 0.5) || (this.ready && fast > 0.3)) return tap();
     if (this.lofty && me.z > LOFT - 0.16 && !(inc.high && taste.smash > 0)) return tap();
     let sum = 0; for (const [, v] of w) sum += v;
     let pick = r.next() * sum, kind = 'drive';
@@ -156,10 +183,12 @@ export class Brain {
     const m = this.match, { skill } = this.who, r = this.rng, me = m.players[this.side];
     const stretch = span(Math.abs(inc.x - me.x), BODY.comfy, BODY.reach), w = windows(stroke, stretch, me.help.ease);
     const pressure = span(inc.speed, 4.4, 7.5) + 0.8 * stretch + 0.7 * m.heat + (1 - skill.read) * Math.min(1, Math.abs(m.ball.top) + Math.abs(m.ball.side)) * 0.6;
+    // After a sprint it just gets the ball back: mostly a floating one, begging to be smashed. Rarely it goes wrong, more often when out of breath.
+    if (this.dash) { const a = r.next(); if (a < 0.05 + 0.2 * this.tired) return w.ok * 1.3; if (a < 0.55) { stroke.aim *= 0.5; stroke.curve = 0; return w.ok * r.range(0.5, 0.85); } return r.bell() * w.good; }
     if (r.next() >= skill.slip * (1 + 2.6 * pressure)) return r.bell() * w.good * 0.4;
     // Only when it is really pressed does it miss the ball altogether. Mostly it is just late and only gets the ball back somehow:
     // a floating reply that can be smashed is more fun than a gift.
-    if (r.next() < pressure * 0.14) return w.ok * 1.35;
+    if (r.next() < pressure * 0.14 * (this.ready ? 0.45 + this.tired : 1)) return w.ok * 1.35;
     if (r.next() < 0.8) { stroke.aim *= 0.35; stroke.curve = 0; return w.ok * r.range(0.6, 0.95); }
     return -w.ok * r.range(0.62, 0.95);
   }

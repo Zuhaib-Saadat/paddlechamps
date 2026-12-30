@@ -34,11 +34,12 @@ npm run check     # types
 npm test          # rules, physics, gestures, tilt, opponents, network
 npm run balance   # simulated people of different skill against all opponents
 npm run balance:run -- normal 40   # the same people in the endless rally
+npm run balance:career             # the same people, run after run: how often a record falls or is just missed
 npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095
 ```
 
-`dist/` is a plain folder of files (about 350 kB to download) and runs from any web server or sub-folder. After a change, `npm run build` is enough: the server hands out the new files at once, and open pages get them with the next reload. Add `?all` to the address to unlock every opponent.
+`dist/` is a plain folder of files (about 350 kB to download) and runs from any web server or sub-folder. After a change, `npm run build` is enough: the server hands out the new files at once, and open pages get them with the next reload. Add `?all` to the address to unlock every opponent. `?lab` shows the log of your endless rallies (what the difficulty did, and all numbers to copy), `?ads` tries out the empty place for an advert with a stand-in.
 
 Every push to `main` runs the tests, builds the game and publishes it on GitHub Pages. If a test fails, the version online stays.
 

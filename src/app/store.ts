@@ -29,7 +29,7 @@ export interface Result {
   perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number;
 }
 export interface Ui {
-  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'shots' | null;
+  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'shots' | 'log' | 'second' | 'advert' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson';
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;

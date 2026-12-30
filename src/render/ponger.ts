@@ -321,6 +321,7 @@ export class Ponger {
     this.lunged = true;
     let k = Math.max(run, far); const dx = run >= far ? s.vx : x, dz = run >= far ? s.vz : z;
     if (at && dx * x < 0 && Math.abs(x) > 0.3) k *= 0.35; // the ball is on the other side: no throwing yourself away from it
+    if (!at && sw.from && dx * (sw.from.x - s.x) < 0) return; // it has been hit: this is only the way back
     if (sw.shot === 'smash') k = Math.min(k, 0.42); // that one is a jump
     this.legs.reach(k, dx, dz);
   }

@@ -45,6 +45,9 @@ export class Run {
   get over() { return this.balls <= 0; }
   /** The record to beat, or 0 when there is none yet. */
   readonly goal: number;
+  /** One more ball after the last one was lost: once per run. */
+  used = false;
+  second(): boolean { if (!this.over || this.used) return false; this.used = true; this.balls = 1; return true; }
   private food = 0; private told = 0; private shot: { kind: ShotKind; grade: Grade } | null = null;
   private out: RunEvent[] = [];
   constructor(goal = 0) { this.goal = goal; }

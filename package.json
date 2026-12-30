@@ -13,7 +13,8 @@
     "build": "tsc -p tsconfig.json && vite build",
     "start": "node server.mjs",
     "balance": "node --import ./tools/ts.mjs tools/balance.ts",
-    "balance:run": "node --import ./tools/ts.mjs tools/run.ts"
+    "balance:run": "node --import ./tools/ts.mjs tools/run.ts",
+    "balance:career": "node --import ./tools/ts.mjs tools/career.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
