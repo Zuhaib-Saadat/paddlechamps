@@ -19,6 +19,7 @@
 | `src/app/club.ts` | The lobby or the stranger as this phone sees it |
 | `meet/room.ts` | The line of a lobby, without any network, so that it can be tested |
 | `meet/pass.ts` | Passes for the relay: who gets one and how many there are a day |
+| `meet/check.ts` | Asks Cloudflare whether the key for the relay works, every time the game is published |
 | `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
 
 **Two ways at once.** Through the meeting place a message travels phone, server, phone, and one lost packet holds up everything behind it. On mobile data that was 450 ms and stutters (first real report, 2026-12-30). So in a lobby the two phones also open a direct way. Everything goes both ways and the first copy counts; hits and points are numbered, come out in order and only once, and are repeated on the direct way every 50 ms until they are confirmed. Nobody has to notice when the direct way closes, and it is opened again: a few times soon, then every half minute, and at once when the long way comes back after a break, because then the phone has often changed its network.
@@ -56,7 +57,7 @@ A phone could lie about its own hits. Among friends that does not matter; before
 3. In this repository on GitHub: **Settings, Secrets and variables, Actions, New repository secret**. Name `CLOUDFLARE_API_TOKEN`, value: the token. It belongs nowhere else.
 4. Run the workflow again (**Actions, Publish the game, Run workflow**).
 
-For the relay (optional): Cloudflare dashboard, **Realtime, TURN Server**, create a key. Its two parts go into the same place on GitHub as `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. The workflow passes them on to the meeting place without showing them. To switch the relay off, delete the key at Cloudflare.
+For the relay (optional): Cloudflare dashboard, **Realtime, TURN Server**, create a key. Its two parts go into the same place on GitHub as `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. The workflow passes them on to the meeting place without showing them, and says in its notes ("Relay") whether the key works and, if not, what looks wrong with it. To switch the relay off, delete the key at Cloudflare.
 
 The workflow publishes the meeting place first and builds the game with its address. Without the secret the game is built without the online mode, and the button is not there.
 

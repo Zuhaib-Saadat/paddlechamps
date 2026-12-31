@@ -24,20 +24,21 @@ export function readPass(x: unknown): Ice | null {
 }
 
 export class Passes {
-  private had = new Map<string, { at: number; pass: Promise<Ice | null>; bad: boolean }>(); private key: TurnKey; private allowed: () => Promise<boolean>; private ask: typeof fetch;
+  private had = new Map<string, { at: number; pass: Promise<Ice | string>; bad: boolean }>(); private key: TurnKey; private allowed: () => Promise<boolean>; private ask: typeof fetch;
   /** `allowed` counts for everybody together. */
   constructor(key: TurnKey, allowed: () => Promise<boolean>, ask: typeof fetch = (...a) => fetch(...a)) { this.key = key; this.allowed = allowed; this.ask = ask; }
-  /** A pass for this person, and for how many seconds it is good. However often somebody asks, there is only one in a while. */
-  async get(who: string, now: number): Promise<{ ice: Ice[]; secs: number }> {
+  /** A pass for this person, and for how many seconds it is good. However often somebody asks, there is only one in a while.
+      why: in a word, why there is none: "limit", "away", "shape", or the number of Cloudflare's refusal. */
+  async get(who: string, now: number): Promise<{ ice: Ice[]; secs: number; why?: string }> {
     if (!this.key.id || !this.key.token) return { ice: [], secs: GOOD };
-    let h = this.had.get(who); if (!h || now - h.at >= (h.bad ? SORRY : SAME)) { const n = { at: now, bad: false, pass: this.fetch().then(p => { n.bad = !p; return p; }) }; h = n; if (this.had.size > 40) this.had.clear(); this.had.set(who, h); }
-    const p = await h.pass; return p ? { ice: [p], secs: GOOD - Math.round(now - h.at) } : { ice: [], secs: SORRY };
+    let h = this.had.get(who); if (!h || now - h.at >= (h.bad ? SORRY : SAME)) { const n = { at: now, bad: false, pass: this.fetch().then(p => { n.bad = typeof p === 'string'; return p; }) }; h = n; if (this.had.size > 40) this.had.clear(); this.had.set(who, h); }
+    const p = await h.pass; return typeof p === 'string' ? { ice: [], secs: SORRY, why: p } : { ice: [p], secs: GOOD - Math.round(now - h.at) };
   }
-  private async fetch(): Promise<Ice | null> {
+  private async fetch(): Promise<Ice | string> {
     try {
-      if (!(await this.allowed())) return null;
+      if (!(await this.allowed())) return 'limit';
       const r = await this.ask(`https://rtc.live.cloudflare.com/v1/turn/keys/${this.key.id}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: `Bearer ${this.key.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: GOOD }), signal: AbortSignal.timeout(5000) });
-      return r.ok ? readPass(await r.json()) : null;
-    } catch { return null; }
+      return r.ok ? readPass(await r.json()) ?? 'shape' : String(r.status);
+    } catch { return 'away'; }
   }
 }

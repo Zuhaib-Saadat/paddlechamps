@@ -23,8 +23,9 @@ test('however often somebody asks, there is one pass in a while, and it is said 
 test('without a key, over the daily limit or with an error there is simply no pass', async () => {
   for (const key of [{}, { id: 'x' }, { token: 'x' }, { id: '', token: '' }]) { const d = desk({ key }); assert.deepEqual((await d.p.get('p1', 0)).ice, []); assert.equal(d.asked.length + d.counted, 0, 'nobody is asked'); }
   const full = desk({ allow: () => false }); assert.deepEqual((await full.p.get('p1', 0)).ice, []); assert.equal(full.asked.length, 0);
-  for (const answer of [() => new Response('no', { status: 403 }), () => new Response('not json', { status: 201 }), () => Response.json({}), () => Response.json({ iceServers: [] }), () => Response.json({ iceServers: [{ urls: ['turn:x'] }] }), () => Promise.reject(new Error('away'))]) {
-    const d = desk({ answer }), r = await d.p.get('p1', 0); assert.deepEqual(r, { ice: [], secs: SORRY }); await d.p.get('p1', SORRY - 1); assert.equal(d.asked.length, 1); await d.p.get('p1', SORRY); assert.equal(d.asked.length, 2, 'later it is tried again');
+  assert.equal((await full.p.get('p1', 1)).why, 'limit');
+  for (const [why, answer] of [['403', () => new Response('no', { status: 403 })], ['away', () => new Response('not json', { status: 201 })], ['shape', () => Response.json({})], ['shape', () => Response.json({ iceServers: [] })], ['shape', () => Response.json({ iceServers: [{ urls: ['turn:x'] }] })], ['away', () => Promise.reject(new Error('the-secret'))]] as [string, () => Response | Promise<Response>][]) {
+    const d = desk({ answer }), r = await d.p.get('p1', 0); assert.deepEqual(r, { ice: [], secs: SORRY, why }, 'only a word about why, nothing of what was said'); await d.p.get('p1', SORRY - 1); assert.equal(d.asked.length, 1); await d.p.get('p1', SORRY); assert.equal(d.asked.length, 2, 'later it is tried again');
   }
 });
 test('an answer in another shape is understood as well, rubbish is not', () => {
