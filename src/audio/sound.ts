@@ -3,6 +3,7 @@ import { clamp, lerp } from '../core/math.ts';
 import type { Side } from '../core/constants.ts';
 import type { GameEvent, Match } from '../core/match.ts';
 import type { RunEvent } from '../core/run.ts';
+import { isStyle } from '../core/shots.ts';
 import type { ArenaName } from '../render/arenas.ts';
 import { Music } from './music.ts';
 
@@ -92,18 +93,21 @@ export class Sound {
           case 'power': this.hiss('bandpass', 1900 * dull, 1000, 0.8, 0.075, 0.95 * v, { pan, wet: true }); this.tone('square', 380, 120, 0.08, 0.34 * v, { pan, low: 2200 }); this.tone('sine', 300, 90, 0.1, 0.6 * v, { pan }); this.knock(600, 0.055, 1.05 * v, pan, 0.7); break;
           case 'chop': case 'drop': this.hiss('highpass', 3200, 1700, 0.8, 0.07, 0.22 * v, { a: 0.006, pan }); this.knock(450 * dull, 0.045, 0.6 * v, pan, 0.2); break;
           case 'curve': this.hiss('bandpass', 2400, 1300, 1, 0.07, 0.34 * v, { a: 0.004, pan }); this.knock(540 * dull, 0.05, 0.85 * v, pan, 0.3); break;
+          // Shots for show. The turnaround: the air of the whole turn, a full hit, and three notes going round. The snake: brushed from below, and a note that slithers up and down.
+          case 'turnaround': this.hiss('bandpass', 2300 * dull, 900, 0.8, 0.12, 0.8 * v, { pan, wet: true }); this.knock(590 * dull, 0.055, 1.05 * v, pan, 0.6); if (!weak) [12, 16, 19].forEach((n, i) => this.bell(n, 0.1 * v, 0.03 + i * 0.055, 0.22)); break;
+          case 'snake': this.hiss('highpass', 3000, 1600, 0.8, 0.09, 0.26 * v, { a: 0.008, pan }); this.knock(480 * dull, 0.05, 0.75 * v, pan, 0.25); this.tone('sine', 620, 1350, 0.1, 0.2 * v, { a: 0.012, at: 0.03, pan, wet: true }); this.tone('sine', 1350, 760, 0.1, 0.2 * v, { a: 0.012, at: 0.14, pan, wet: true }); this.tone('sine', 760, 1150, 0.09, 0.15 * v, { a: 0.012, at: 0.25, pan, wet: true }); break;
           case 'block': this.knock(660 * dull, 0.036, 0.95 * v, pan, 0.35); break;
           case 'lob': this.tone('sine', 420 * dull, 520, 0.075, 0.5 * v, { pan, wet: true }); break;
           default: this.knock((weak ? 370 : 530) * dull, weak ? 0.04 : 0.052, (weak ? 0.85 : 1) * v, pan, weak ? 0.25 : 0.55);
         }
         if (near && this.you !== null) { if (e.grade === 'perfect') { this.bell(12 + SCALE[Math.min(this.streak, SCALE.length - 1)]!, 0.085, 0.012); this.streak++; } else this.streak = 0; }
-        if (e.rally >= 10 && e.rally % 5 === 0) this.ooh(clamp((e.rally - 5) / 25)); break;
+        if (e.rally >= 10 && e.rally % 5 === 0) this.ooh(clamp((e.rally - 5) / 25)); else if (isStyle(e.shot) && !weak) this.ooh(0.4); break;
       }
       case 'bounce': { const v = lerp(0.24, 0.5, clamp(e.speed / 8)); this.tone('sine', e.side === 0 ? 860 : 780, 610, 0.034, v, { pan: e.x * 0.45, wet: true }); this.hiss('bandpass', 2700, 2300, 2, 0.009, v * 0.7, { pan: e.x * 0.45 }); break; }
       case 'floor': this.tone('triangle', 430, 250, 0.055, clamp(e.speed / 9) * 0.55, { pan: e.x * 0.3 }); break;
       case 'net': this.hiss('bandpass', 1300, 420, 0.5, 0.17, 0.44, { a: 0.004 }); this.tone('triangle', 230, 130, 0.1, 0.34); if (e.cord) this.ooh(0.5); break;
       case 'whiff': this.wind(false); if (yours(e.side)) this.streak = 0; this.hiss('bandpass', 500, 1900, 1.1, 0.2, 0.7, { a: 0.05 }); break;
-      case 'swing': if (e.shot === 'power' || e.shot === 'smash') this.hiss('bandpass', 700, 2200, 1.2, 0.12, 0.3, { a: 0.03 }); break;
+      case 'swing': if (isStyle(e.shot)) this.hiss('bandpass', 600, 2300, 1.3, 0.16, 0.45 * (yours(e.side) ? 1 : 0.6), { a: 0.05 }); else if (e.shot === 'power' || e.shot === 'smash') this.hiss('bandpass', 700, 2200, 1.2, 0.12, 0.3, { a: 0.03 }); break;
       case 'refined': if (e.shot === 'curve' && e.was !== 'curve') this.hiss('bandpass', 1900, 1100, 1.2, 0.07, 0.2 * (yours(e.side) ? 1 : 0.6), { a: 0.01 }); break;
       case 'toss': this.tone('sine', 420, 640, 0.07, 0.12); break;
       case 'let': this.tone('triangle', 660, 660, 0.12, 0.16); this.tone('triangle', 520, 520, 0.16, 0.16, { at: 0.13 }); break;

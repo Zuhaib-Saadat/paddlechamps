@@ -8,7 +8,7 @@ import type { Way } from '../net/wire.ts';
 import type { Best, Level } from './save.ts';
 
 export type Screen = 'boot' | 'title' | 'tour' | 'online' | 'lobby' | 'watch' | 'versus' | 'grip' | 'play' | 'result';
-export type Tone = 'gold' | 'green' | 'blue' | 'orange' | 'red' | 'white';
+export type Tone = 'gold' | 'green' | 'blue' | 'orange' | 'red' | 'white' | 'violet';
 /** A word that pops up next to the ball. */
 export interface Call { id: number; x: number; y: number; text: string; sub?: string; tone: Tone; big?: boolean }
 /** A word across the middle of the screen. */
@@ -18,7 +18,7 @@ export interface Bubble { id: number; who: string | Side; name: string; text: st
 /** What one of the two players says with a tap or a swipe, above their head. */
 export interface Quip { id: number; text: string; /** An emoji is shown big. */ big: boolean; /** The picture of a sticker. */ img?: string }
 export interface LessonView { n: number; of: number; title: string; text: string; need: number; done: number; show: Gesture; praise: boolean }
-export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short' | 'trick' | 'dance' | 'choose';
+export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short' | 'trick' | 'dance' | 'choose' | 'circle' | 'snake';
 /** The endless rally while it runs. */
 export interface RunView {
   score: number; goal: number; balls: number; streak: number; mult: number;
@@ -31,13 +31,13 @@ export interface RunView {
 export interface RunResult { score: number; before: number; record: boolean; returns: number; streak: number; mult: number; beaten: number; place: string; best: Best; level: Level; news: { returns: boolean; streak: boolean; mult: boolean; beaten: boolean } }
 export interface Result {
   run: RunResult | null;
-  won: boolean; mode: 'match' | 'rally' | 'lesson' | 'friend'; score: [number, number]; stars: number; newStars: boolean; unlocked: Rival | null; racket: Rival | null;
+  won: boolean; mode: 'match' | 'rally' | 'lesson' | 'friend'; /** The lessons about the style shots, not the basics. */ flair: boolean; score: [number, number]; stars: number; newStars: boolean; unlocked: Rival | null; racket: Rival | null;
   perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number;
 }
 /** What a match against somebody else is waiting for. */
 export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'line' | 'theirline' | 'version';
 export interface Ui {
-  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'log' | 'second' | 'advert' | null;
+  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'log' | 'second' | 'advert' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
   /** From the stands: who plays. */
   pair: [string, string]; /** Online: why nothing is happening right now. */ note: string | null;

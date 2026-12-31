@@ -21,6 +21,8 @@ const SEATS: Frame = { ...TALL, top: 0.68, low: -0.5, follow: 0 };
 const TOP = new THREE.Vector3(0, 1.45, -2), LOW = new THREE.Vector3(0, 0.42, 2.12), SIDE = new THREE.Vector3(0, 0.8, 1.75);
 /** Standing at the very back. The camera moves back with the player. */
 const BACK = 3.05;
+/** Further back still, for the purple circle on the floor. Only the wide picture needs it: upright the floor goes on far enough. */
+const DEEP = 4;
 interface Home { dist: number; z: number }
 
 export class Stage {
@@ -36,10 +38,10 @@ export class Stage {
   private readonly lamp = new THREE.DirectionalLight('#fff3e2', 0);
   /** Where the camera rests, before anything moves it. */
   private home: Home = { dist: 5, z: 0 };
-  private homeBack: Home = { dist: 6, z: 0 };
+  private homeBack: Home = { dist: 6, z: 0 }; private homeDeep: Home = { dist: 7, z: 0 };
   private look = new THREE.Vector3();
   private at = new THREE.Vector3();
-  private sway = { x: 0, zoom: 0, back: 0 };
+  private sway = { x: 0, zoom: 0, back: 0, low: 0 };
   private jolt = 0;
   private joltT = 0;
   calm = false;
@@ -97,7 +99,7 @@ export class Stage {
     pos.set(0, 0.7 + Math.sin(a) * dist, z + Math.cos(a) * dist);
   }
   /** As close as possible while everybody still fits on the picture, on any shape of screen. */
-  private frameTable() { this.home = this.fit(LOW.z); this.homeBack = this.fit(BACK); this.camera.fov = this.frame.fov; }
+  private frameTable() { this.home = this.fit(LOW.z); this.homeBack = this.fit(BACK); this.homeDeep = this.fit(DEEP); this.camera.fov = this.frame.fov; }
   private fit(lowZ: number): Home {
     const c = this.camera, f = this.frame, p = new THREE.Vector3(), low = LOW.clone().setZ(lowZ), side = SIDE.clone().setX(f.side).setZ(Math.max(SIDE.z, lowZ - 0.35)); c.fov = f.fov;
     const at = (v: THREE.Vector3) => p.copy(v).project(c), home: Home = { dist: 0, z: 0 };
@@ -122,14 +124,16 @@ export class Stage {
   /** A push, for example when somebody smashes. */
   bump(strength: number) { if (!this.calm) { this.jolt = Math.max(this.jolt, strength); this.joltT = 0; } }
 
-  /** playerX, playerZ, ballX: the camera leans a little the way the action goes. zoom: 0..1 closer for tense moments. */
-  update(dt: number, playerX: number, playerZ: number, ballX: number, zoom: number) {
+  /** playerX, playerZ, ballX: the camera leans a little the way the action goes. zoom: 0..1 closer for tense moments. low: the ball is let
+   *  drop beside the player, and that has to stay above the thumb. deep: the circle for it is on the floor. */
+  update(dt: number, playerX: number, playerZ: number, ballX: number, zoom: number, low = false, deep = false) {
     if (this.glare > 0) { this.glare = Math.max(0, this.glare - dt * 3.2); this.gl.toneMappingExposure = 1.05 * (1 + 1.5 * this.glare * this.glare); }
-    const w = this.sway;
+    const w = this.sway, tall = this.height > this.width, home = this.home, back = this.homeBack, far = this.homeDeep;
     w.x += (playerX * this.frame.follow + ballX * 0.06 - w.x) * (1 - Math.exp(-dt * 5));
-    w.back += (clamp((playerZ - 2) / (BACK - 2 - 0.05)) - w.back) * (1 - Math.exp(-dt * 6));
-    w.zoom += (zoom - w.zoom) * (1 - Math.exp(-dt * 1.5));
-    this.place((this.home.dist + (this.homeBack.dist - this.home.dist) * w.back) * (1 - 0.045 * w.zoom), this.home.z + (this.homeBack.z - this.home.z) * w.back);
+    w.back += (clamp((playerZ - 2) / (BACK - 2 - 0.05), 0, 1.4) - w.back) * (1 - Math.exp(-dt * 6));
+    w.zoom += (zoom - w.zoom) * (1 - Math.exp(-dt * 1.5)); w.low += ((low || (deep && !tall) ? 1 : 0) - w.low) * (1 - Math.exp(-dt * 5));
+    let dist = home.dist + (back.dist - home.dist) * w.back, z = home.z + (back.z - home.z) * w.back; if (tall) z += 0.6 * w.low; else { dist += (far.dist - dist) * w.low; z += (far.z - z) * w.low; }
+    this.place(dist * (1 - 0.045 * w.zoom), z);
     this.at.x += this.sway.x; this.look.x += this.sway.x * 0.75;
     if (this.jolt > 0.001) {
       this.joltT += dt; const f = this.jolt * Math.exp(-this.joltT * 11);

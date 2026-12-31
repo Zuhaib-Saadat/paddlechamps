@@ -4,6 +4,7 @@
 // its way the rest of the swipe still counts: it makes the direction exact, and shows whether the swipe is fast and whether it bends.
 import { clamp, span } from '../core/math.ts';
 import { swipe, type Stroke } from '../core/shots.ts';
+import { Path, type Shape } from './shape.ts';
 
 export type ThumbEvent =
   | { type: 'press'; t: number }
@@ -12,12 +13,16 @@ export type ThumbEvent =
   /** way: where the thumb goes, in degrees from straight up, positive to the right. */
   | { type: 'swing'; t: number; stroke: Stroke; way: number }
   | { type: 'refine'; t: number; stroke: Stroke }
+  /** The swipe goes on: how far it has turned in one go by now, in degrees, positive clockwise. */
+  | { type: 'bend'; t: number; turn: number }
+  /** What the whole swipe has turned out to be. Exactly once after every swing, as soon as it is clear. */
+  | { type: 'shape'; t: number; shape: Shape }
   | { type: 'tap'; t: number }
   /** Lifted after holding, without a swipe. */
   | { type: 'drop'; t: number };
 
 interface Point { x: number; y: number; t: number }
-interface Finger { down: Point; anchor: Point; path: Point[]; held: boolean; swung: boolean; up: boolean; swungAt: number }
+interface Finger { down: Point; anchor: Point; path: Point[]; held: boolean; swung: boolean; up: boolean; swungAt: number; /** The whole drawing, and null once it is known what it is. */ drawn: Path | null; /** Where the drawing thumb was last seen moving. */ still: Point }
 
 export interface ThumbOptions {
   /** How far the thumb has to go before it counts as a swipe. */
@@ -26,6 +31,8 @@ export interface ThumbOptions {
   hold: number;
 }
 const TAP_TIME = 0.3, TAP_MOVE = 12, REFINE_FOR = 0.24;
+/** A drawing is over when the thumb has not got any further than this for so long, even if it stays on the glass. */
+const REST = 0.14, REST_MOVE = 4;
 /** Degrees away from straight up (or down) that aim for the corner. */
 const CORNER = 46;
 
@@ -39,13 +46,16 @@ export class Thumb {
 
   down(id: number, x: number, y: number, t: number) {
     const p = { x, y, t };
-    this.fingers.set(id, { down: p, anchor: p, path: [p], held: false, swung: false, up: false, swungAt: 0 });
+    this.fingers.set(id, { down: p, anchor: p, path: [p], held: false, swung: false, up: false, swungAt: 0, drawn: new Path(), still: p });
     this.emit({ type: 'press', t });
   }
 
   /** Call every frame, so that a resting thumb is noticed without it moving. */
   tick(t: number) {
-    for (const f of this.fingers.values()) if (!f.held && !f.swung && t - f.down.t >= this.o.hold) { f.held = true; this.emit({ type: 'hold', t: f.down.t + this.o.hold }); }
+    for (const f of this.fingers.values()) {
+      if (!f.held && !f.swung && t - f.down.t >= this.o.hold) { f.held = true; this.emit({ type: 'hold', t: f.down.t + this.o.hold }); }
+      if (f.swung && f.drawn && t - f.still.t > REST) this.done(f, f.still.t);
+    }
   }
 
   move(id: number, x: number, y: number, t: number) {
@@ -53,10 +63,8 @@ export class Thumb {
     if (!f) return;
     const last = f.path[f.path.length - 1]!, p = { x, y, t };
     if (f.swung) {
-      if (t - f.swungAt > REFINE_FOR) return;
-      f.path.push(p);
-      this.emit({ type: 'refine', t, stroke: this.read(f) });
-      return;
+      if (t - f.swungAt <= REFINE_FOR) { f.path.push(p); this.emit({ type: 'refine', t, stroke: this.read(f) }); }
+      return this.draw(f, p);
     }
     // A resting thumb creeps. Let the starting point creep along, so that only a real flick gets away from it.
     const v = Math.hypot(x - last.x, y - last.y) / Math.max(1, (t - last.t) * 1000);
@@ -66,23 +74,33 @@ export class Thumb {
     f.swung = true; f.swungAt = t;
     // Up or down is decided here, once: the racket is already moving.
     f.up = Math.abs(heading(f.anchor, p)) <= 104;
-    this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.anchor, p) });
+    this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.anchor, p) }); f.still = p;
+    for (const q of f.path) this.draw(f, q);
   }
+
+  /** The drawing goes on. */
+  private draw(f: Finger, p: Point) {
+    if (!f.drawn) return; if (Math.hypot(p.x - f.still.x, p.y - f.still.y) >= REST_MOVE) f.still = p;
+    const was = f.drawn.turn, shape = f.drawn.add(p); if (f.drawn.turn !== was) this.emit({ type: 'bend', t: p.t, turn: f.drawn.turn });
+    if (shape) { f.drawn = null; this.emit({ type: 'shape', t: p.t, shape }); }
+  }
+  /** Nothing more is coming: whatever it is by now, it is. */
+  private done(f: Finger, t: number) { const shape = f.drawn?.lift(t); f.drawn = null; if (shape) this.emit({ type: 'shape', t, shape }); }
 
   up(id: number, x: number, y: number, t: number) {
     const f = this.fingers.get(id);
     if (!f) return;
     this.move(id, x, y, t);
     this.fingers.delete(id);
-    if (f.swung) return;
+    if (f.swung) return this.done(f, t);
     if (f.held) return this.emit({ type: 'drop', t });
     const d = Math.hypot(x - f.down.x, y - f.down.y);
     // A very short flick is still a flick.
-    if (d >= this.o.step * 0.55) { f.up = Math.abs(heading(f.down, { x, y, t })) <= 104; f.anchor = f.down; return this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.down, { x, y, t }) }); }
+    if (d >= this.o.step * 0.55) { f.up = Math.abs(heading(f.down, { x, y, t })) <= 104; f.anchor = f.down; this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.down, { x, y, t }) }); return this.done(f, t); }
     if (t - f.down.t <= TAP_TIME && d <= TAP_MOVE) this.emit({ type: 'tap', t: f.down.t });
   }
 
-  cancel(id: number) { const f = this.fingers.get(id); this.fingers.delete(id); if (f?.held && !f.swung) this.emit({ type: 'drop', t: f.path[f.path.length - 1]!.t }); }
+  cancel(id: number) { const f = this.fingers.get(id); this.fingers.delete(id); if (f?.swung) this.done(f, f.still.t); else if (f?.held) this.emit({ type: 'drop', t: f.path[f.path.length - 1]!.t }); }
   clear() { this.fingers.clear(); }
 
   /** What the path of the thumb says so far. */

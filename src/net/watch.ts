@@ -37,7 +37,7 @@ export class Watch {
       return;
     }
     if (msg.k !== 'hit') return m.hears(msg, by);
-    if (!msg.more && m.receiver === by && this.due) { const l = this.late[by]; l.push(clamp(m.t - this.due, 0, 0.6)); if (l.length > 7) l.shift(); }
+    if (!msg.more && m.receiver === by && this.due) { const l = this.late[by], inc = m.incoming[by]; l.push(clamp(m.t - (inc?.low ? inc.t : this.due), 0, 0.6)); if (l.length > 7) l.shift(); }
     // The ball flies a little slower, so that it is just there when the answer comes.
     m.away = 1; m.hears(msg, by); const inc = m.hitter === by ? m.incoming[other(by)] : null; this.due = inc?.t ?? 0;
     if (inc) { const fly = Math.max(0.3, inc.t - m.t); m.away = clamp(fly / (fly + middle(this.late[other(by)])), 0.6, 1); }

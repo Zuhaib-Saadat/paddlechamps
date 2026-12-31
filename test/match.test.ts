@@ -2,32 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newBall } from '../src/core/ball.ts';
 import { CEILING, LEAD, STEP, type Side } from '../src/core/constants.ts';
-import { LOCK, Match, type GameEvent, type Help } from '../src/core/match.ts';
+import { LOCK, Match, type GameEvent } from '../src/core/match.ts';
 import { swipe, tap, type Stroke } from '../src/core/shots.ts';
 import { aimAt } from '../src/core/solver.ts';
-
-/** The opponent plays a ball that lands at x (my right is +) and `depth` metres behind the net. */
-function feed(m: Match, x = 0, depth = 0.95, speed = 3.7, top = 0.5, side = 0) {
-  const b = Object.assign(newBall(), { x: 0, y: 1.05, z: 1.53, top, side }), L = aimAt(b, { x: -x, z: -depth }, speed, top, side, 0.08);
-  m.place(1, { ...b, x: 0, z: -1.53, vx: -L.vx, vy: L.vy, vz: -L.vz }, 'drive', { top, side });
-}
-const newMatch = (help: Partial<Help> = {}) => new Match({ endless: true, first: 1, help: [help, {}] });
-/** Steps on until it is so, but not for ever. */
-function wait(m: Match, done: () => boolean) { for (let i = 0; i < 1200; i++) { if (done()) return; m.step(); } assert.fail('waited too long'); }
-/** Runs until something of this type happens; gives all events up to then. */
-function until(m: Match, type: GameEvent['type'], most = 6): GameEvent[] {
-  const all: GameEvent[] = []; for (let i = 0; i < most / STEP; i++) { m.step(); all.push(...m.drain()); if (all.some(e => e.type === type)) return all; }
-  assert.fail(`no ${type} within ${most} s, only ${all.map(e => e.type)}`);
-}
-const find = <T extends GameEvent['type']>(l: GameEvent[], type: T) => l.find(e => e.type === type) as Extract<GameEvent, { type: T }> | undefined;
-/** Swings `off` seconds away from the best moment. */
-function hitAt(off: number, stroke: Stroke, o: { x?: number; depth?: number; speed?: number; top?: number; help?: Partial<Help>; stand?: [number, number] } = {}) {
-  const m = newMatch({ feet: 0.8, ...o.help }); if (o.stand) { m.move(0, ...o.stand); for (let i = 0; i < 90; i++) m.step(); m.drain(); }
-  feed(m, o.x ?? 0.3, o.depth, o.speed, o.top);
-  for (let i = 0; i < 400; i++) { const inc = m.incoming[0]; if (inc && m.t >= inc.t - LEAD + off - STEP / 2) { m.swing(0, stroke, m.t); break; } m.step(); }
-  const swungAt = m.t, all = until(m, 'point');
-  return { m, all, hit: find(all, 'hit'), whiff: find(all, 'whiff'), point: find(all, 'point')!, swungAt, bounce: all.filter(e => e.type === 'bounce' && e.side === 1)[0] as Extract<GameEvent, { type: 'bounce' }> | undefined };
-}
+import { feed, find, hitAt, newMatch, until, wait } from './play.ts';
 
 test('timing decides how a shot turns out', () => {
   const on = hitAt(0, swipe({ aim: 0.6 })); assert.equal(on.hit?.grade, 'perfect'); assert.ok(on.bounce, 'a perfect shot is in');

@@ -2,13 +2,13 @@
 import { writing } from '../app/keyboard.ts';
 import { clamp } from '../core/math.ts';
 import { Thumb, type ThumbEvent } from './gesture.ts';
-import { Tilt } from './tilt.ts';
+import { FURTHER, Tilt } from './tilt.ts';
 
 export type Moves = 'tilt' | 'stick' | 'keys';
 type Asks = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
 export class Controls {
-  /** x: -1 left to +1 right. y: -1 back to +1 forward. */
+  /** x: -1 left to +1 right. y: -1 back (and up to FURTHER) to +1 forward. */
   lean = { x: 0, y: 0 };
   moves: Moves = matchMedia('(pointer: coarse)').matches ? 'stick' : 'keys';
   readonly tilt = new Tilt();
@@ -35,7 +35,7 @@ export class Controls {
   private maybe: { id: number; x: number; y: number; t: number; what: number } | null = null;
 
   constructor(box: HTMLElement, onThumb: (e: ThumbEvent) => void) {
-    this.box = box; this.thumb = new Thumb(e => { if (e.type === 'press' || e.type === 'tap') this.tilt.steady(e.t, 0.08); else if (e.type === 'swing') this.tilt.steady(e.t, 0.2); onThumb(e); });
+    this.box = box; this.thumb = new Thumb(e => { if (e.type === 'press' || e.type === 'tap') this.tilt.steady(e.t, 0.08); else if (e.type === 'swing') this.tilt.steady(e.t, 0.2); else if (e.type === 'bend') this.tilt.steady(e.t, 0.12); onThumb(e); });
     const raw = 'onpointerrawupdate' in window;
     box.addEventListener('pointerdown', this.down); addEventListener(raw ? 'pointerrawupdate' : 'pointermove', this.move as EventListener);
     addEventListener('pointerup', this.up); addEventListener('pointercancel', this.cancel);
@@ -110,8 +110,8 @@ export class Controls {
   update(dt: number, now: number) {
     this.thumb.tick(now);
     if (this.moves === 'tilt') { this.tilt.tick(now); this.lean.x = this.tilt.x; this.lean.y = this.tilt.y; return; }
-    if (this.moves === 'stick') { const s = this.stick, bent = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.08) / 0.92; this.lean.x = s ? bent(s.dx) : 0; this.lean.y = s ? -bent(s.dy) : 0; if (!s) return; return; }
-    const k = this.keys, on = (...c: string[]) => (c.some(x => k.has(x)) ? 1 : 0), x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), go = dt * 4.5;
+    if (this.moves === 'stick') { const s = this.stick, bent = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.08) / 0.92; this.lean.x = s ? bent(s.dx) : 0; const y = s ? -bent(s.dy) : 0; this.lean.y = y < -0.8 ? -0.8 + (y + 0.8) * (FURTHER - 0.8) / 0.2 : y; return; }
+    const k = this.keys, on = (...c: string[]) => (c.some(x => k.has(x)) ? 1 : 0), x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') * FURTHER, go = dt * 4.5;
     this.lean.x += clamp(x - this.lean.x, -go, go); this.lean.y += clamp(y - this.lean.y, -go, go);
   }
 }

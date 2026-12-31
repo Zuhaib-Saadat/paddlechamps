@@ -38,6 +38,8 @@ On the direct way both phones learn each other's internet address. That is fine 
 
 **When an answer is late** the ball flying away is slowed by the longest delay seen just now, not only by the usual one, and it lingers at the opponent's racket instead of flying on and jumping back. When a throw and a serve arrive together after a hiccup, the serve waits until there was as much warning as there was over there.
 
+**The other one is seen at what they are doing.** With the place of a player goes how far their body has turned along with a drawing thumb (`turn`) and whether they are letting the ball drop for a snake (`low`). So the turn is seen from its beginning, and the ball flies on to where it will really be hit instead of waiting at the usual place.
+
 **Watching costs the players nothing.** Those who watch send nothing to the players. The meeting place passes every message of a match on to the other player first and to the stands after that. In the stands the ball flies a little slower on its way to each player, by as much as that player's answers usually need, so that it is just there when the answer comes. Whoever comes in late, loses the line or puts the phone away begins again with the next serve, from the score of the meeting place.
 
 Bubbles and emojis belong above the opponent and beside the table, never over it. One bubble at a time; the meeting place limits how often somebody may write or throw. Strangers have no stands and no chat. The last 100 messages stay, to scroll back to; a message written while the line is away for a moment is sent as soon as it is back.

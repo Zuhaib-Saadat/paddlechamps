@@ -11,6 +11,7 @@ import { makeArena, type ArenaName } from '../src/render/arenas.ts';
 import { PLACES, type PlaceId } from '../src/render/places.ts';
 import { BallView } from '../src/render/ballview.ts';
 import { Cue } from '../src/render/cue.ts';
+import { flourish, type Style } from '../src/core/shots.ts';
 
 const q = new URLSearchParams(location.search), view = q.get('view') ?? 'cast';
 const stage = new Stage(document.querySelector('canvas')!);
@@ -20,30 +21,46 @@ await loadFonts();
 const tick: ((dt: number) => void)[] = [];
 if (view !== 'arena') { const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d9a86c' })); floor.receiveShadow = true; stage.scene.add(floor); }
 
-const still = (o: Partial<Scene> = {}): Scene => ({ t: 0, x: 0, z: 0, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, serve: null, ...o });
+const still = (o: Partial<Scene> = {}): Scene => ({ t: 0, x: 0, z: 0, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null, ...o });
 const looks: Look[] = [HERO, ...RIVALS.map(r => r.look)];
 const cam = (px: number, py: number, pz: number, lx: number, ly: number, lz: number, fov: number) => { stage.shot = { k: 1, pos: new THREE.Vector3(px, py, pz), look: new THREE.Vector3(lx, ly, lz), fov }; };
-const all: { p: Ponger; s: Scene }[] = [];
+const all: { p: Ponger; s: Scene }[] = []; let frozen = false;
 const put = (look: Look, x: number, z: number, turn = Math.PI, o: Partial<Scene> = {}, hand: 1 | -1 = 1) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; const p = new Ponger(look, hand); g.add(p.root); stage.scene.add(g); all.push({ p, s: still(o) }); return p; };
 
 if (view === 'arena') {
   const pl = PLACES[q.get('place') as PlaceId], a = makeArena(pl?.arena ?? (q.get('name') ?? 'hall') as ArenaName); a.dusk(!!pl?.dusk); stage.scene.add(a.root, new Table({ ...a.table, ...pl?.table }).root); stage.light({ ...a.light, ...pl?.light }); a.score(3, 2); a.cheer(Number(q.get('cheer') ?? 0));
   put(looks[0]!, 0.4, 1.95, 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI);
   const b = new BallView(), c = new Cue(); stage.scene.add(b.root, c.mesh); let t = 0;
-  tick.push(dt => { t += dt; const u = Math.min(1, t / 1.4), x = -0.4 + 0.9 * u, y = 1.05 + 0.3 * Math.sin(u * 3), z = -1.5 + 2.4 * u; b.update(dt, x, y, z, Number(q.get('top') ?? 0.6), Number(q.get('side') ?? 0), 0.7, 1.8, true, stage.camera.position); c.update(dt, { x: 0.75, y: 1.05, z: 1.5, left: 0.24, window: 0.045, reach: true, high: false, held: false, tall: false, off: 0 }); a.update(dt, x, z, 0.4, t * 1.9); });
+  tick.push(dt => { t += dt; const u = Math.min(1, t / 1.4), x = -0.4 + 0.9 * u, y = 1.05 + 0.3 * Math.sin(u * 3), z = -1.5 + 2.4 * u; b.update(dt, x, y, z, Number(q.get('top') ?? 0.6), Number(q.get('side') ?? 0), 0.7, 1.8, true, stage.camera.position); c.update(dt, { x: 0.75, y: 1.05, z: 1.5, left: 0.24, window: 0.045, reach: true, high: false, held: false, tall: false, low: q.has('low'), off: 0 }); a.update(dt, x, z, 0.4, t * 1.9); });
 }
 if (view === 'cast') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, Math.PI + (i - 4) * -0.05)); cam(0, 1.5, 7.2, 0, 0.72, 0, 22); }
 if (view === 'faces') { MOODS.forEach((m, i) => { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 3.5) * 0.72, 0); p.feel(m, 99); }); cam(0, 1.35, 4.4, 0, 1.05, 0, 24); }
 if (view === 'acts') { (['cheer', 'pump', 'sulk', 'shrug', 'wave', 'dizzy'] as Act[]).forEach((a, i) => { const p = put(looks[(Number(q.get('who') ?? 0) + i) % 9]!, (i - 2.5) * 1.1, 0); p.play(a, 99); }); cam(0, 1.6, 7, 0, 0.8, 0, 22); }
 // ?view=move&act=trick&of=1.3: one move from its beginning to its end, seen from the player's own side.
 if (view === 'move') { const len = Number(q.get('of') ?? 1.3); for (let i = 0; i < 9; i++) { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 4) * 1.15, 0, q.get('front') ? Math.PI : 0, {}, q.get('left') ? -1 : 1), s = all[all.length - 1]!; for (let j = 0; j < 30; j++) p.update(1 / 60, s.s); p.play(q.get('act') as Act, len); for (let t = 0; t < len * (i + 0.5) / 9; t += 1 / 60) p.update(1 / 60, s.s); } cam(0, 3.2, 8, 0, 0.95, 0, 24); }
+// ?view=style&shot=turnaround&way=1 (or shot=snake): nine moments of a style shot, from the thumb's first bend to the way back.
+if (view === 'style') {
+  const kind = (q.get('shot') ?? 'turnaround') as Style, way = q.get('way') === '-1' ? -1 : 1, hand = q.get('left') ? -1 : 1, low = kind === 'snake', from = Number(q.get('from') ?? 0.12), to = Number(q.get('to') ?? 0.95);
+  for (let i = 0; i < 9; i++) {
+    const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 4) * 1.75, 0, q.get('front') ? Math.PI : 0, {}, hand), s = all[all.length - 1]!.s, ball = { x: (low ? 0.5 : 0.34) * hand, y: low ? 0.6 : 1.02, z: -0.42 }, end = from + (to - from) * i / 8;
+    const inc = { t: 0.62, x: ball.x, y: ball.y, z: ball.z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: 0, bounceX: 0, bounceZ: 0, low, deep: null }; s.ball = ball; s.inc = inc;
+    for (let t = 0; t < end; t += 1 / 60) {
+      s.t = t; const k = Math.min(1, Math.max(0, (t - 0.1) / 0.45)); s.twirl = t < 0.52 ? (low ? 0.3 * Math.sin(k * Math.PI * 2) * way : k * way) : 0;
+      if (t >= 0.52 && !s.swing) s.swing = { at: 0.55, contact: 0.62, until: 1.04, stroke: flourish(kind, way), w: { perfect: 0.05, good: 0.1, ok: 0.17 }, e: 0, shot: kind, done: false, miss: null, from: null, meet: null, hitAt: 0 };
+      if (s.swing && t >= 0.62 && !s.swing.done) { s.swing.done = true; s.swing.from = { ...ball, vx: 0, vy: 0, vz: 0, top: 0, side: 0 }; s.inc = null; }
+      p.update(1 / 60, s);
+    }
+    tick.push(() => {});
+  }
+  cam(0, Number(q.get('up') ?? 9), Number(q.get('back') ?? 8), 0, 0.55, 0, Number(q.get('fov') ?? 40)); frozen = true;
+}
 // ?view=stickers&who=0&bg=1f6fd0: every sticker and every move as they are shown in the tray.
 if (view === 'stickers') { const { Studio } = await import('../src/render/studio.ts'), { EMOTES } = await import('../src/emotes.ts'), st = new Studio(stage.gl, () => stage.scene.environment), who = Number(q.get('who') ?? 0), box = document.createElement('div'); box.style.cssText = `position:fixed;inset:0;z-index:9;background:#${q.get('bg') ?? '1f6fd0'};display:grid;grid-template-columns:repeat(6,1fr);gap:4px;font:700 14px Nunito;color:#fff;text-align:center`; const t = performance.now(); for (const e of EMOTES.values()) if (e.pose) box.insertAdjacentHTML('beforeend', `<div><img src="${st.draw(looks[who]!, String(who), e.pose)}" width=${q.get('px') ?? 150}><br>${e.text}</div>`); console.info('stickers in', Math.round(performance.now() - t), 'ms'); document.body.append(box); }
 if (view === 'back') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, 0)); cam(0, 5.2, 5.6, 0, 0.6, 0, 22); }
 if (view === 'table') { const t = new Table({ top: '#1f6fd0', line: '#ffffff', frame: '#184f9a', leg: '#3a4256', net: '#ffffff' }); stage.scene.add(t.root); put(looks[0]!, Number(q.get('x') ?? 0), Number(q.get('z') ?? 1.95), 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI); }
 
 // Runs ahead without drawing, then draws one picture (?live=1 keeps going).
-const step = (dt: number) => { for (const a of all) { a.s.t += dt; a.p.update(dt, a.s); } for (const f of tick) f(dt); stage.update(dt, 0, Number(q.get('z') ?? 1.95), 0, 0); };
+const step = (dt: number) => { if (!frozen) for (const a of all) { a.s.t += dt; a.p.update(dt, a.s); } for (const f of tick) f(dt); stage.update(dt, 0, Number(q.get('z') ?? 1.95), 0, 0); };
 for (let i = 0; i < Number(q.get('n') ?? 90); i++) step(1 / 60);
 const t0 = performance.now(); stage.render(); console.info('drawn in', Math.round(performance.now() - t0), 'ms', stage.gl.info.render.calls, 'calls', stage.gl.info.render.triangles, 'triangles'); document.title = 'ready';
 if (q.get('live')) { let last = performance.now(); const run = () => { const now = performance.now(); step(Math.min(0.05, (now - last) / 1000)); last = now; stage.render(); requestAnimationFrame(run); }; run(); }

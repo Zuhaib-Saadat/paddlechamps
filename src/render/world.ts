@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { BODY, COURT, LEAD, STEP, facing, other, type Side } from '../core/constants.ts';
 import { clamp, lerp } from '../core/math.ts';
 import { heat } from '../core/heat.ts';
-import { RELAY, TOSS, type GameEvent, type Match } from '../core/match.ts';
-import { swipe, windows } from '../core/shots.ts';
+import { RELAY, TOSS, type GameEvent, type Match, type Player } from '../core/match.ts';
+import { isStyle, swipe, windows } from '../core/shots.ts';
 import { makeArena, type Arena, type ArenaName } from './arenas.ts';
 import { BallView, SPIN, spinColor } from './ballview.ts';
-import { Cue, type CueState } from './cue.ts';
+import { Cue, ESS, type CueState } from './cue.ts';
 import { Effects } from './effects.ts';
 import type { Look } from './looks.ts';
 import { Ponger, type Scene } from './ponger.ts';
@@ -50,13 +50,13 @@ export class World {
   tempo = 1.9;
   /** Side whose timing ring is shown, or null for none (in demos). */
   you: Side | null = 0;
-  private cueState: CueState = { x: 0, y: 1, z: 1.5, left: 9, window: 0.05, reach: true, high: false, held: false, tall: false, off: 0 };
+  private cueState: CueState = { x: 0, y: 1, z: 1.5, left: 9, window: 0.05, reach: true, high: false, held: false, tall: false, low: false, off: 0 };
   private hot = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
     this.seats[1].rotation.y = Math.PI;
-    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark, this.under, this.stand.root); this.mark.visible = this.under.visible = false; this.under.scale.setScalar(0.86);
+    this.stage.scene.add(this.seats[0], this.seats[1], this.ball.root, this.cue.mesh, this.fx.root, this.mark, this.under, this.behind, this.stand.root); this.mark.visible = this.under.visible = this.behind.visible = false; this.under.scale.setScalar(0.86); this.behind.scale.setScalar(0.94);
     this.stand.onLand = (what, x, z) => { if (what === TOMATO) this.fx.sparks(x, 0.08, z, 9, 1.3, '#e5352b'); else this.fx.dust(x, z, '#ffffff'); };
   }
 
@@ -109,16 +109,17 @@ export class World {
   on(e: GameEvent, m: Match) {
     const { fx, stage, ball } = this, C = spinColor(m.ball.top, m.ball.side, COLOR);
     switch (e.type) {
-      case 'ready': ball.cut(); ball.burn(0); break;
+      case 'ready': ball.cut(); ball.burn(0); ball.fancy = 0; break;
       case 'swing': if (e.shot === 'smash' || e.shot === 'power') this.cast[e.side]?.feel('effort', 0.45); break;
       case 'hit': {
-        const power = e.shot === 'smash' ? 0.55 + 0.45 * e.charge : e.shot === 'power' ? 0.3 + 0.25 * e.charge : clamp((e.speed - 4.4) / 9, 0, 0.4), clean = e.grade === 'perfect' || e.grade === 'good';
+        const style = isStyle(e.shot), power = e.shot === 'smash' ? 0.55 + 0.45 * e.charge : e.shot === 'power' ? 0.3 + 0.25 * e.charge : clamp((e.speed - 4.4) / 9, 0, 0.4), clean = e.grade === 'perfect' || e.grade === 'good';
         DIR.set(m.ball.vx, m.ball.vy, m.ball.vz).normalize(); ball.cut();
         fx.contact(e.x, e.y, e.z, e.grade, C, clean ? power : power * 0.4, DIR); this.hot = burning(e.shot, e.charge, clean); ball.burn(this.hot);
         if (e.shot === 'smash' && clean) { stage.bump(0.5 + 0.5 * e.charge); this.cheer(0.45); } else if (e.shot === 'power' && clean) stage.bump(0.28);
         if (e.side === this.you && e.shot !== 'serve') this.cue.flash(e.grade);
         if (e.grade === 'perfect') this.cast[e.side]?.feel(e.side === this.you ? 'happy' : 'smug', 0.7);
         if (e.stretch > 0.65) this.cast[e.side]?.feel('effort', 0.5);
+        ball.fancy = style ? (clean ? 1 : 0.5) : 0; if (style && clean) { fx.ring(e.x, e.y, e.z, 0.62, 0.34, SPIN.side, { dir: DIR, thick: 0.22, power: 0.85 }); fx.sparks(e.x, e.y, e.z, 12, 2.6, '#e2c2ff', 1); stage.bump(0.2); this.cheer(0.4); this.cast[e.side]?.feel('smug', 1.2); }
         if (e.rally > 6 && e.rally % 4 === 0) this.cheer(0.2 + 0.02 * e.rally);
         break;
       }
@@ -162,8 +163,8 @@ export class World {
       if (side === 1) this.leave(who, m, t);
       const p = m.players[side], q = facing(side), s = this.scenes[side];
       s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
-      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
-      who.size = lerp(SMALL, 1, this.stage.shot.k);
+      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.twirl = p.twirl; s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      who.view.z = side ? 0.56 : -0.56; who.size = lerp(SMALL, 1, this.stage.shot.k);
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       who.update(d, s);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
@@ -176,12 +177,13 @@ export class World {
     if (w && this.carry > 0.01) { w.root.updateMatrixWorld(); w.palm(SPOT); bx = lerp(bx, SPOT.x, this.carry); by = lerp(by, SPOT.y, this.carry); bz = lerp(bz, SPOT.z, this.carry); }
     this.hot *= Math.exp(-d * 1.6); this.ball.burn(this.hot > 0.12 ? this.hot : 0);
     this.ball.update(d, bx, by, bz, held ? 0 : b.top, held ? 0 : b.side, b.vx, b.vz, !held && !o.paused, this.stage.camera.position);
+    if (this.ball.fancy > 0.25 && !held && (this.dust -= d) < 0) { this.dust = 0.045; this.fx.sparks(bx, by, bz, 1, 0.5, '#e2c2ff', 1); }
     this.showCue(m, t, d, o.lag ?? 0);
     this.fx.update(d, this.stage.camera); this.table?.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat); this.stand.update(o.paused ? 0 : dt, bx, bz, m.heat, this.stage.camera);
-    const me = this.scenes[this.you ?? 0]; this.stage.update(dt, this.you === null ? 0 : me.x, this.you === null ? 1.95 : me.z, bx, o.zoom ?? 0);
+    const me = this.scenes[this.you ?? 0]; this.stage.update(dt, this.you === null ? 0 : me.x, this.you === null ? 1.95 : me.z, bx, o.zoom ?? 0, this.you !== null && !!me.inc?.low, this.behind.visible);
   }
 
-  private carry = 0;
+  private carry = 0; private dust = 0;
 
   /** Beaten: spins away while the arena folds up like a pop-up book. */
   private leave(who: Ponger, m: Match, t: number) {
@@ -191,21 +193,31 @@ export class World {
   }
 
   private showCue(m: Match, t: number, dt: number, lag: number) {
-    const side = this.you; this.under.visible = false; if (side === null) return this.cue.update(dt, null);
+    const side = this.you; this.under.visible = this.behind.visible = false; if (side === null) return this.cue.update(dt, null);
     const p = m.players[side], c = this.cueState, inc = m.receiver === side && !p.swing?.at ? m.incoming[side] : m.receiver === side && p.swing && p.swing.at < m.hitT ? m.incoming[side] : null, f = facing(side);
     if (inc) {
       c.x = inc.x * f; c.y = inc.y; c.z = inc.z * f; c.left = inc.t - LEAD + lag - t; c.reach = inc.reach; c.high = inc.high; c.held = p.winding; c.off = (inc.x - p.x) * f;
-      c.tall = inc.tall;
-      // A high ball gives time: show the nearest good place for it as soon as it is on its way.
-      if (inc.tall && c.left > 0.2 && m.phase === 'rally') { const a = inc.x - p.hand * BODY.fore, b = inc.x + p.hand * BODY.back, x = Math.abs(a - p.x) <= Math.abs(b - p.x) + 0.12 ? a : b; this.under.visible = this.cue.strength > 0; this.under.position.set(clamp(x, -COURT.x, COURT.x) * f, 0.012, clamp(clamp(p.z, inc.z + BODY.front - BODY.lunge * 0.6, inc.z + BODY.front + BODY.lunge * 0.6), COURT.zNear, COURT.zFar) * f); (this.under.material as THREE.ShaderMaterial).uniforms.t!.value = t; }
+      c.tall = inc.tall; c.low = inc.low;
+      if (m.phase === 'rally' && c.left > 0.2) {
+        // A high ball gives time: show the nearest good place for it as soon as it is on its way.
+        if (inc.tall && !inc.low) this.put(this.under, p, inc.x, clamp(p.z, inc.z + BODY.front - BODY.lunge * 0.6, inc.z + BODY.front + BODY.lunge * 0.6), t);
+        // Behind it the place to let the ball drop, for the snake shot. For all other balls only when somebody goes back on their own: the floor stays calm.
+        if (inc.deep && (inc.low || inc.tall || this.teach || p.wantZ > COURT.zReady + 0.35)) this.put(this.behind, p, inc.deep.x, inc.deep.stand, t);
+      }
       c.window = windows(p.winding ? swipe({ charge: Math.max(0.3, p.charge) }) : swipe(), 0, p.help.ease).perfect;
       return this.cue.update(dt, c);
     }
     if (m.phase === 'serve' && m.server === side && m.tossT !== null && !(p.swing && p.swing.at >= m.tossT)) {
-      const b = m.ball; c.x = b.x; c.y = 1.07; c.z = b.z; c.left = m.tossT + TOSS.best - LEAD + lag - t; c.window = 0.05 * p.help.ease; c.reach = true; c.high = c.held = c.tall = false; c.off = 0;
+      const b = m.ball; c.x = b.x; c.y = 1.07; c.z = b.z; c.left = m.tossT + TOSS.best - LEAD + lag - t; c.window = 0.05 * p.help.ease; c.reach = true; c.high = c.held = c.tall = c.low = false; c.off = 0;
       return this.cue.update(dt, c);
     }
     this.cue.update(dt, null);
+  }
+
+  /** Marks the floor for a ball at x, z being where to stand: on that side of the ball where the player is anyway. */
+  private put(mark: THREE.Mesh, p: Player, x: number, z: number, t: number) {
+    const f = facing(p.side), a = x - p.hand * BODY.fore, b = x + p.hand * BODY.back; mark.visible = this.cue.strength > 0; (mark.material as THREE.ShaderMaterial).uniforms.t!.value = t;
+    mark.position.set(clamp(Math.abs(a - p.x) <= Math.abs(b - p.x) + 0.12 ? a : b, -COURT.x, COURT.x) * f, 0.012, clamp(z, COURT.zNear, COURT.zDeep) * f);
   }
 
   /** A glowing spot on the floor to run to. */
@@ -213,6 +225,10 @@ export class World {
   private mark = spotlight();
   /** The same for a high ball. */
   private under = spotlight();
+  /** And behind it for the snake shot. */
+  private behind = spotlight(true);
+  /** In the lesson about the snake shot its place is always shown. */
+  teach = false;
 
   private studio: Studio | null = null; private made = new Map<string, string>(); private warmed: Promise<unknown> | null = null;
   private atelier() { return this.studio ??= new Studio(this.stage.gl, () => this.stage.scene.environment); }
@@ -240,10 +256,12 @@ export class World {
 }
 const COLOR = new THREE.Color(), DIR = new V(), SPOT = new V();
 const burning = (shot: string, charge: number, clean: boolean) => (!clean ? 0 : shot === 'smash' ? 0.6 + 0.4 * charge : shot === 'power' ? 0.3 + 0.3 * charge : 0);
-function spotlight() {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 p; void main() { p = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float t; varying vec2 p; void main() { float r = length(p), e = fwidth(r), k = fract(t * .9); float ring = smoothstep(.07 + e, .07, abs(r - .86)), wave = smoothstep(.05 + e, .05, abs(r - k * .86)) * (1. - k), fill = smoothstep(.86, .8, r) * .3; float a = max(max(ring, wave), fill); if (a < .01) discard; gl_FragColor = vec4(mix(vec3(1., .72, .16), vec3(1., .95, .7), ring), a);
+/** snake: purple, with an S on it. */
+function spotlight(snake = false) {
+  const [on, off] = snake ? ['vec3(.95, .86, 1.)', 'vec3(.42, .1, .95)'] : ['vec3(1., .95, .7)', 'vec3(1., .72, .16)'];
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 p; void main() { p = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform float t; varying vec2 p; ${ESS} void main() { float r = length(p), e = fwidth(r), k = fract(t * .9); float ring = smoothstep(.07 + e, .07, abs(r - .86)), wave = smoothstep(.05 + e, .05, abs(r - k * .86)) * (1. - k), fill = smoothstep(.86, .8, r) * ${snake ? '.62' : '.3'}, letter = ${snake ? 'smoothstep(.09 + e, .09, ess(p, .27))' : '0.'}; float a = max(max(max(ring, wave), fill), letter); if (a < .01) discard; gl_FragColor = vec4(mix(${off}, ${on}, max(ring, letter)), a);
     #include <colorspace_fragment>
   }` }));
   m.renderOrder = 6; return m;
 }
-const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, serve: null });
+const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null });

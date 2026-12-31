@@ -15,7 +15,7 @@ export function spinColor(top: number, side: number, to = new THREE.Color()) {
   return to.copy(FLAT).lerp(top >= 0 ? TOP : BACK, clamp((t - 0.12) * 1.7));
 }
 
-const MOST = 40;
+const MOST = 56;
 /** Drawn larger the higher it is. Seen from above, the camera alone makes too little of it to tell a high ball from a low one. */
 export const nearer = (y: number) => 1 + 1.45 * clamp((y - 0.95) / 1.65);
 /** What the ball looks like, by multiplier. Always light and warm, never the blue or green of a table; the trail keeps telling the spin. */
@@ -77,6 +77,8 @@ export class BallView {
 
   /** Forget the trail, for example when the ball is picked up for the next serve. */
   cut() { this.pts.length = 0; }
+  /** A shot for show leaves a longer trail for a while: 1 just hit, 0 like any other. */
+  fancy = 0;
   /** How hot the shot is: 0 normal, 1 a full smash. */
   burn(k: number) { this.heat = k; }
   bounce(speed: number) { this.squash = clamp(speed / 9, 0.15, 0.6); }
@@ -98,14 +100,14 @@ export class BallView {
 
     // Trail
     spinColor(top, side, C1); this.color.lerp(C1, Math.min(1, dt * 30));
-    const long = 0.17 + 0.16 * this.heat, P = this.pts;
+    this.fancy = Math.max(0, this.fancy - dt / 1.7); const long = 0.17 + 0.16 * this.heat + 0.24 * Math.min(1, this.fancy * 3), P = this.pts;
     if (live) { const l = P[P.length - 1]; if (!l || (l.x - x) ** 2 + (l.y - y) ** 2 + (l.z - z) ** 2 > 0.0004) P.push({ x, y, z, t: this.t }); }
     while (P.length && (this.t - P[0]!.t > long || P.length > MOST - 1)) P.shift();
     const n = P.length + 1; let k = 0;
     for (let i = 0; i < n && n > 2; i++) {
       const p = i < P.length ? P[i]! : this.at, q = i > 0 ? P[i - 1]! : p, r = i < P.length - 1 ? P[i + 1]! : this.at;
       T1.set(r.x - q.x, r.y - q.y, r.z - q.z); T2.set(eye.x - p.x, eye.y - p.y, eye.z - p.z); T1.cross(T2).normalize();
-      const age = i < P.length ? clamp((this.t - P[i]!.t) / long) : 0, w = BALL_SHOWN * nearer(p.y) * lerp(0.96, 0.1, age) * (1 + 0.4 * this.heat);
+      const age = i < P.length ? clamp((this.t - P[i]!.t) / long) : 0, w = BALL_SHOWN * nearer(p.y) * lerp(0.96, 0.1, age) * (1 + 0.4 * this.heat + 0.2 * this.fancy);
       const a = (1 - age) ** 1.3 * (0.72 + 0.25 * this.heat);
       C1.copy(this.color); if (this.heat > 0) C1.lerp(C2.set(SPIN.smash).lerp(HOT, clamp(age * 1.5)), this.heat);
       for (const s of [-1, 1]) { this.pos.setXYZ(k, p.x + T1.x * w * s, p.y + T1.y * w * s, p.z + T1.z * w * s); this.col.setXYZW(k, C1.r, C1.g, C1.b, a); k++; }

@@ -7,7 +7,7 @@ import { Ponger, type Act, type Scene } from './ponger.ts';
 export interface Pose { mood: Mood; /** Drawn around the character. */ with?: Prop; act?: Act; /** Seconds into the move. */ at?: number; /** The whole body instead of head and shoulders. */ body?: boolean; shades?: boolean; tilt?: number }
 export type Prop = 'joy' | 'tears' | 'hearts' | 'flames' | 'steam' | 'sweat' | 'zzz' | 'ask' | 'shock' | 'stars' | 'party' | 'notes';
 const SIZE = 192, INNER = 184;
-const still = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, serve: null });
+const still = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null });
 
 export class Studio {
   private gl: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);

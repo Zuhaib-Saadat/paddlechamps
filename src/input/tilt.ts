@@ -1,4 +1,4 @@
-// Phone tilt to a lean: x -1 (left) to +1 (right), y -1 (back) to +1 (forward). Pure: feed it the sensor's angles in degrees.
+// Phone tilt to a lean: x -1 (left) to +1 (right), y -1 (back, and a little further for the lowest balls) to +1 (forward). Pure: feed it the sensor's angles in degrees.
 //
 // Gravity decides. A car, a bus or a swivel chair turns the phone too, and that is not steering: a turn about the vertical only
 // ever strengthens a lean that gravity confirms, and never makes one.
@@ -42,6 +42,8 @@ export interface TiltOptions {
   dead: number;
 }
 
+/** How far beyond the full way back the phone may be tipped: only a ball that is left to drop far behind the table needs that. */
+export const FURTHER = 1.35;
 /** A hand holds the phone this many degrees crooked without noticing. More is only taken for the middle when the player asks for it. */
 const CROOKED = 3;
 /** Turned further than this, the player is lying on their side, or the phone is. */
@@ -96,7 +98,7 @@ export class Tilt {
     // Look a touch ahead: makes up for the delay between moving the hands and seeing the result.
     const rocked = t < this.steadyTill, ease = Math.min(1, dt / (rocked ? 0.2 : 0.028)), vs = rocked ? 0 : (side - this.sideDeg) / dt, vt = rocked ? 0 : (tip - this.tipDeg) / dt;
     this.sideDeg = side; this.tipDeg = tip;
-    const ahead = 0.02, tx = this.shape(side + clampTo(vs * ahead, 4), this.o.side), ty = this.shape(tip + clampTo(vt * ahead, 4), this.o.tip);
+    const ahead = 0.02, tx = this.shape(side + clampTo(vs * ahead, 4), this.o.side), ty = this.shape(tip + clampTo(vt * ahead, 4), this.o.tip, FURTHER);
     this.x += (tx - this.x) * ease; this.y += (ty - this.y) * ease;
     this.follow(up, side, tip, dt);
   }
@@ -106,7 +108,7 @@ export class Tilt {
     if (!this.up) return;
     if (this.set) { // finish the way to where the phone was last seen
       const dt = Math.min(0.05, now - Math.max(this.eased, this.t)); this.eased = now; if (now - this.t < 0.05 || dt <= 0) return;
-      const k = Math.min(1, dt / 0.06); this.x += (this.shape(this.sideDeg, this.o.side) - this.x) * k; this.y += (this.shape(this.tipDeg, this.o.tip) - this.y) * k; return;
+      const k = Math.min(1, dt / 0.06); this.x += (this.shape(this.sideDeg, this.o.side) - this.x) * k; this.y += (this.shape(this.tipDeg, this.o.tip, FURTHER) - this.y) * k; return;
     }
     if (!this.quiet) this.quiet = now;
     if (now - this.quiet > HOLD && now - this.t > HOLD) this.settle(this.up);
@@ -157,9 +159,9 @@ export class Tilt {
   /** For somebody lying down: as if their head were up. */
   private righten(u: Vec): Vec { const c = cos(this.world), s = sin(this.world); return this.world ? [u[0] * c + u[1] * s, u[1] * c - u[0] * s, u[2]] : u; }
 
-  private shape(deg: number, full: number) {
+  private shape(deg: number, full: number, below = 1) {
     const a = Math.abs(deg);
-    return a <= this.o.dead ? 0 : Math.sign(deg) * Math.min(1, (a - this.o.dead) / (full - this.o.dead));
+    return a <= this.o.dead ? 0 : Math.sign(deg) * Math.min(deg < 0 ? below : 1, (a - this.o.dead) / (full - this.o.dead));
   }
 }
 /** How far the right side is down, how far the phone is tipped up from lying flat, and how far it is turned like a wheel. */

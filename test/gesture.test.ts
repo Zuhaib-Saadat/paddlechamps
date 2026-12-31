@@ -45,12 +45,12 @@ test('a bent swipe bends the ball the same way; the natural arc of a thumb does 
 });
 test('holding first winds up, and the flick is measured from where the thumb rested', () => {
   const l = draw(straight(-30, 110), 0.09, 0.6), s = last(l);
-  assert.equal(kinds(l), 'press hold swing refine'); assert.ok(Math.abs(s.aim + 30 / 46) < 0.14, String(s.aim));
+  assert.equal(kinds(l), 'press hold swing refine bend shape'); assert.ok(Math.abs(s.aim + 30 / 46) < 0.14, String(s.aim));
   const lift = draw(() => [0, 0], 0.01, 0.6); assert.equal(kinds(lift), 'press hold drop');
 });
 test('tap, tiny flick and nothing in between', () => {
   const T = draw(() => [0, 0], 0.05); assert.equal(kinds(T), 'press tap'); assert.equal(T.at(-1)!.t, 5, 'a tap counts from when the finger landed');
-  assert.equal(kinds(draw(straight(0, 15), 0.03, 0, 0.1)), 'press swing');
+  assert.equal(kinds(draw(straight(0, 15), 0.03, 0, 0.1)), 'press swing shape');
 });
 test('a trembling thumb never swings by itself', () => {
   assert.equal(kinds(draw(() => [0, 0], 0.01, 3, 1.6)), 'press hold drop');

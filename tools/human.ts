@@ -3,7 +3,7 @@
 import { BODY, COURT, LEAD, STEP, TABLE, type Side } from '../src/core/constants.ts';
 import { Rng, clamp, span } from '../src/core/math.ts';
 import { TOSS, type Match } from '../src/core/match.ts';
-import { swipe, tap, type Stroke } from '../src/core/shots.ts';
+import { flourish, isStyle, swipe, tap, type Stroke } from '../src/core/shots.ts';
 
 export interface Person {
   name: string;
@@ -15,7 +15,12 @@ export interface Person {
   aim: number; corners: number;
   /** How often they hold for a smash when the ball is high, and choose the right answer to a spin. */
   smash: number; fit: number;
+  /** How often they try a turnaround when there is time for one, and a snake when the ball drops low enough. Left out: never. */
+  style?: { turn: number; snake: number };
 }
+/** The same people when they like to show off. Drawing a circle to the end in time is less exact than setting off in time, an S even less. */
+export const showing = (p: Person, turn: number, snake: number): Person => ({ ...p, style: { turn, snake } });
+const DRAWS = { turnaround: 0.48, snake: 0.42 }, LOOSE = { turnaround: 1.4, snake: 1.55 };
 /** Timing: people meet a moving thing with a spread of 30 (trained) to 90 ms (first try); swiping is less exact than tapping. One degree of tilt is 9 cm. */
 export const PEOPLE: Person[] = [
   { name: 'first day', react: 0.4, turn: 0.19, place: 0.27, spread: 0.08, aim: 0.36, corners: 0.1, smash: 0.25, fit: 0.35 },
@@ -26,13 +31,13 @@ export const PEOPLE: Person[] = [
 
 export class Human {
   private rng: Rng; private seen = -9; private from = 0; private goal = { x: 0, z: COURT.zReady as number }; private at = { x: 0, z: COURT.zReady as number };
-  private plan: { off: number; done: boolean; s: Stroke } | null = null; private deep = -1; private seenServe = -1; private served = false;
+  private plan: { off: number; done: boolean; s: Stroke } | null = null; private deep = -1; private low = false; private seenServe = -1; private served = false;
   readonly m: Match; readonly side: Side; readonly who: Person;
   constructor(m: Match, side: Side, who: Person, seed: number) { this.m = m; this.side = side; this.who = who; this.rng = new Rng(seed); }
   private normal() { const a = Math.max(1e-9, this.rng.next()), b = this.rng.next(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(6.28318 * b); }
 
   step() {
-    const { m, who, side, at } = this, me = m.players[side], r = this.rng;
+    const { m, who, side, at } = this, me = m.players[side], foe = m.players[side ? 0 : 1], r = this.rng;
     // The hands: the phone follows where they want to go.
     const k = 1 - Math.exp(-STEP / who.turn); at.x += (this.goal.x - at.x) * k; at.z += (this.goal.z - at.z) * k; m.move(side, at.x, at.z);
 
@@ -44,15 +49,20 @@ export class Human {
     }
     if (m.receiver !== side) { this.plan = null; if (m.t - m.hitT > 0.25) { this.goal.x = 0; this.goal.z = COURT.zReady; } return; }
     const inc = m.incoming[side]; if (!inc) return;
-    if (m.hitT !== this.seen) { this.seen = m.hitT; this.from = m.hitT + who.react * r.range(0.8, 1.25); this.plan = null; this.wrong = [this.normal() * who.place, this.normal() * who.place * 0.8]; this.deep = -1; }
+    if (m.hitT !== this.seen) { this.seen = m.hitT; this.from = m.hitT + who.react * r.range(0.8, 1.25); this.plan = null; this.wrong = [this.normal() * who.place, this.normal() * who.place * 0.8]; this.deep = -1; this.low = !!who.style && !!inc.deep && r.next() < who.style.snake; }
     if (m.t < this.from) return;
+    if (this.low) { // back into the circle, and wait for the ball to drop
+      const d = inc.deep; if (!d || (d.t - m.t < DRAWS.snake && !inc.low)) this.low = false;
+      else { this.goal.x = d.x + ((d.x - me.x) * me.hand >= -0.1 ? -BODY.fore : BODY.back) * me.hand + this.wrong[0]!; this.goal.z = Math.min(COURT.zDeep, d.stand + this.wrong[1]!); if (inc.low) this.plan ??= { s: flourish('snake', r.next() < 0.5 ? -1 : 1), off: this.off(LOOSE.snake), done: false }; if (this.plan && !this.plan.done && m.t >= inc.t + this.plan.off - LEAD) { m.swing(side, this.plan.s); this.plan.done = true; } return; }
+    }
     const right = (inc.x - me.x) * me.hand >= -0.1; this.goal.x = inc.x + (right ? -BODY.fore : BODY.back) * me.hand + this.wrong[0]!; if (this.deep < 0) this.deep = inc.z + BODY.front + this.wrong[1]!; this.goal.z = this.deep;
-    if (!this.plan) { const s = this.choose(); 
+    if (!this.plan) { const s = who.style && inc.t - m.t > DRAWS.turnaround + 0.08 && r.next() < who.style.turn ? flourish('turnaround', r.next() < who.corners ? (-foe.x > 0 ? -1 : 1) : r.next() < 0.5 ? -1 : 1) : this.choose();
       // Pressure shakes the hands: a fast ball, one that bends or bites, a rally that has been going on for long.
       const press = 1 + 0.5 * span(inc.speed, 4.2, 7) + 0.25 * Math.min(1, Math.abs(m.ball.side) + Math.max(0, -m.ball.top)) + 0.3 * m.heat;
-      this.plan = { s, off: this.off((s.charge ? 1.15 : 1) * press), done: false };
+      this.plan = { s, off: this.off((isStyle(s.kind) ? LOOSE[s.kind] : s.charge ? 1.15 : 1) * press), done: false };
     }
     const p = this.plan; if (p.done) return; // the eye follows the ring until the thumb moves
+    if (p.s.kind === 'turnaround') { const k = (m.t - (inc.t + p.off - LEAD - DRAWS.turnaround)) / DRAWS.turnaround; if (k > 0) m.twirl(side, p.s.aim * Math.min(1, k)); }
     if (p.s.charge && !me.winding && m.t >= inc.t - 0.12 - 0.5 * p.s.charge && !(me.swing && m.t < me.swing.until)) m.wind(side);
     if (m.t >= inc.t + p.off - LEAD) { m.swing(side, p.s.charge ? { ...p.s, charge: me.winding ? me.charge : 0 } : p.s); p.done = true; }
   }

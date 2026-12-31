@@ -66,6 +66,17 @@ Aim: the direction of the swipe. Straight up is straight ahead, 46 degrees or mo
 
 Spin is the paper-scissors-stone of the game: a block fails against backspin, a chop fails against topspin, a drive lifts both. Trail colours: orange topspin, blue backspin, purple sidespin, white flat.
 
+**Shots for show.** Harder to do, good to look at, and worth more. They work in every mode, also online, once the basics are known; opponents on the tour do not play them yet.
+
+| Thumb | Shot | When | What it does |
+|---|---|---|---|
+| Draw a circle, either way round. Set off when the ring appears, be round when it closes | **Turnaround**: a full spin of the body into the hit | with enough time and a good stand; stretching for the ball spoils it more than usual | goes to the side of the turn, close to the edge, and bends that way |
+| Step back into the purple circle, let the ball drop, draw an S as the purple ring closes | **Snake**: hit under the height of the table | a slow or high ball that drops far enough back: most balls of the first four opponents, about every fifth of the last two | slow and with the heaviest sidespin there is: jumps about 1.2 m aside when it lands |
+
+- **An ordinary swipe is never held up for this.** A swipe that comes in time for the ball is a shot at that very moment. Only one that would have been too early is watched: if it becomes a circle or an S it is judged when the shape is complete, if not it was too early. An S at a ball in the usual place is an ordinary curve.
+- What is drawn is judged by how its direction turns, not by its size or where it is (`src/input/shape.ts`). The body turns along with the thumb.
+- **The purple circle** shows itself for high balls and when somebody runs back by themselves, so the floor stays calm. Whoever wants to stand there has chosen the later moment, and the ring moves over there. As soon as the usual moment would be fixed, the choice is fixed as well.
+
 ## 5. Timing
 
 | | Normal shot | Tap | Full power | What happens |
@@ -75,7 +86,7 @@ Spin is the paper-scissors-stone of the game: a block fails against backspin, a 
 | Early / late | ±170 ms | ±200 ms | ±115 ms | early dives and is pulled across the body, late floats up and slides outwards |
 | Beyond | | | | a miss |
 
-The table shows the bare numbers. *Relaxed* widens them by 35%, *Normal* by 8%, *Pro* narrows them by 18%.
+A turnaround and a snake need a tenth more exactness than a normal shot, and the moment that counts is the end of the drawing. The table shows the bare numbers. *Relaxed* widens them by 35%, *Normal* by 8%, *Pro* narrows them by 18%.
 
 - **The ring can be trusted.** From a third of a second before contact its moment is fixed, whatever the feet still do.
 - **No dice.** The same swipe at the same moment always gives the same ball. A mistake to the middle stays in but sits up for a smash; the same mistake to a corner goes out. So the risk is the player's own choice.
@@ -105,7 +116,7 @@ The computer plays through the same commands as a thumb, with human limits: reac
 
 When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
 
-**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: eleven small goals inside real rallies, from turning the phone to serving.
+**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: thirteen small goals inside real rallies, from turning the phone to emotes, and two more for the shots for show, where a tip says what to change after every try that did not work.
 
 **How hard it is**, on *Normal*, in simulated matches with people who react late, tilt inexactly and swipe with a natural scatter (80, 58, 42 and 30 ms):
 
@@ -136,6 +147,7 @@ One ball, one opponent after the other, one number to beat: your own. There are 
 |---|---|
 | Return: perfect / good / early or late | 20 / 12 / 8 |
 | into a corner / full power / smash | +10 / +10 / +20 |
+| turnaround / snake | +30 / +45. In simulated runs people who try one with every possible ball get about as many points a minute as those who never do |
 | Opponent beaten | 100, and 25 more for each one before; +50 with a smash |
 | Streak of 5, 10, 20, 30, 50, 75, 100, then every 50 | 0, 100, 250, 500, 1,000, 2,000, 3,000 (not multiplied) |
 
@@ -193,7 +205,7 @@ On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 
 ```
 src/core    the rules: ball, shots, timing, match, computer opponent. No screen, no browser. 120 steps a second, repeatable
-src/input   sensor -> lean, thumb -> stroke, keyboard and stick as fallback
+src/input   sensor -> lean, thumb -> stroke, circle or S, keyboard and stick as fallback
 src/render  three.js: arenas, characters, ball, effects, camera
 src/audio   sounds and music, made in code
 src/app     React: menus, score, settings, tutorial. Never touches the 3D scene directly

@@ -11,7 +11,7 @@ import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Smile,
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
 import { sum } from './journal.ts';
-import { STEPS } from './lesson.ts';
+import { FLAIR, STEPS } from './lesson.ts';
 import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
 
 export type P = { game: Game };
@@ -34,6 +34,7 @@ export function App({ game }: P) {
     {panel === 'pause' && <PausePanel game={game} />}
     {panel === 'settings' && <SettingsPanel game={game} />}
     {panel === 'guide' && <GuidePanel game={game} />}
+    {panel === 'learn' && <LearnPanel game={game} />}
     {panel === 'sensor' && <SensorPanel game={game} />}
     {panel === 'log' && <LogPanel game={game} />}
     {panel === 'second' && <Panel title="One more ball?"><p>Watch an advert and play on from here: score, multiplier and opponent stay. Once per run.</p><div className="stack"><Btn kind="main" onClick={() => void game.second(true)}><b>Watch and play on</b></Btn><Btn onClick={() => void game.second(false)}><b>{screen !== 'title' ? 'No, show my result' : 'No thanks'}</b></Btn></div></Panel>}
@@ -53,7 +54,7 @@ function Title({ game }: P) {
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
         {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>With friends, or against anybody</small></Btn>}
-        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => void game.play('lesson')}><b>Learn to play</b><small>{learned ? `${STEPS.length} small lessons` : 'New? Three minutes'}</small></Btn></div>
+        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => { if (learned) game.panel('learn'); else void game.play('lesson'); }}><b>Learn to play</b><small>{learned ? 'Basics and style shots' : 'New? Three minutes'}</small></Btn></div>
         {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
       </nav>
     </div>
@@ -214,10 +215,11 @@ function ResultCard({ game }: P) {
   if (r.run) return <RunCard game={game} r={r.run} who={who} />; if (r.mode === 'friend') return <OnlineResult game={game} r={r} who={who} />;
   const facts: [string, string][] = [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Off the beat by', `${r.timing} ms`]];
   return <div className="screen result"><div className="side">
-    <h2>{r.mode === 'lesson' ? 'You are ready!' : r.won ? 'You win!' : `${who.short} wins`}</h2>
+    <h2>{r.mode === 'lesson' ? (r.flair ? 'What style!' : 'You are ready!') : r.won ? 'You win!' : `${who.short} wins`}</h2>
     {r.mode === 'match' && <><div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{r.won && <span className="stars big">{[1, 2, 3].map(i => <i key={i} className={i <= r.stars ? 'won' : ''} style={{ animationDelay: `${0.2 + i * 0.38}s` }}><Star on={i <= r.stars} /></i>)}</span>}</div><div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}</b>{r.won ? who.lost : who.won}</blockquote></div>{!r.won && <div className="tip"><b>Tip</b> {who.tip}</div>}</>}
-    {r.mode === 'lesson' ? <p className="job">Now see how far you get. The first ones go easy on you.</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    {r.mode === 'lesson' ? <p className="job">{r.flair ? 'Both shots work everywhere. In the endless rally each one that lands brings extra points.' : 'Now see how far you get. The first ones go easy on you.'}</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
     {r.racket && <div className="prize"><Racket {...r.racket.look.racket} /><span><b>You won {r.racket.short}'s racket</b>{r.unlocked && <small>Next up: {r.unlocked.name}</small>}</span></div>}
+    {r.mode === 'lesson' && !r.flair && <Btn onClick={() => void game.play('lesson', true, true)}><b>Style shots</b><small>Two more lessons, for showing off</small></Btn>}
     <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn>
       {r.mode === 'match' && r.won && who.id !== 'grand' ? <Btn kind="main" onClick={() => game.versus(RIVALS[RIVALS.findIndex(x => x.id === who.id) + 1]!)}><b>Next opponent</b></Btn> : r.mode === 'lesson' ? <Btn kind="main" onClick={() => void game.play('rally', true)}><b>Endless rally</b></Btn> : null}
       {r.mode !== 'lesson' && <Btn kind={r.mode === 'match' && r.won ? '' : 'main'} onClick={() => void game.play(r.mode, true)}><b>{r.mode === 'match' && !r.won ? 'Rematch' : 'Again'}</b></Btn>}
@@ -234,6 +236,10 @@ function PausePanel({ game }: P) {
   const friend = useUi(game.ui, u => u.mode) === 'friend';
   return <Panel title="Paused">{friend && <p>The other player is waiting. The point is played again. Settings and controls are open again as soon as you have left the match.</p>}{game.controls.moves === 'tilt' && <p>The middle is set again when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn>{!friend && <><Btn onClick={() => game.panel('guide')}><b>Controls</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn></>}<Btn onClick={() => game.quit()}><b>{friend ? 'Leave the match' : 'Leave'}</b></Btn></div></Panel>;
 }
+/** For whoever knows the basics already. */
+const LearnPanel = ({ game }: P) => <Panel title="Learn to play" onClose={() => game.closePanel()}><div className="stack">
+  <Btn kind="main" onClick={() => void game.play('lesson', false, true)}><b>Style shots</b><small>{FLAIR.map(s => s.title).join(' and ')}</small></Btn>
+  <Btn onClick={() => void game.play('lesson')}><b>The basics</b><small>{STEPS.length} small lessons</small></Btn></div></Panel>;
 function SensorPanel({ game }: P) {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return <Panel title="No motion sensor"><p>{!isSecureContext ? 'Phones only share their motion sensor with secure pages. Open the address that starts with https.' : ios ? 'Without permission for motion the phone cannot steer your player. To be asked again, close this tab and open the game anew.' : 'This browser does not pass on the motion sensor. In Chrome, look under Site settings, Motion sensors.'}</p><div className="stack"><Btn kind="main" onClick={() => game.sensorSkip()}><b>Play with a thumb stick</b></Btn><Btn onClick={() => void game.sensorAgain()}><b>Try the sensor again</b></Btn></div></Panel>;
@@ -266,6 +272,7 @@ const TURNING: Record<Ui['moves'], Line[]> = {
 const SHOT_LIST: Line[] = [
   ['up', 'Drive', 'Swipe up as the ring closes. Faster flick, faster ball', '#ff9a2e'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'], ['serve', 'Serve', 'Hold to throw the ball, then swipe. Or just flick up', '#ffffff'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
   ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['up', 'High ball', 'Stand in the circle, wait for the ring', '#ffe14d'],
+  ['circle', 'Turnaround', 'Draw a circle, either way. Start as the ring appears, finish as it closes', '#c77dff'], ['snake', 'Snake', 'Slow or high ball: step back into the purple circle, let it drop, draw an S', '#c77dff'],
 ];
 let lastGuide: 'move' | 'hit' | 'say' = 'move';
 function GuidePanel({ game }: P) {

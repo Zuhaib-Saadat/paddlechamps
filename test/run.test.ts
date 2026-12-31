@@ -26,6 +26,12 @@ test('timing, corners and smashes are worth more, and the multiplier multiplies 
   const e = new Run(), ev = give(e, need(1)); assert.equal(e.mult, 2); assert.ok(ev.some(x => x.type === 'mult' && x.now === 2 && x.up)); const was = e.score; give(e); assert.equal(e.score - was, RUN.hit.good * 2);
   give(e, 200, 'perfect'); assert.equal(e.mult, RUN.top); assert.equal(e.fed, 1);
 });
+test('style shots bring extra points when they are clean, times the multiplier, and nothing when they are not', () => {
+  for (const shot of ['turnaround', 'snake'] as const) {
+    const r = new Run(); r.on(hit('good', shot)); const ev = r.on(lands(RUN.cornerX + 0.1)); assert.equal(r.score, RUN.hit.good + RUN[shot]); assert.ok(ev.some(e => e.type === 'gain' && e.extra === shot));
+    const l = new Run(); l.on(hit('late', shot)); l.on(lands()); assert.equal(l.score, RUN.hit.late); const m = new Run(); give(m, need(1)); const was = m.score; m.on(hit('good', shot)); m.on(lands()); assert.equal(m.score - was, (RUN.hit.good + RUN[shot]) * 2);
+  }
+});
 test('a lost ball ends the streak and halves the multiplier; beating somebody keeps both', () => {
   const r = new Run(); give(r, 40, 'perfect'); const m = r.mult, s = r.streak; assert.ok(m >= 4); r.on(point(0)); assert.equal(r.streak, s); assert.ok(r.mult >= m); assert.equal(r.beaten, 1);
   const now = r.mult; r.on(hit()); r.on(point(1)); assert.equal(r.streak, 0); assert.equal(r.longest, s); assert.equal(r.mult, Math.floor(now / 2)); assert.equal(r.balls, 2); r.on(point(1)); const end = r.on(point(1)); assert.ok(end.some(e => e.type === 'end')); const score = r.score; give(r, 3); assert.equal(r.score, score, 'nothing counts afterwards');

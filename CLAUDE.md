@@ -5,9 +5,10 @@ Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why) and the READM
 ## House rules
 
 - **Core stays pure.** `src/core` knows no browser, no three.js and no randomness except the seeded `Rng`. It reports events; graphics, sound, vibration, tutorial and network listen to the same ones. New rules go there, with a test.
-- **Both sides are equal.** Everything a player can do goes through the commands of `Match` (`move`, `wind`, `toss`, `swing`, `refine`), whether it comes from a thumb, the computer or a friend's phone. Each side thinks in its own frame: +z is my half, +x is my right. `facing(side)` turns it into world coordinates.
+- **Both sides are equal.** Everything a player can do goes through the commands of `Match` (`move`, `wind`, `toss`, `swing`, `refine`, `twirl`), whether it comes from a thumb, the computer or a friend's phone. Each side thinks in its own frame: +z is my half, +x is my right. `facing(side)` turns it into world coordinates.
 - **No dice in shots.** The same swipe at the same moment gives the same ball. Difficulty comes from windows, speed and the opponent, never from luck.
-- **The ring must stay honest.** Its moment is fixed `LOCK` seconds before contact. Nothing may move it after that.
+- **The ring must stay honest.** Its moment is fixed `LOCK` seconds before contact. Nothing may move it after that. A slow ball has two moments, the usual one and the low one for the snake; which of them counts is fixed together with the earlier one.
+- **Shots for show** (circle and S: `src/input/shape.ts`, `src/app/flourish.ts`, `flourish` in `src/core/shots.ts`): only a swipe that would have come too early may be watched to see what else becomes of it. A swipe that comes in time is a shot at once and is never delayed. For whoever draws nothing the game has to stay exactly the same (`test/style.test.ts`). Changed the recogniser? `test/shape.test.ts` draws thousands of crooked circles, S shapes and ordinary swipes.
 - **Changed a number that shapes difficulty?** Run `npm run balance` before and after and look at the whole table. The tour should get harder step by step. For the endless rally: `npm run balance:run -- normal 40` (also `easy`, `pro`), and `npm run balance:career -- 6 22 on 0,1,2` for how records fall over many runs.
 - React never touches the 3D scene and the scene never touches React: `game.ts` puts what the menus show into the store.
 - Fast on phones: create nothing per frame, share the one `vinyl` material, stay under 100 draw calls and 250,000 triangles (shadows included). Respect the calm setting.
@@ -36,4 +37,4 @@ Phone speakers play almost nothing below 400 Hz. Everything that matters (hits, 
 
 ## Checking
 
-`npm run check && npm test`, then play it. Headless browsers draw in software and are slow: set `window.game.blind = true` to switch drawing off, use `game.advance(dt, now)` to run ahead, and `game.paint(dt, now)` for a single picture. `tools/lab.html?view=cast|faces|acts|back|table|arena` shows parts of the 3D world on their own.
+`npm run check && npm test`, then play it. Headless browsers draw in software and are slow: set `window.game.blind = true` to switch drawing off, use `game.advance(dt, now)` to run ahead, and `game.paint(dt, now)` for a single picture. `tools/lab.html?view=cast|faces|acts|back|table|arena` shows parts of the 3D world on their own, `?view=style&shot=snake&way=-1` the shots for show in nine moments. Thumbs in the tests of the rules: `test/play.ts`; simulated people who show off: `showing()` in `tools/human.ts`.

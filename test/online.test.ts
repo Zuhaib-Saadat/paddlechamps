@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Brain, type Player } from '../src/core/brain.ts';
 import { STEP, type Side } from '../src/core/constants.ts';
+import { FEET } from '../src/core/help.ts';
 import { Rng } from '../src/core/math.ts';
 import { Match } from '../src/core/match.ts';
+import { isStyle, type Style } from '../src/core/shots.ts';
 import { Duel, TO, isOver, serverAt } from '../src/net/duel.ts';
 import { loop, type Link } from '../src/net/link.ts';
 import { VERSION, read } from '../src/net/online.ts';
 import { Wire, type Fast, type FastHost } from '../src/net/wire.ts';
+import { Human, PEOPLE, showing } from '../tools/human.ts';
 
 const who = (slip: number): Player => ({ skill: { react: 0.25, legs: 1.6, slip, read: 0.8, place: 0.5, tempo: 1, power: 0.8 }, taste: { drive: 4, curve: 1, chop: 1, drop: 0.3, block: 0.5, lob: 0.2, hard: 0.6, smash: 2 }, habit: { back: 0.3, serveChop: 0.4, serveCurve: 0.4 } });
 
@@ -16,16 +19,19 @@ const who = (slip: number): Player => ({ skill: { react: 0.25, legs: 1.6, slip, 
 class Phone {
   /** Seconds between the throw and the serve, as sent and as seen. */
   sent: number[] = []; seen: number[] = []; private tossAt = [0, 0];
-  duel: Duel; m: Match | null = null; brain: Brain | null = null; over: [number, number][] = []; points: string[] = []; gaps: number[] = []; starts: { n: number; score: string; server: Side }[] = []; holds: string[] = [];
+  /** Style shots: hit here, seen here, and how often the other one had been seen turning, or waiting for the low ball, before theirs arrived. */
+  mine: Style[] = []; theirs: { shot: Style; ready: boolean }[] = [];
+  duel: Duel; m: Match | null = null; brain: { step(): void } | null = null; over: [number, number][] = []; points: string[] = []; gaps: number[] = []; starts: { n: number; score: string; server: Side }[] = []; holds: string[] = [];
+  private warned = -9;
   /** When they are ready again, or null while nothing is needed. */
   back: number | null = null; paused = false; done = false;
   /** Only the line has stuttered: nobody has to do anything. */
   short = false;
   private now: () => number; private seed: number; private r: Rng;
-  constructor(link: Link, now: () => number, seed: number) {
+  constructor(link: Link, now: () => number, seed: number, show = false) {
     this.now = now; this.seed = seed; this.r = new Rng(seed + 99);
     this.duel = new Duel(link, now, { look: 'hero', hand: 1 }, {
-      start: o => { this.starts.push({ n: o.n, score: o.score.join(), server: o.server }); this.back = null; this.paused = this.done = false; this.m = new Match({ first: o.server, to: TO }); this.m.score[0] = o.score[0]; this.m.score[1] = o.score[1]; this.brain = new Brain(this.m, 0, who(0.16), this.seed++); return this.m; },
+      start: o => { this.starts.push({ n: o.n, score: o.score.join(), server: o.server }); this.back = null; this.paused = this.done = false; this.m = new Match({ first: o.server, to: TO, ...(show ? { help: [{ style: true, feet: FEET.some }, {}] } : {}) }); this.m.score[0] = o.score[0]; this.m.score[1] = o.score[1]; this.brain = show ? new Human(this.m, 0, showing(PEOPLE[3]!, 0.5, 1), this.seed++) : new Brain(this.m, 0, who(0.16), this.seed++); return this.m; },
       held: why => { this.holds.push(why); this.back = null; this.short = why === 'sync' || why === 'silent'; }, finish: s => { this.done = true; this.over.push([...s]); }, news: () => {},
     });
   }
@@ -37,19 +43,19 @@ class Phone {
     if (this.back !== null && t >= this.back) { this.back = null; this.paused = false; d.ready(); }
   }
   step() {
-    if (!this.duel.playing) return; const m = this.m!; this.duel.step(); this.brain!.step(); m.step();
-    for (const e of m.drain()) { this.duel.on(e); if (e.type === 'toss') this.tossAt[e.side] = m.t; if (e.type === 'hit' && e.shot === 'serve') (e.side ? this.seen : this.sent).push(m.t - this.tossAt[e.side]!); if (e.type === 'point') this.points.push(e.score.join()); if (e.type === 'over') { this.done = true; this.over.push([...e.score]); } }
+    if (!this.duel.playing) return; const m = this.m!, them = m.players[1]; if (them.low || Math.abs(them.twirl) > 0.3) this.warned = m.t; this.duel.step(); this.brain!.step(); m.step();
+    for (const e of m.drain()) { this.duel.on(e); if (e.type === 'hit' && isStyle(e.shot)) { if (e.side) this.theirs.push({ shot: e.shot, ready: m.t - this.warned < 1 }); else this.mine.push(e.shot); } if (e.type === 'toss') this.tossAt[e.side] = m.t; if (e.type === 'hit' && e.shot === 'serve') (e.side ? this.seen : this.sent).push(m.t - this.tossAt[e.side]!); if (e.type === 'point') this.points.push(e.score.join()); if (e.type === 'over') { this.done = true; this.over.push([...e.score]); } }
   }
 }
 /** A direct way that loses packets and lets them overtake each other. It opens after a while and may close again. mute: from when to when nothing comes through, although it is open. */
 interface Air { delay: number; jitter: number; loss: number; open: number; shut?: number; mute?: [number, number] }
 /** cuts: how often the long way breaks. gaps: when exactly, and for how long. */
-interface Trouble { delay: number; jitter: number; seed: number; loss?: number; pauses?: number; cuts?: number; gaps?: [number, number][]; most?: number; air?: Air; until?: (a: Phone, b: Phone, t: number) => boolean }
-function play({ delay, jitter, seed, loss = 0, pauses = 0, cuts = 0, gaps = [], most = 1500, air, until }: Trouble) {
+interface Trouble { delay: number; jitter: number; seed: number; loss?: number; pauses?: number; cuts?: number; gaps?: [number, number][]; most?: number; air?: Air; /** Both play style shots whenever they can. */ show?: boolean; until?: (a: Phone, b: Phone, t: number) => boolean }
+function play({ delay, jitter, seed, loss = 0, pauses = 0, cuts = 0, gaps = [], most = 1500, air, show, until }: Trouble) {
   const r = new Rng(seed), line = loop({ delay, jitter, loss, random: () => r.next() }), sky: { due: number; to: number; text: string }[] = [], hosts: (FastHost | null)[] = [null, null]; let t = 0, joinAt = 0.1, g = 0;
   const up = () => !!air && t > air.open && !(air.shut && t > air.shut), mute = () => !!air?.mute && t > air.mute[0] && t < air.mute[1];
   const fast = (i: number) => (_lead: boolean, host: FastHost): Fast => { hosts[i] = host; return { get open() { return up(); }, relay: false, send(text) { if (up() && !mute() && r.next() >= air!.loss) sky.push({ due: t + air!.delay + r.next() * air!.jitter, to: 1 - i, text }); }, signal() {}, tick() {}, again() {}, close() {} }; };
-  const wires = [line.a, line.b].map((l, i) => new Wire(l, () => t, air ? fast(i) : null)), a = new Phone(wires[0]!, () => t, seed + 1), b = new Phone(wires[1]!, () => t, seed + 2), both = [a, b];
+  const wires = [line.a, line.b].map((l, i) => new Wire(l, () => t, air ? fast(i) : null)), a = new Phone(wires[0]!, () => t, seed + 1, show), b = new Phone(wires[1]!, () => t, seed + 2, show), both = [a, b];
   wires.forEach((w, i) => { const d = both[i]!.duel; w.onNew = () => d.joined(i as Side); w.onBack = () => d.back(); w.onWay = () => d.measure(); });
   for (; t < most && !(a.done && b.done) && !until?.(a, b, t); t += STEP) {
     if (joinAt && t >= joinAt) { joinAt = 0; g++; line.mend(); wires.forEach((w, i) => w.meet(g, i === 0)); }
@@ -76,6 +82,15 @@ for (const [name, delay, jitter] of [['a good line', 0.02, 0.005], ['a slow, une
     // Hidden by the flash of the hit as long as it is small.
     gaps.sort((x, y) => x - y); const usual = gaps[Math.floor(gaps.length / 2)]!; assert.ok(gaps.length > 40); assert.ok(usual > 0.001, 'measured nothing'); assert.ok(usual < (delay > 0.1 ? 0.5 : 0.2), `usual jump ${usual.toFixed(2)} m`);
   });
+
+test('style shots over the line: every point counts, each phone sees what the other one plays, and sees it coming', () => {
+  const gaps: number[] = []; let n = 0, ready = 0, low = 0;
+  for (const [delay, jitter] of [[0.03, 0.01], [0.09, 0.03]] as const) for (let seed = 1; seed <= 3; seed++) {
+    const o = play({ delay, jitter, seed: seed * 43, show: true }); agree(o, `seed ${seed * 43}`); assert.deepEqual(o.a.points, o.b.points.map(mirror)); gaps.push(...o.a.gaps, ...o.b.gaps);
+    for (const [x, y] of [[o.a, o.b], [o.b, o.a]] as const) { assert.deepEqual(y.theirs.map(s => s.shot), x.mine); n += x.mine.length; ready += y.theirs.filter(s => s.ready).length; low += x.mine.filter(s => s === 'snake').length; }
+  }
+  gaps.sort((x, y) => x - y); assert.ok(n > 40 && low >= 5, `${n} style shots, ${low} of them snakes`); assert.ok(ready > n * 0.95, `${ready} of ${n} seen coming`); assert.ok(gaps[Math.floor(gaps.length * 0.5)]! < 0.2 && gaps[Math.floor(gaps.length * 0.95)]! < 0.7, `jumps ${gaps[gaps.length >> 1]!.toFixed(2)} and ${gaps[Math.floor(gaps.length * 0.95)]!.toFixed(2)} m`);
+});
 
 test('with a direct way next to a bad long one, every point still counts once, and the ball hardly jumps', () => {
   const gaps: number[] = [], long: number[] = [];
@@ -192,6 +207,7 @@ test('an incoming ball flies at its true speed, only the one flying away is slow
 
 test('nonsense from the line is dropped', () => {
   const ball = { x: 0, y: 1, z: 1.5, vx: 0, vy: 1, vz: -4, top: 0, side: 0 }, hit = { k: 'hit', ball, shot: 'drive', grade: 'good', charge: 0, stretch: 0, rally: 3 }, hi = { k: 'hi', v: VERSION, look: 'hero', hand: 1, e: 0, n: 0, score: [0, 0] };
-  assert.ok(read(hit)); assert.ok(read(hi));
+  assert.ok(read(hit)); assert.ok(read(hi)); for (const shot of ['turnaround', 'snake']) assert.ok(read({ ...hit, shot }));
+  const pose = { k: 'pose', x: 0, z: 2, charge: 0 }; assert.deepEqual(read(pose), { ...pose, turn: 0, low: false }); assert.deepEqual(read({ ...pose, turn: -0.5, low: true }), { ...pose, turn: -0.5, low: true }); for (const turn of [7, NaN, 'x', null]) assert.deepEqual(read({ ...pose, turn, low: 1 }), { ...pose, turn: 0, low: false });
   for (const bad of [null, 4, 'hit', [], {}, { k: 'boom' }, { ...hit, ball: null }, { ...hit, ball: { ...ball, vz: 900 } }, { ...hit, ball: { ...ball, x: NaN } }, { ...hit, ball: { ...ball, y: '1' } }, { ...hit, shot: 'laser' }, { ...hit, rally: -1 }, { k: 'pose', x: 99, z: 1, charge: 0 }, { k: 'point', mine: 1, why: 'out' }, { k: 'miss', why: 'bored' }, { ...hi, hand: 2 }, { ...hi, score: [1, 1000] }, { ...hi, e: 0.5 }, { k: 'set', e: 1, n: 0 }, { k: 'set', e: 1, n: 0, score: [0, '7'] }, { k: 'hold', e: 1, why: 'lunch' }, { k: 'score', score: [1] }]) assert.equal(read(bad), null, JSON.stringify(bad));
 });

@@ -4,6 +4,8 @@ import type { Controls } from '../input/controls.ts';
 export class Ink {
   private c: CanvasRenderingContext2D; private cv: HTMLCanvasElement;
   private pts: { x: number; y: number; t: number; start: boolean }[] = [];
+  /** A shape is being drawn: the line stays longer, so that all of it can be seen. */
+  slow = false; private life = 330;
   private dirty = false; private ratio = 1; private w = 0; private h = 0;
   /** Changes to the colour of the shot once it is known. */
   color = '#ffffff';
@@ -12,11 +14,11 @@ export class Ink {
   add(x: number, y: number, start: boolean) { if (start) this.color = '#ffffff'; this.pts.push({ x, y, t: performance.now(), start }); if (this.pts.length > 160) this.pts.shift(); }
 
   draw(now: number, k: Controls, hold: { x: number; y: number } | null, charge: number) {
-    while (this.pts.length && now - this.pts[0]!.t > 330) this.pts.shift();
+    const life = this.life += ((this.slow ? 760 : 330) - this.life) * (this.slow ? 0.5 : 0.09); while (this.pts.length && now - this.pts[0]!.t > life) this.pts.shift();
     const busy = this.pts.length > 1 || k.stick || hold; if (!busy && !this.dirty) return;
     const { c } = this; c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0); c.clearRect(0, 0, this.w, this.h); this.dirty = !!busy; c.lineCap = c.lineJoin = 'round';
     for (let i = 1; i < this.pts.length; i++) {
-      const a = this.pts[i - 1]!, b = this.pts[i]!; if (b.start) continue; const f = 1 - (now - b.t) / 330; if (f <= 0) continue;
+      const a = this.pts[i - 1]!, b = this.pts[i]!; if (b.start) continue; const f = 1 - (now - b.t) / life; if (f <= 0) continue;
       c.globalAlpha = 0.28 * f; c.strokeStyle = '#0b1a4a'; c.lineWidth = 17 * f + 4; line(c, a, b); c.globalAlpha = 0.9 * f; c.strokeStyle = this.color; c.lineWidth = 12 * f + 1; line(c, a, b);
     }
     c.globalAlpha = 1;
