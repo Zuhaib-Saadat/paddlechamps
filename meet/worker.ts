@@ -1,12 +1,13 @@
 // The place where phones meet, for Cloudflare Workers. One Durable Object per lobby passes messages on between the two who play,
 // and one more pairs up people who look for anybody. Keeps nothing but the line of a lobby, and forgets that an hour after the last one left.
+import { A_DAY, Passes } from './pass.ts';
 import { Room, cleanChat, cleanName, type Data, type Kind } from './room.ts';
 
 // The few things used here, so that no package is needed for their types.
 interface Sock extends WebSocket { serializeAttachment(x: unknown): void; deserializeAttachment(): unknown }
 interface Ctx { acceptWebSocket(ws: Sock): void; getWebSockets(): Sock[]; setWebSocketAutoResponse(p: unknown): void; getWebSocketAutoResponseTimestamp(ws: Sock): Date | null; blockConcurrencyWhile(f: () => Promise<void>): void; storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void>; deleteAll(): Promise<void>; setAlarm(t: number): Promise<void> } }
-interface Space { idFromName(s: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }
-interface Env { ROOMS: Space; QUEUE: Space; /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */ ORIGINS?: string }
+interface Space { idFromName(s: string): unknown; get(id: unknown, o?: { locationHint?: string }): { fetch(r: Request | string): Promise<Response> } }
+interface Env { ROOMS: Space; QUEUE: Space; /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */ ORIGINS?: string; /** The key for the relay, see pass.ts. Secrets: they are never written anywhere. */ TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string }
 declare const WebSocketPair: new () => { 0: Sock; 1: Sock };
 declare const WebSocketRequestResponsePair: new (a: string, b: string) => unknown;
 
@@ -15,6 +16,10 @@ const CODE = /^[a-z0-9]{6,16}$/, KEY = /^[a-f0-9]{32}$/;
 const PULSE = '.', DEAF = 9;
 /** What the stands get to see of the talk between the two who play. */
 const SEEN = new Set(['pose', 'hit', 'miss', 'toss', 'catch', 'let', 'point', 'score', 'hold']);
+/** Phones that reach Cloudflare at one of these airports (South Asia and the Gulf) would now and then get a room in Europe. Singapore is
+ *  nearer. A room stays where it was opened first, and this is only a wish. */
+const SOUTH = new Set('KHI LHE ISB DEL BOM MAA BLR HYD CCU AMD COK NAG KNU CNN IXC PAT CMB MLE DAC CGP JSR KTM PBH DXB AUH FJR DOH MCT KWI BAH RUH JED DMM BGW BSR NJF EBL ISU KIK XNH'.split(' '));
+const near = (r: Request) => { const at = (r as { cf?: { colo?: unknown } }).cf?.colo; return typeof at === 'string' && SOUTH.has(at) ? { locationHint: 'apac-se' } : {}; };
 /** What a phone's line is known by. eyes: sits in the stands and wants to see the match. */
 interface Tag { id: string; eyes: boolean }
 
@@ -25,8 +30,8 @@ export default {
     if (!code || more !== undefined || !CODE.test(code) || !KEY.test(url.searchParams.get('key') ?? '')) return new Response('not found', { status: 404 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
     const from = env.ORIGINS?.split(',').map(s => s.trim().toLowerCase()).filter(Boolean); if (from?.length && !from.includes((req.headers.get('origin') ?? '').toLowerCase())) return new Response('no', { status: 403 });
-    if (what === 'lobby' || what === 'random') return env.ROOMS.get(env.ROOMS.idFromName(`${what}/${code}`)).fetch(req);
-    if (what === 'queue') return env.QUEUE.get(env.QUEUE.idFromName(code)).fetch(req);
+    if (what === 'lobby' || what === 'random') return env.ROOMS.get(env.ROOMS.idFromName(`${what}/${code}`), near(req)).fetch(req);
+    if (what === 'queue') return env.QUEUE.get(env.QUEUE.idFromName(code), near(req)).fetch(req);
     return new Response('not found', { status: 404 });
   },
 };
@@ -36,10 +41,11 @@ const say = (ws: Sock, m: unknown) => { try { ws.send(typeof m === 'string' ? m 
 const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket: ws } as ResponseInit);
 
 export class Rooms {
-  private ctx: Ctx; private room!: Room; private known = false;
+  private ctx: Ctx; private room!: Room; private known = false; private passes: Passes;
   private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
-  constructor(ctx: Ctx) {
+  constructor(ctx: Ctx, env: Env) {
     this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE));
+    this.passes = new Passes({ id: env.TURN_KEY_ID, token: env.TURN_KEY_API_TOKEN }, async () => (await env.QUEUE.get(env.QUEUE.idFromName(COUNTER)).fetch(`https://meet${COUNT}`)).ok);
     ctx.blockConcurrencyWhile(async () => { const d = await ctx.storage.get<Data>('room'); if (d) { this.room = new Room(d.kind, d); this.known = true; } });
   }
   private who(ws: Sock) { return (ws.deserializeAttachment() as Tag | null)?.id ?? null; }
@@ -91,9 +97,13 @@ export class Rooms {
       case 'score': if (this.room.scored(id, pair, num(m.me), num(m.you))) this.all({ room: 'score', pair, score: this.room.d.score }); return;
       case 'ready': this.room.ready(id, pair, m.on !== false, now); return this.tell(now);
       case 'start': this.room.started(id, pair, m); return this.tell(now);
-      case 'over': this.room.over(id, pair, m.won === true, now, [num(m.me), num(m.you)]); return this.tell(now);
-      // Somebody hears nothing from the other player any more. Does this place still hear them?
-      case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { this.tag(w, null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
+      case 'over': this.room.over(id, pair, m.won === true, now, [num(m.me), num(m.you)], m.n); return this.tell(now);
+      // A pass for the relay, only for the two who play in a lobby: strangers must not learn each other's address.
+      case 'ice': { const ok = this.room.d.kind === 'lobby' && this.room.rival(id), p = ok ? await this.passes.get(id, now) : { ice: [], secs: 60 }; return say(ws, { room: 'ice', ...p }); }
+      case 'here': if (this.room.apart(id, m.on !== true, now)) return this.tell(now); return;
+      // Somebody hears nothing from the other player any more. Does this place still hear them? Phones are silent while another app is
+      // open, and mostly their line lives on. Whoever has said so is not cut off.
+      case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w || this.room.find(r.id)?.apart) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { this.tag(w, null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
       case 'leave': this.tag(ws, null); this.room.leave(id, now); ws.close(4000, 'bye'); return this.tell(now);
     }
   }
@@ -102,12 +112,17 @@ export class Rooms {
   async alarm() { const now = Date.now() / 1000; if (!this.known || this.room.dead(now)) { this.known = false; await this.ctx.storage.deleteAll(); return; } this.room.tick(now); await this.tell(now); }
 }
 
+/** One of these also counts the passes for the relay. From outside every address begins with /queue/, so nobody can ask for these two. */
+const COUNTER = 'relay passes', COUNT = '/count';
+
 /** People who would play anybody. The first two who are really there get the address of a room of their own. */
 export class Queue {
   private ctx: Ctx;
   constructor(ctx: Ctx) { this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE)); }
   async fetch(req: Request): Promise<Response> {
-    const key = new URL(req.url).searchParams.get('key')!, pair = new WebSocketPair(), ws = pair[1], now = Date.now(); this.ctx.acceptWebSocket(ws);
+    const url = new URL(req.url);
+    if (url.pathname === COUNT) { const day = Math.floor(Date.now() / 864e5), c = await this.ctx.storage.get<{ day: number; n: number }>('passes'), n = c?.day === day ? c.n : 0; if (n >= A_DAY) return new Response('enough', { status: 429 }); await this.ctx.storage.put('passes', { day, n: n + 1 }); return new Response('ok'); }
+    const key = url.searchParams.get('key')!, pair = new WebSocketPair(), ws = pair[1], now = Date.now(); this.ctx.acceptWebSocket(ws);
     const others = this.ctx.getWebSockets().filter(w => w !== ws && open(w)).map(w => ({ w, a: w.deserializeAttachment() as { key: string; t: number } | null })).sort((x, y) => (x.a?.t ?? 0) - (y.a?.t ?? 0));
     for (const { w, a } of others) {
       if (!a || a.key === key) { w.close(4001, 'elsewhere'); continue; }

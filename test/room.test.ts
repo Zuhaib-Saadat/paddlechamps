@@ -30,6 +30,23 @@ test('a broken line keeps the place, for a while', () => {
   assert.equal(r.next(100), 100 + WAIT.player); r.tick(100 + WAIT.player - 1); assert.equal(names(r), 'Ann Bob Cat'); const back = r.join(key(1), 'Bob', false, 120) as Person; assert.equal(back.id, b.id); assert.equal(r.d.pair, pair); assert.ok(r.d.meet > meet);
   r.away(b.id, 200); assert.ok(r.tick(200 + WAIT.player)); assert.equal(names(r), 'Ann Cat Bob'); assert.ok(r.d.pair > pair);
 });
+test('somebody who looks at another app keeps their place and their line, but nobody waits for them for long', () => {
+  const r = lobby('Ann', 'Bob', 'Cat', 'Dan'), pair = r.d.pair, meet = r.d.meet, b = get(r, 'Bob'), c = get(r, 'Cat'); r.started(b.id, pair); assert.ok(r.apart(b.id, true, 100)); assert.ok(!r.apart(b.id, true, 101), 'said twice'); assert.equal(r.d.pair, pair); assert.equal(r.d.meet, meet, 'their line is still there');
+  assert.deepEqual(r.view('p1').people.map(p => [p.here, p.apart]), [[true, false], [true, true], [true, false], [true, false]]); assert.equal(r.next(100), 100 + WAIT.player); assert.ok(!r.tick(100 + WAIT.player - 1)); assert.ok(r.apart(b.id, false, 120)); assert.ok(!r.tick(100 + WAIT.player + 5), 'was back in time');
+  r.apart(b.id, true, 200); assert.ok(r.tick(200 + WAIT.player)); assert.equal(names(r), 'Ann Cat Dan Bob');
+  // Whoever looks at the game comes before somebody who does not.
+  r.apart(get(r, 'Dan').id, true, 300); r.apart(b.id, false, 300); match(r, 'Ann', 310); assert.equal(names(r), 'Ann Bob Dan Cat');
+  // The line breaks as well: that says more. Back on the line everything is forgotten.
+  r.apart(c.id, true, 400); r.away(c.id, 410); assert.deepEqual(r.view('p1').people.filter(p => p.name === 'Cat').map(p => [p.here, p.apart]), [[false, false]]); r.join(key(2), 'Cat', false, 420); assert.equal(get(r, 'Cat').apart, false); assert.ok(!r.apart('p99', true, 1));
+  const o = hear({ ...r.view('p1'), people: [{ id: 'p1', name: 'Ann', here: true }] }); assert.ok(o?.room === 'state'); assert.equal(o.people[0]!.apart, false, 'from an older meeting place');
+});
+test('after a break of the line a phone reports again, and nothing counts twice', () => {
+  const r = lobby('Ann', 'Bob'), a = get(r, 'Ann'), b = get(r, 'Bob'), pair = r.d.pair, go = () => r.d.go; r.started(a.id, pair, { n: 0 }); r.started(b.id, pair, { n: 0 }); r.scored(a.id, pair, 6, 4);
+  r.over(b.id, pair, false, 50, [4, 7], 0); assert.equal(a.wins, 1); const was = go(); r.started(a.id, pair, { n: 0 }); assert.ok(r.d.rest && !r.d.started, 'that match is over'); assert.equal(go(), was); r.over(a.id, pair, true, 51, [7, 4], 0); assert.equal(a.wins, 1);
+  r.started(a.id, pair, { n: 1 }); r.started(b.id, pair, { n: 1 }); r.scored(a.id, pair, 3, 2); r.started(a.id, pair, { n: 1 }); assert.deepEqual(r.d.score, [3, 2], 'the same match goes on'); r.over(a.id, pair, true, 60, [7, 4], 0); assert.equal(a.wins, 1, 'told late'); r.over(a.id, pair, false, 70, [5, 7], 1); assert.equal(b.wins, 1); assert.equal(r.d.last!.n, 2);
+  // A new pair counts from the beginning. A game from before does not count at all.
+  r.join(key(9), 'Cat', false, 80); const next = r.d.people[1]!, now = r.d.pair; assert.ok(now > pair); r.started(next.id, now, { n: 0 }); assert.ok(r.d.started); r.over(next.id, now, true, 90, [7, 1], 0); assert.equal(next.wins, 1); r.started(r.d.people[0]!.id, r.d.pair); assert.ok(r.d.started);
+});
 test('whoever does not start keeps nobody waiting', () => {
   const r = lobby('Ann', 'Bob', 'Cat'); r.ready(get(r, 'Ann').id, r.d.pair); assert.ok(!r.tick(30)); assert.ok(r.tick(1 + WAIT.ready)); assert.equal(names(r), 'Ann Cat Bob');
   const alone = lobby('Ann', 'Bob'); assert.ok(!alone.tick(1000), 'nobody waits, so there is no hurry');
@@ -70,12 +87,12 @@ test('whatever happens: the players come first, nobody is there twice, and the r
     const g = new Rng(seed), r = new Room('lobby'); let now = 0; r.join(key(0), 'P0', true, 0);
     for (let i = 0; i < 400; i++) {
       now += g.next() * 20; const n = Math.floor(g.next() * 10), p = r.d.people[Math.floor(g.next() * r.d.people.length)], k = g.next(), pair = r.d.pair, two = r.d.people.slice(0, 2).map(x => x.id).sort().join();
-      if (k < 0.25) r.join(key(n), `P${n}`, true, now); else if (!p) continue; else if (k < 0.4) r.away(p.id, now); else if (k < 0.48) r.leave(p.id, now); else if (k < 0.65) r.ready(p.id, pair); else if (k < 0.8) r.started(p.id, pair); else r.over(p.id, pair, g.next() < 0.5, now);
+      if (k < 0.25) r.join(key(n), `P${n}`, true, now); else if (!p) continue; else if (k < 0.32) r.apart(p.id, g.next() < 0.6, now); else if (k < 0.4) r.away(p.id, now); else if (k < 0.48) r.leave(p.id, now); else if (k < 0.65) r.ready(p.id, pair); else if (k < 0.8) r.started(p.id, pair); else r.over(p.id, pair, g.next() < 0.5, now);
       assert.ok(r.next(now) > now); if (g.next() < 0.5) r.tick(now);
       const l = r.d.people; assert.equal(new Set(l.map(x => x.id)).size, l.length); assert.equal(new Set(l.map(x => x.key)).size, l.length); assert.ok(l.length <= MOST.lobby);
       if (l.length > 1) assert.equal(r.d.pair !== pair, two !== l.slice(0, 2).map(x => x.id).sort().join(), 'a new pair always gets a new number');
     }
     // Left alone, whoever is there gets to play.
-    for (let i = 0; i < 5; i++) { now = r.next(now) + 0.1; r.tick(now); } const here = r.d.people.filter(x => x.here); if (here.length > 2) assert.ok(r.d.people[0]!.here && r.d.people[1]!.here, `seed ${seed}: ${JSON.stringify(r.d.people)}`);
+    for (let i = 0; i < 5; i++) { now = r.next(now) + 0.1; r.tick(now); } const here = r.d.people.filter(x => x.here && !x.apart); if (here.length > 2) assert.ok(r.d.people[0]!.here && r.d.people[1]!.here, `seed ${seed}: ${JSON.stringify(r.d.people)}`);
   }
 });

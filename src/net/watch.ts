@@ -16,6 +16,8 @@ export class Watch {
   held: { by: Side; why: 'pause' | 'away' | 'sync' } | null = null;
   /** How much later than expected the answers of each player come: their way to the meeting place and back. */
   private late: [number[], number[]] = [[], []]; private due = 0;
+  /** The last message of each player, by its number and by the count that it belongs to: after a break of the line some come twice. */
+  private last: [{ s: unknown; i: number }, { s: unknown; i: number }] = [{ s: null, i: 0 }, { s: null, i: 0 }];
 
   /** Play begins, from this score. `first`: who served first in this match. */
   begin(o: { score: Tally; first: Side; hands: [1 | -1, 1 | -1] }): Match {
@@ -26,6 +28,7 @@ export class Watch {
   /** Something that player `by` has told the other one. */
   hear(by: Side, x: unknown) {
     const msg = read(x), m = this.m; if (!msg) return;
+    const { g, s = g, i } = x as { g?: unknown; s?: unknown; i?: unknown }; if (msg.k !== 'pose' && typeof i === 'number') { const l = this.last[by]; if (l.s !== s) { l.s = s; l.i = 0; } if (i <= l.i) return; l.i = i; }
     if (isTalk(msg)) { if (msg.k === 'hold') this.held = { by, why: msg.why }; return; }
     if (msg.k === 'score') {
       if (m.phase === 'over') return; m.score[by] = msg.score[0]; m.score[other(by)] = msg.score[1];

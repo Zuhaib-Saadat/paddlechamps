@@ -21,11 +21,20 @@ jobs:
       - id: meet
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # The key for the relay, if there is one. From here it goes to the meeting place and nowhere else.
+          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+          TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
           WRANGLER_SEND_METRICS: "false"
         shell: bash # stops when the deployment fails, although its output goes through tee
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "No CLOUDFLARE_API_TOKEN: the game is built without online matches."; exit 0; fi
-          npx --yes wrangler@4.177.0 deploy --config meet/wrangler.jsonc --var "ORIGINS:https://${GITHUB_REPOSITORY_OWNER,,}.github.io" | tee deploy.log
+          relay=()
+          if [ -n "$TURN_KEY_ID" ] && [ -n "$TURN_KEY_API_TOKEN" ]; then
+            keys="$RUNNER_TEMP/keys.json"; trap 'rm -f "$keys"' EXIT
+            (umask 077; node -e 'const { TURN_KEY_ID, TURN_KEY_API_TOKEN } = process.env; process.stdout.write(JSON.stringify({ TURN_KEY_ID: TURN_KEY_ID.trim(), TURN_KEY_API_TOKEN: TURN_KEY_API_TOKEN.trim() }))' > "$keys")
+            relay=(--secrets-file "$keys"); echo "::notice title=Relay::There is a key for the relay."
+          else echo "::notice title=Relay::No TURN_KEY_ID and TURN_KEY_API_TOKEN: phones that cannot reach each other play by way of the server."; fi
+          npx --yes wrangler@4.177.0 deploy --config meet/wrangler.jsonc --var "ORIGINS:https://${GITHUB_REPOSITORY_OWNER,,}.github.io" "${relay[@]}" | tee deploy.log
           url=$(grep -oE 'https://pongerchamps-meet\.[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
           [ -n "$url" ] || { echo "The meeting place has no address."; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"

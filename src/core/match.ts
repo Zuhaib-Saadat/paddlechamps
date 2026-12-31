@@ -114,6 +114,9 @@ export class Match {
   remote: Side | 'both' | null = null;
   /** Online: the speed of a ball on its way to the other phone. Slowed a little, so that the answer is back when it arrives. */
   away = 1;
+  /** Online: since when a ball that flew to the other phone is plainly dead, although their word on it is still on its way. -1: it lives. */
+  goneT = -1;
+  private hops = 0;
   private bounced = 0;
   /** Which point of the path has been fixed as the best one, or -1. */
   private locked = -1;
@@ -313,7 +316,7 @@ export class Match {
   /** What the reply will have to deal with. */
   private feel(top: number, side: number) { this.spinIn = { top: clamp(top, -1, 1), side: clamp(side, -1, 1), speed: Math.sqrt(this.ball.vx ** 2 + this.ball.vz ** 2) }; }
   private after(side: Side, shot: ShotKind, spin: { top: number; side: number }) {
-    this.hitter = side; this.lastShot = shot; this.hitT = this.t; this.bounced = 0; this.touchedNet = false;
+    this.hitter = side; this.lastShot = shot; this.hitT = this.t; this.bounced = this.hops = 0; this.goneT = -1; this.touchedNet = false;
     this.feel(spin.top, spin.side);
     this.incoming = [null, null];
     this.look();
@@ -454,8 +457,10 @@ export class Match {
     if (touch.kind === 'table') this.emit({ type: 'bounce', side: touch.side, x: touch.x, z: touch.z, speed: touch.speed, top: b.top, bend: b.side });
     else if (touch.kind === 'floor') this.emit({ type: 'floor', x: touch.x, z: touch.z, speed: touch.speed });
     else this.emit({ type: 'net', x: touch.x, y: touch.y, cord: touch.cord, speed: touch.speed });
-    if (this.phase !== 'rally' || this.hitter === null || this.elsewhere) return;
+    if (this.phase !== 'rally' || this.hitter === null) return;
     const h = this.hitter, r = other(h);
+    // What becomes of it is decided over there. Here it is only noticed when there is nothing left to decide.
+    if (this.elsewhere) { if (touch.kind !== 'net' && (touch.kind === 'floor' || ++this.hops >= (this.serving ? 3 : touch.side === h ? 1 : 2)) && this.goneT < 0) this.goneT = this.t; return; }
     if (touch.kind === 'net') { this.touchedNet = true; this.look(); return; }
     if (touch.kind === 'floor') return this.point(this.bounced ? h : r, this.bounced ? this.wonBy() : this.touchedNet ? 'net' : 'out');
     if (touch.side === h) {
@@ -523,7 +528,7 @@ export class Match {
     const sum = this.score[0] + this.score[1], tight = !this.endless && Math.min(this.score[0], this.score[1]) >= this.to - 1;
     if (this.onlyServer !== null) this.server = this.onlyServer;
     else if (!this.replay && (tight || sum % 2 === 0)) this.server = other(this.server);
-    this.replay = false; this.phase = 'serve'; this.hitter = null; this.tossT = null; this.queued = null; this.serving = false; this.rally = 0; this.readyT = this.t + 0.35;
+    this.replay = false; this.phase = 'serve'; this.hitter = null; this.goneT = -1; this.tossT = null; this.queued = null; this.serving = false; this.rally = 0; this.readyT = this.t + 0.35;
     for (const p of this.players) p.swing = null;
     this.holdBall();
     this.emit({ type: 'ready', server: this.server });

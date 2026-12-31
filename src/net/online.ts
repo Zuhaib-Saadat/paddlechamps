@@ -9,7 +9,7 @@ import type { GameEvent, Match } from '../core/match.ts';
 import type { Grade, ShotKind } from '../core/shots.ts';
 
 /** Goes up whenever two different versions could no longer play each other. */
-export const VERSION = 2;
+export const VERSION = 3;
 const SHOTS: readonly string[] = ['drive', 'curve', 'chop', 'drop', 'block', 'lob', 'power', 'smash', 'serve'] satisfies ShotKind[], GRADES: readonly string[] = ['perfect', 'good', 'early', 'late', 'miss'] satisfies Grade[];
 const WHYS = ['winner', 'ace', 'missed', 'out', 'net', 'short'], MISSES = ['early', 'late', 'reach'];
 /** Seconds. */
@@ -50,7 +50,7 @@ export function read(x: unknown): Heard | Talk | null {
 }
 
 export class Online {
-  /** Seconds for there and back. Measured by the duel. */
+  /** Seconds that the next answer will need, there and back. Kept up to date by the duel. */
   trip = 0.1;
   private m: Match; private send: (m: Heard) => void; private now: () => number;
   private nextPose = 0; private lastPose = ''; private tossAt = 0; private lateAt = 0;

@@ -86,7 +86,7 @@ The table shows the bare numbers. *Relaxed* widens them by 35%, *Normal* by 8%, 
 
 ## 6. Serving
 
-Thumb down throws the ball up, the swipe hits it. A quick swipe alone is a normal serve; the exact moment makes a sharp one. All swipe kinds work. The rules are the real ones: own half first, two serves each, a lead of two to win.
+A resting thumb throws the ball up, the swipe hits it. A quick swipe up alone is a normal serve; the exact moment makes a sharp one. All swipe kinds work once the ball is in the air; before that a quick swipe sideways or down is a dance. The rules are the real ones: own half first, two serves each, a lead of two to win.
 
 ## 7. Opponents
 
@@ -206,7 +206,7 @@ src/net     what two phones would tell each other, and a match that runs on it
 
 **Controls** (in the settings and in the pause): moving, shots and emotes in a few words each, to look something up in the middle of a match. In a match against people the pause has only Continue and Leave: nobody lets the other one wait to look at the settings. In the lobby and on the online page a gear opens them.
 
-**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. The host names the lobby and chooses the arena, which everybody sees behind it. After a match all are back in the lobby: who won, the wins of everybody, who plays next. Friends who wait sit in the stands behind the opponent on everybody's phone: they watch live, throw emojis that land beside the table, and what they write appears above their head. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
+**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. The host names the lobby and chooses the arena, which everybody sees behind it. After a match all are back in the lobby: who won, the wins of everybody, who plays next. Friends who wait sit in the stands behind the opponent on everybody's phone: they watch live, throw emojis that land beside the table, and what they write appears above their head. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. A short break of the line is not even noticed as long as one of the two ways works; if both are gone, the picture stops with a small note and goes on by itself. Phones that cannot reach each other use a relay nearby, and the number at the top says which way it is. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
 
 ## 11. Order of work
 

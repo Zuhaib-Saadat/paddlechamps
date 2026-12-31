@@ -4,7 +4,7 @@ import { Duel, type Hooks } from '../net/duel.ts';
 import { LINES, Meeting, type FromRoom, type PersonView, type RoomView, type Talk } from '../net/meeting.ts';
 import { VERSION } from '../net/online.ts';
 import { Direct, canDirect } from '../net/direct.ts';
-import { Wire } from '../net/wire.ts';
+import { Wire, type Way } from '../net/wire.ts';
 
 /** Where the phones meet. Set when the game is built; without it the game has no online mode. */
 export const MEET: string = (import.meta.env?.VITE_MEET ?? '').replace(/^http/, 'ws').replace(/\/$/, '');
@@ -43,7 +43,11 @@ export class Club {
   readonly kind: 'lobby' | 'random';
   code: string | null;
   private line: Meeting; private wire: Wire | null = null; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 };
-  private result: { pair: number; won: boolean; score: readonly [number, number] } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false; private looking = false;
+  private result: { n: number; won: boolean; score: readonly [number, number] } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false; private looking = false;
+  /** The pass for the relay, until when it is good, and who is waiting for it. */
+  private pass: RTCIceServer[] = []; private passTill = 0; private askedAt = -1e9; private eager: (() => void)[] = [];
+  /** The match that is being played, by its number, and whether "Play" was tapped. After a break of the line everything is reported again: something may have been lost with the old one. */
+  private running: { n: number; score: readonly [number, number] } | null = null; private keen = false; private returned = false;
   /** What this player has just chosen for the lobby: shown at once, before the meeting place has confirmed it. */
   private wish: { title?: string; arena?: string; at: number } | null = null; private wishing: ReturnType<typeof setTimeout> | undefined;
 
@@ -58,22 +62,24 @@ export class Club {
     l.onRoom = m => { if (l === this.line) this.told(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
   }
 
-  get now(): ClubView { const d = this.duel; return { ...this.view, wants: !!d?.theirs, gap: d?.gap ?? 0 }; }
+  get now(): ClubView { const d = this.duel; return { ...this.view, wants: !!d?.theirs && d.silence < 6, gap: d?.gap ?? 0 }; }
   get foe() { return this.view.foe; }
   get room() { return this.view.room; }
   get state() { return this.view.state; }
   get place() { return this.view.place; }
-  /** The phones talk to each other without the meeting place in between. */
-  get direct() { return !!this.wire?.direct; }
+  /** How the two phones hear each other: straight, over a relay nearby, or only through the meeting place. */
+  get way(): Way { return this.wire?.way ?? 'server'; }
 
-  private lineUp(up: boolean) { if (up && this.looking) this.line.send({ to: 'watch', on: true }); if (!up) { this.duel?.lost(); this.view.state = this.view.room || this.kind === 'random' ? 'offline' : 'connecting'; } this.host.news(); }
+  // A match goes on without this line as long as the phones hear each other directly. Whether they do is for the duel to notice.
+  private lineUp(up: boolean) { if (up && this.looking) this.line.send({ to: 'watch', on: true }); this.returned = up; if (!up) { this.meet = -1; this.view.state = this.view.room || this.kind === 'random' ? 'offline' : 'connecting'; } this.host.news(); }
 
   private told(m: FromRoom) {
     const v = this.view;
     switch (m.room) {
       case 'looking': v.state = 'looking'; break;
       case 'match': this.code = m.code; v.state = 'connecting'; this.aloneAt = performance.now(); this.line = this.dial(true); break;
-      case 'sorry': this.duel?.lost(); if (this.kind === 'random' && m.why !== 'elsewhere') return this.another(); v.state = m.why; this.swap(null); break;
+      case 'ice': this.pass = m.ice; this.passTill = performance.now() + (m.secs - (m.ice.length ? 300 : 0)) * 1000; this.eager.splice(0).forEach(f => f()); return;
+      case 'sorry': this.duel?.lost(); this.wire?.shut(); if (this.kind === 'random' && m.why !== 'elsewhere') return this.another(); v.state = m.why; this.swap(null); break;
       case 'score': if (v.room && v.room.pair === m.pair) v.room = { ...v.room, score: m.score }; break;
       case 'talk': v.chat = m.all ? m.chat : [...v.chat, ...m.chat].slice(-LINES); if (!m.all) m.chat.forEach(l => this.host.said(l)); break;
       case 'thrown': if (m.from !== v.you) this.host.thrown(m.from, m.what); return;
@@ -91,23 +97,31 @@ export class Club {
     v.room = r; v.you = r.you; v.place = Math.max(0, i - 1); v.state = this.kind === 'random' && !plays ? (this.pair >= 0 || v.state === 'left' ? 'left' : 'connecting') : 'open';
     if (!plays) { this.pair = this.meet = -1; this.duel = null; this.wire?.shut(); return this.swap(null); }
     const foe = r.people[1 - i]!; this.aloneAt = 0;
-    if (r.pair !== this.pair) { this.pair = r.pair; this.meet = -1; this.result = null; this.wire?.shut();
+    if (r.pair !== this.pair) { this.pair = r.pair; this.meet = -1; this.result = this.running = null; this.keen = false; this.wire?.shut();
       // A stranger must not learn this phone's address, so there everything goes through the meeting place.
-      const now = () => performance.now() / 1000, w = this.wire = new Wire(this.line, now, this.kind === 'lobby' && canDirect() ? (lead, host) => new Direct(lead, host) : null), d = this.duel = new Duel(w, now, this.me(), this.host); w.onWay = () => d.measure(); this.swap(foe); } else v.foe = foe;
+      const now = () => performance.now() / 1000, w = this.wire = new Wire(this.line, now, this.kind === 'lobby' && canDirect() ? (lead, host) => new Direct(lead, host, this.relay) : null), d = this.duel = new Duel(w, now, this.me(), this.host);
+      w.onWay = () => d.measure(); w.onNew = () => d.joined(i as Side); w.onBack = () => d.back(); this.swap(foe); } else v.foe = foe;
     if (this.result && r.rest) this.result = null;
-    if (!foe.here) { if (this.duel!.other) this.duel!.lost(); } else if (r.meet !== this.meet) { this.meet = r.meet; this.wire!.meet(r.meet, i === 0); this.duel!.joined(i as Side); if (this.result) this.tellResult(); }
+    const met = foe.here && r.meet !== this.meet; if (met) { this.meet = r.meet; this.wire!.meet(r.meet, i === 0); } if (met || this.returned) this.report(); this.returned = false;
   }
+  /** A pass for the relay, or nothing if there is none. Whoever waits for it does not wait long. */
+  private relay = (): Promise<RTCIceServer[]> => {
+    const t = performance.now(); if (t < this.passTill) return Promise.resolve(this.pass); if (t - this.askedAt > 15000) { this.askedAt = t; this.line.send({ to: 'ice' }); }
+    return new Promise(done => { const end = () => { clearTimeout(late); done(performance.now() < this.passTill ? this.pass : []); }, late = setTimeout(end, 1500); this.eager.push(end); });
+  };
   private swap(foe: PersonView | null) { const was = this.view.foe?.name ?? null; this.view.foe = foe; if (foe || was) this.host.swapped(foe, was); }
 
   // ---- what this phone reports ---------------------------------------------------------------------------------------
 
   private tell(to: string, o: object = {}) { this.line.send({ to, pair: this.pair, ...o }); }
-  private tellResult() { const r = this.result; if (r) this.tell('over', { won: r.won, me: r.score[0], you: r.score[1] }); }
+  private tellResult() { const r = this.result; if (r) this.tell('over', { n: r.n, won: r.won, me: r.score[0], you: r.score[1] }); }
+  private report() { const r = this.running; if (this.result) this.tellResult(); else if (r) this.begun(r.score, r.n); else if (this.keen) this.willing(); }
   /** "Play" was tapped: the others see that it will begin. */
-  willing(on = true) { this.tell('ready', { on }); }
-  begun(score: readonly [number, number], first: Side) { this.tell('start', { first, ...this.me() }); this.scored(score); }
-  scored(s: readonly [number, number]) { if (this.view.room?.people[0]?.id === this.view.you) this.tell('score', { me: s[0], you: s[1] }); }
-  over(score: readonly [number, number]) { this.result = { pair: this.pair, won: score[0] > score[1], score: [score[0], score[1]] }; this.tellResult(); }
+  willing(on = true) { this.keen = on; this.tell('ready', { on }); }
+  /** Match number n is on. In every other one the other player serves first. */
+  begun(score: readonly [number, number], n: number) { this.running = { n, score: [score[0], score[1]] }; this.result = null; this.tell('start', { n, first: n % 2, ...this.me() }); this.scored(score); }
+  scored(s: readonly [number, number]) { if (this.running) this.running.score = [s[0], s[1]]; if (this.view.room?.people[0]?.id === this.view.you) this.tell('score', { me: s[0], you: s[1] }); }
+  over(score: readonly [number, number]) { this.result = { n: this.running?.n ?? 0, won: score[0] > score[1], score: [score[0], score[1]] }; this.running = null; this.keen = false; this.tellResult(); }
   /** Sits down in the stands, or gets up again. */
   watch(on: boolean) { this.looking = on; this.line.send({ to: 'watch', on }); }
   emote(what: number) { this.line.send({ to: 'emote', what }); }

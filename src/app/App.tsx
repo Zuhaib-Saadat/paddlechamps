@@ -127,7 +127,8 @@ export const Flip = ({ n }: { n: number }) => <span className="flip"><b key={n}>
 function Hud({ game }: P) {
   const u = useUi(game.ui, x => x), { mode, score, server, rival, rally, call, banner, hint, lesson, run, zone } = u;
   return <div className={`hud ${lesson ? 'teach' : ''}`}>
-    {(mode === 'match' || mode === 'friend') && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them"><b>{rival?.short}</b>{server === 1 && <Ball />}</span>{mode === 'friend' && u.trip > 0 && <i className={`ms ${pace(u.trip)}`}>{u.trip} ms</i>}</div>}
+    {(mode === 'match' || mode === 'friend') && <div className="board"><span className="you">{server === 0 && <Ball />}You</span><Flip n={score[0]} /><Flip n={score[1]} /><span className="them"><b>{rival?.short}</b>{server === 1 && <Ball />}</span>{mode === 'friend' && u.trip > 0 && <i className={`ms ${pace(u.trip)}`}>{u.trip} ms <small>{u.way}</small></i>}</div>}
+    {mode === 'friend' && u.note && <div className="note" role="status">{u.note}</div>}
     {run && <RunBoard r={run} />}
     {lesson && <LessonCard v={lesson} game={game} keys={u.moves === 'keys'} />}
     <div className="corner">{u.moves === 'tilt' && <Btn kind="level" label="Recentre: set the way I hold the phone now as the middle" onClick={() => game.recenter()}><Level /><b>Recentre</b></Btn>}<Btn kind="round small" label="Pause" onClick={() => game.pause()}><Pause /></Btn></div>
@@ -136,7 +137,7 @@ function Hud({ game }: P) {
     {banner && <div key={banner.id} className={`banner ${banner.tone} ${banner.big ? 'big' : ''} ${banner.who ? 'who' : ''}`} role="status">{banner.who && <Face game={game} who={banner.who} known />}<b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
     {u.bubble && <Speech key={u.bubble.id} game={game} b={u.bubble} />}
     <Quips game={game} />
-    {u.tray && !u.panel ? <Tray game={game} /> : u.quick && !u.panel && !zone && <Dock game={game} words={u.quick.words} trick={u.quick.trick && !hint} />}
+    {u.tray && !u.panel ? <Tray game={game} /> : u.quick && !u.panel && !zone && <Dock game={game} words={u.quick.words} trick={u.quick.trick && !hint} serve={!!u.quick.serve} />}
     {zone && !u.panel && <Zone nudge={zone === 'nudge'} stick={u.moves === 'stick'} />}
     {hint && zone !== 'nudge' && !u.tray && <div className="hint">{hint}</div>}
     {u.moves === 'stick' && !u.panel && !u.quick && !u.tray && u.screen === 'play' && rally < 3 && <div className="stickhint">Move here</div>}
@@ -152,9 +153,9 @@ function Pic({ game, n, late = 0 }: P & { n: number; late?: number }) {
 
 /** While the ball rests: two phrases that fit, the stickers used last, and the button for everything else.
     A swipe that begins here is still a swipe, see controls.ts: taps come from the thumb's own controls, only the keyboard clicks by itself. */
-function Dock({ game, words, trick }: P & { words: readonly number[]; trick: boolean }) {
+function Dock({ game, words, trick, serve }: P & { words: readonly number[]; trick: boolean; serve: boolean }) {
   const pins = game.saved.pins, press = (f: () => void) => (x: { detail: number }) => { if (x.detail === 0) f(); };
-  return <div className={`dock ${game.saved.settings.hand}`} role="group" aria-label="Say something">{trick && <p>Swipe up: racket trick. Sideways: dance</p>}
+  return <div className={`dock ${game.saved.settings.hand}`} role="group" aria-label="Say something">{trick && <p>{serve ? 'Swipe up: serve. Sideways: dance' : 'Swipe up: racket trick. Sideways: dance'}</p>}
     <div className="phrases">{words.map(n => <button type="button" key={n} data-through={n} className="word" onClick={press(() => game.emote(n))}>{EMOTES.get(n)!.text}</button>)}</div>
     <div className="pins">{pins.map((n, i) => <button type="button" key={i} data-through={n} aria-label={EMOTES.get(n)!.text} onClick={press(() => game.emote(n))}><Pic game={game} n={n} late={i} /></button>)}<button type="button" className="more" data-through={-1} aria-label="All stickers, emojis, phrases and moves" onClick={press(() => game.tray(true))}><Smile /></button></div></div>;
 }
@@ -263,7 +264,7 @@ const TURNING: Record<Ui['moves'], Line[]> = {
   keys: [['turn', 'Run', 'A and D, or the arrow keys'], ['tip', 'Step', 'W to the table, S away from it'], ['tip', 'Lean in', 'Short ball: hold W, over the table']],
 };
 const SHOT_LIST: Line[] = [
-  ['up', 'Drive', 'Swipe up as the ring closes. Faster flick, faster ball', '#ff9a2e'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'], ['serve', 'Serve', 'Thumb down throws the ball, then swipe', '#ffffff'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
+  ['up', 'Drive', 'Swipe up as the ring closes. Faster flick, faster ball', '#ff9a2e'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'], ['serve', 'Serve', 'Hold to throw the ball, then swipe. Or just flick up', '#ffffff'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
   ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['up', 'High ball', 'Stand in the circle, wait for the ring', '#ffe14d'],
 ];
 let lastGuide: 'move' | 'hit' | 'say' = 'move';

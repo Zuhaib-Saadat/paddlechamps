@@ -4,6 +4,7 @@ import type { Side } from '../core/constants.ts';
 import type { Moves } from '../input/controls.ts';
 import type { Rival } from '../roster.ts';
 import type { ClubView } from './club.ts';
+import type { Way } from '../net/wire.ts';
 import type { Best, Level } from './save.ts';
 
 export type Screen = 'boot' | 'title' | 'tour' | 'online' | 'lobby' | 'watch' | 'versus' | 'grip' | 'play' | 'result';
@@ -34,23 +35,23 @@ export interface Result {
   perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number;
 }
 /** What a match against somebody else is waiting for. */
-export type Wait = 'grip' | 'them' | 'pause' | 'line' | 'theirline' | 'version';
+export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'line' | 'theirline' | 'version';
 export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'log' | 'second' | 'advert' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
-  /** From the stands: who plays, and why nothing is happening right now. */
-  pair: [string, string]; note: string | null;
+  /** From the stands: who plays. */
+  pair: [string, string]; /** Online: why nothing is happening right now. */ note: string | null;
   /** Something that a friend has just written. */
   bubble: Bubble | null;
   /** What the two players say, and while the ball rests the phrases on offer. trick: also says what a swipe does now. */
-  quips: [Quip | null, Quip | null]; quick: { words: readonly number[]; trick: boolean } | null; /** The tray with everything there is to say. */ tray: boolean;
+  quips: [Quip | null, Quip | null]; quick: { words: readonly number[]; trick: boolean; /** The ball lies in this player's hand: up is a serve now. */ serve?: boolean } | null; /** The tray with everything there is to say. */ tray: boolean;
   /** Playing online: the lobby, and while a match is held up, why. */
-  club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number; /** The phones talk to each other without the meeting place in between. */ direct: boolean;
+  club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number; /** How the phones reach each other. */ way: Way;
   rival: Rival | null; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, direct: false, rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, score: [0, 0], server: null, rally: 0, run: null, point: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

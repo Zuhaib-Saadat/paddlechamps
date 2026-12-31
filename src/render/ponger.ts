@@ -211,6 +211,10 @@ export class Ponger {
   reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.toss.y = this.toss.a = this.sway = this.spin = 0; this.feet = [0, 0]; this.swingAt = -1; this.free = 9; this.headSize = this.here = 1; this.root.scale.setScalar(this.scale); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
   /** Something happened that shows on the whole body. */
   play(kind: Act, len = 1.7) { this.act = { kind, t: 0, len }; }
+  /** Shows something that the player has asked for. */
+  get busy() { return ASKED.has(this.act.kind); }
+  /** On the palm of the free hand, seen from the court. */
+  palm(to: THREE.Vector3) { return to.copy(this.hands[this.hand === 1 ? 0 : 1]!.position).add(PALM).applyMatrix4(this.root.matrixWorld); }
   feel(m: Mood, secs = 0.6) { this.mood = m; this.moodFor = secs; }
 
   update(dt: number, s: Scene) {
@@ -284,7 +288,7 @@ export class Ponger {
   private move(dt: number, s: Scene, h: 1 | -1, scale: number): { jump: number } {
     const P = this.now, W = this.want, sw = s.swing, t = s.t;
     let jump = 0, rate = 13;
-    if (this.act.kind !== 'none') { this.act.t += dt; if (this.act.t > this.act.len || (ASKED.has(this.act.kind) && (s.inc || s.winding || s.serve !== null || sw && t < sw.until))) this.act = { kind: 'none', t: 0, len: 0 }; }
+    if (this.act.kind !== 'none') { this.act.t += dt; if (this.act.t > this.act.len || (ASKED.has(this.act.kind) && (s.inc || s.winding || s.serve !== null && s.serve >= 0 || sw && t < sw.until))) this.act = { kind: 'none', t: 0, len: 0 }; }
     const asked = this.act.kind, a0 = this.act.t, ease = 1 - Math.exp(-dt * 14);
     // The racket in the air comes back fast if there is suddenly something to do.
     if (asked === 'trick' && a0 > FLY.from && a0 < FLY.to) { const k = (a0 - FLY.from) / (FLY.to - FLY.from); this.toss.y = 4 * k * (1 - k) * FLY.high; this.toss.a = k * FLY.turns * Math.PI * 2; } else { this.toss.y = Math.max(0, this.toss.y - dt * 9); if (!this.toss.y) this.toss.a = 0; }
@@ -393,7 +397,7 @@ export class Ponger {
   dispose() { this.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (const m of this.mats) m.dispose(); for (const m of this.maps) m.dispose(); this.face.dispose(); this.swoosh.dispose(); }
 }
 
-const SIDEWAYS = new V(1, 0, 0), BL = new V(), BU = new V(), BN = new V(), AXIS = new V(), TILT = new THREE.Quaternion(), TURN = new THREE.Quaternion(), BACKQ = new THREE.Quaternion(), FORE_Q = new THREE.Quaternion();
+const PALM = new V(0, 0.075, 0), SIDEWAYS = new V(1, 0, 0), BL = new V(), BU = new V(), BN = new V(), AXIS = new V(), TILT = new THREE.Quaternion(), TURN = new THREE.Quaternion(), BACKQ = new THREE.Quaternion(), FORE_Q = new THREE.Quaternion();
 const A = new V(), B = new V(), T = new V(), X = new V(), Y = new V(), Z = new V(), FWD = new V(0, 0, -1), MT = new THREE.Matrix4();
 const SCRATCH = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
 /** Poses are written for right-handers. */

@@ -138,7 +138,8 @@ export class World {
           const s = this.scenes[1]; fx.sparks(-s.x, 1.35, -s.z, 14, 2.4, '#ffe14d', 1); fx.confetti(-s.x, 1.1, -s.z, 26, 0.8); break;
         }
         const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
-        w?.play(big ? 'cheer' : 'pump', big ? 1.7 : 1.3); w?.feel('happy', 1.7); l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
+        // Whoever already dances goes on: online the ball can be dead for a moment before the other phone says so.
+        if (!w?.busy) w?.play(big ? 'cheer' : 'pump', big ? 1.7 : 1.3); w?.feel('happy', 1.7); if (!l?.busy) l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
         this.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
       }
       case 'over': {
@@ -154,7 +155,7 @@ export class World {
   /** k: how far the picture is between the last two steps of the match. lag: how much earlier the ring closes, for a slow screen. */
   draw(m: Match, dt: number, k: number, o: { slow?: number; paused?: boolean; zoom?: number; lag?: number; beat?: number | null; bare?: boolean } = {}) {
     const d = o.paused ? 0 : dt * (o.slow ?? 1), t = m.t - (1 - k) * STEP, b = m.ball, f = this.from;
-    const bx = lerp(f.ball.x, b.x, k), by = lerp(f.ball.y, b.y, k), bz = lerp(f.ball.z, b.z, k), held = m.phase === 'serve';
+    const held = m.phase === 'serve'; let bx = lerp(f.ball.x, b.x, k), by = lerp(f.ball.y, b.y, k), bz = lerp(f.ball.z, b.z, k);
     this.beat = o.beat ?? this.beat + dt * this.tempo; if (this.mark.visible) (this.mark.material as THREE.ShaderMaterial).uniforms.t!.value += dt;
     for (const side of [0, 1] as const) {
       const who = this.cast[side]; if (!who) continue;
@@ -170,12 +171,17 @@ export class World {
     }
     if (this.popped < 1) { this.popped += d; const k = clamp(this.popped / 0.42); this.arena.root.scale.y = Math.max(0.02, 1 + 2.1 * (k - 1) ** 3 + 1.1 * (k - 1) ** 2); }
     this.ball.root.visible = !o.bare; // nobody plays on while a result is shown
+    // Whoever dances before their serve keeps the ball in the hand.
+    const w = held && m.tossT === null ? this.cast[m.server] : null; this.carry += ((w?.busy ? 1 : 0) - this.carry) * (1 - Math.exp(-d * 16)); if (!held || m.tossT !== null) this.carry = 0;
+    if (w && this.carry > 0.01) { w.root.updateMatrixWorld(); w.palm(SPOT); bx = lerp(bx, SPOT.x, this.carry); by = lerp(by, SPOT.y, this.carry); bz = lerp(bz, SPOT.z, this.carry); }
     this.hot *= Math.exp(-d * 1.6); this.ball.burn(this.hot > 0.12 ? this.hot : 0);
     this.ball.update(d, bx, by, bz, held ? 0 : b.top, held ? 0 : b.side, b.vx, b.vz, !held && !o.paused, this.stage.camera.position);
     this.showCue(m, t, d, o.lag ?? 0);
     this.fx.update(d, this.stage.camera); this.table?.update(d); this.arena.update(o.paused ? 0 : dt, bx, bz, m.heat, this.beat); this.stand.update(o.paused ? 0 : dt, bx, bz, m.heat, this.stage.camera);
     const me = this.scenes[this.you ?? 0]; this.stage.update(dt, this.you === null ? 0 : me.x, this.you === null ? 1.95 : me.z, bx, o.zoom ?? 0);
   }
+
+  private carry = 0;
 
   /** Beaten: spins away while the arena folds up like a pop-up book. */
   private leave(who: Ponger, m: Match, t: number) {

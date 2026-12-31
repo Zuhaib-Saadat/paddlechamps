@@ -36,7 +36,7 @@ function Sorry({ game, c }: P & { c: ClubView }) {
 }
 
 const Gap = ({ gap }: { gap: number }) => <div className="search"><b>Two different versions</b><p>{gap > 0 ? 'Your friend has a newer version of the game. Close this page and open the link again.' : 'Your friend has an older version of the game. Ask them to close the page and open the link again.'}</p></div>;
-const PlayBtn = ({ game, c }: P & { c: ClubView }) => <Btn kind="main go" onClick={() => void game.play('friend')}><b>{c.room?.last ? 'Play next' : 'Play'}</b><small>{c.wants || c.foe!.ready ? `${c.foe!.name} is ready` : `against ${c.foe!.name}`}</small></Btn>;
+const PlayBtn = ({ game, c }: P & { c: ClubView }) => <Btn kind="main go" onClick={() => void game.play('friend')}><b>{c.room?.last ? 'Play next' : 'Play'}</b><small>{c.foe!.apart ? `${c.foe!.name} is in another app` : c.wants || c.foe!.ready ? `${c.foe!.name} is ready` : `against ${c.foe!.name}`}</small></Btn>;
 
 function Anybody({ game, c }: P & { c: ClubView }) {
   const [long, set] = useState(false); useEffect(() => { set(false); if (c.state !== 'looking') return; const t = setTimeout(() => set(true), 15000); return () => clearTimeout(t); }, [c.state]);
@@ -61,12 +61,12 @@ function Arena({ game, c }: P & { c: ClubView }) {
 
 /** What has just happened, and who plays next. */
 function News({ game, c }: P & { c: ClubView }) {
-  const mine = useUi(game.ui, u => u.result), trip = useUi(game.ui, u => u.trip), direct = useUi(game.ui, u => u.direct), r = c.room!, [a, b] = r.people, l = r.last; if (!a || !b) return null;
+  const mine = useUi(game.ui, u => u.result), trip = useUi(game.ui, u => u.trip), way = useUi(game.ui, u => u.way), r = c.room!, [a, b] = r.people, l = r.last; if (!a || !b) return null;
   if (r.started) return <div className="news"><small>{c.foe ? 'Your match is on' : 'Playing now'}</small><div className="tally"><b>{nameOf(c, a)}</b><Flip n={r.score[0]} /><Flip n={r.score[1]} /><b>{nameOf(c, b)}</b></div></div>;
   const next = <p className={`next ${(c.foe ? c.foe.name : a.name + b.name).length > (c.foe ? 11 : 16) ? 'long' : ''}`}><i>Next</i>{nameOf(c, a)} <small>against</small> {c.foe && b.id === c.you ? 'you' : b.name}</p>; if (!l) return <div className="news">{next}</div>;
   const you = l.won === c.you, in2 = you || l.lost === c.you, run = r.streak.id === l.won ? r.streak.n : 1;
   return <div className="news" key={l.n}><h3 className={!you && l.names[0].length > 9 ? 'long' : ''}><Crown />{you ? 'You won!' : `${l.names[0]} won`}</h3><div className="tally"><Flip n={l.score[0]} /><Flip n={l.score[1]} /><small>against {l.lost === c.you ? 'you' : l.names[1]}{run > 1 && <><br />{run} in a row</>}</small></div>
-    {in2 && mine?.mode === 'friend' && <p className="mine">{mine.perfect} of {mine.hits} perfect · {mine.fastest} km/h{trip > 0 && ` · ${trip} ms ${direct ? 'direct' : 'by server'}`}</p>}{next}</div>;
+    {in2 && mine?.mode === 'friend' && <p className="mine">{mine.perfect} of {mine.hits} perfect · {mine.fastest} km/h{trip > 0 && ` · ${trip} ms ${way}`}</p>}{next}</div>;
 }
 
 /** The two on the court behind the lobby are the ones who play next: their names are above their heads. */
@@ -90,9 +90,9 @@ function Friends({ game, c }: P & { c: ClubView }) {
     {a && <Tag game={game} c={c} side={0} p={turned ? b! : a} />}{b && <Tag game={game} c={c} side={1} p={turned ? a! : b} />}
     <div className="open" />
     {r && !c.gap && <News game={game} c={c} />}
-    <ol className="line" data-scroll>{people.map((p, i) => <li key={p.id} className={`${i < 2 && !alone ? 'plays' : ''} ${p.here ? '' : 'away'} ${p.id === c.you ? 'me' : ''}`}>
+    <ol className="line" data-scroll>{people.map((p, i) => <li key={p.id} className={`${i < 2 && !alone ? 'plays' : ''} ${p.here && !p.apart ? '' : 'away'} ${p.id === c.you ? 'me' : ''}`}>
       <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>{p.id === c.you ? <b><Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} /></b> : <b>{p.name}</b>}
-      <span>{!p.here ? 'away' : r!.started && i < 2 ? <em>{r!.score[i]}</em> : i < 2 && !alone ? (p.ready ? 'ready' : '') : i === 2 ? 'after that' : ''}</span>
+      <span>{!p.here ? 'no connection' : p.apart ? 'in another app' : r!.started && i < 2 ? <em>{r!.score[i]}</em> : i < 2 && !alone ? (p.ready ? 'ready' : '') : i === 2 ? 'after that' : ''}</span>
       {!alone && <span className={`wins ${p.wins > 0 && p.wins === most ? 'top' : ''}`} aria-label={`${p.wins} wins`}><Crown />{p.wins}</span>}</li>)}
       {alone && <li className="free"><i /><b>{c.state === 'connecting' ? 'Connecting…' : 'Waiting for friends'}</b></li>}</ol>
     {c.gap ? <Gap gap={c.gap} /> : <>
@@ -100,7 +100,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
       <Chat game={game} c={c} />
       {c.place > 0 && <p className="turn">{c.place === 1 ? 'Then it is your turn. The loser makes room for you' : `${c.place - 1} before you`}</p>}
       {sent && <p className="turn">{sent}</p>}
-      <div className="row"><Btn kind={c.foe || c.place > 0 ? '' : 'main'} onClick={() => void invite()} disabled={!r}><b>{alone ? 'Invite friends' : 'Invite'}</b></Btn>{c.place > 0 && <WatchBtn game={game} c={c} />}{c.foe && (c.foe.here ? <PlayBtn game={game} c={c} /> : <p className="turn">{c.foe.name} is away for a moment</p>)}</div>
+      <div className="row"><Btn kind={c.foe || c.place > 0 ? '' : 'main'} onClick={() => void invite()} disabled={!r}><b>{alone ? 'Invite friends' : 'Invite'}</b></Btn>{c.place > 0 && <WatchBtn game={game} c={c} />}{c.foe && (c.foe.here ? <PlayBtn game={game} c={c} /> : <p className="turn">{c.foe.name} has no connection right now</p>)}</div>
     </>}
   </>;
 }
@@ -171,7 +171,7 @@ export function Stands({ game }: P) {
 export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
   const who = useUi(game.ui, u => u.rival)?.short ?? 'The other player', gap = useUi(game.ui, u => u.club?.gap ?? 0), lobby = useUi(game.ui, u => u.club?.kind === 'lobby');
   if (wait === 'version') return <div className="grip hold"><Gap gap={gap} /><Btn onClick={() => game.quit()}><b>Leave</b></Btn></div>;
-  const [t, s] = { them: [`Waiting for ${who}`, 'You are ready. It begins as soon as they are too'], pause: [`${who} needs a moment`, 'The point is played again'], line: ['No connection', 'Trying again. The score is safe'], theirline: [`${who} has lost the connection`, 'Waiting for them. The score is safe'] }[wait]!;
+  const [t, s] = { them: [`Waiting for ${who}`, 'You are ready. It begins as soon as they are too'], pause: [`${who} needs a moment`, 'The point is played again'], apart: [`${who} is in another app`, 'Waiting for them. The score is safe'], line: ['No connection', 'Trying again. The score is safe'], theirline: [`${who} has no connection`, 'Waiting for them. The score is safe'] }[wait]!;
   return <div className="grip hold"><i className="juggle"><Ball /></i><b>{t}</b><p>{s}</p>{lobby ? <Btn onClick={() => game.toLobby()}><b>Back to the lobby</b></Btn> : <Btn onClick={() => game.quit()}><b>Leave</b></Btn>}</div>;
 }
 

@@ -50,7 +50,7 @@ export class Duel {
   private e = 0; private begun = false;
   private link: Link; private now: () => number; private me: { look: string; hand: 1 | -1 }; private hooks: Hooks;
   private net: Online | null = null; private m: Match | null = null;
-  private trips: number[] = []; private heard = 0; private nextPing = 0;
+  private trips: number[] = []; /** Questions that are still without an answer. */ private asked: number[] = []; private heard = 0; private nextPing = 0;
 
   constructor(link: Link, now: () => number, me: { look: string; hand: 1 | -1 }, hooks: Hooks) {
     this.link = link; this.now = now; this.me = me; this.hooks = hooks; link.onMessage = x => this.hear(x);
@@ -58,15 +58,17 @@ export class Duel {
 
   private say(m: Talk | Heard) { this.link.send(m); }
 
-  /** Both are on the line, for the first time or again. */
+  /** Both are on the line and know nothing of each other yet: a new pair, or one of them has loaded the page again. */
   joined(seat: Side) {
-    this.stop('lost'); this.seat = seat; this.other = null; this.away = false; this.e++; this.mine = this.theirs = null; this.heard = this.now(); this.nextPing = 0;
+    this.stop('lost'); this.seat = seat; this.other = null; this.away = false; this.e++; this.mine = this.theirs = null; this.heard = this.now(); this.measure();
     this.greet(); this.hooks.news();
   }
   private greet() { this.say({ k: 'hi', v: VERSION, look: this.me.look, hand: this.me.hand, e: this.e, n: this.n, score: this.tally() }); }
   /** Another racket or the other hand, chosen while no ball is in play: the other phone hears it as another greeting. */
   dressed(me: { look: string; hand: 1 | -1 }) { this.me = me; if (this.other && !this.playing) this.greet(); }
-  /** The line broke, here or over there. */
+  /** The long way is back after a break, and nothing was lost: a sign of life at once. */
+  back() { this.nextPing = 0; }
+  /** This phone has lost its place. */
   lost() { this.stop('lost'); this.other = null; this.mine = this.theirs = null; this.hooks.news(); }
 
   /** The phone is in the hand and the thumb is free. After the end of a match this asks for a rematch. */
@@ -77,12 +79,16 @@ export class Duel {
   }
   /** Needs a moment. The point will be played again. */
   hold(why: 'pause' | 'away' | 'sync') {
-    if (!this.playing && !this.mine) return; this.score = this.tally(); this.e++; this.playing = false; this.mine = this.theirs = null; this.net = null; this.say({ k: 'hold', e: this.e, why });
+    if (!this.playing && !this.mine && !this.stopped) return; this.score = this.tally(); this.e++; this.playing = false; this.mine = this.theirs = null; this.net = null; this.say({ k: 'hold', e: this.e, why });
   }
 
   /** The way to the other phone has changed: what was measured on the old one means nothing now. */
-  measure() { this.trips = []; this.nextPing = 0; }
+  measure() { this.trips = []; this.asked = []; this.nextPing = 0; }
+  /** What to expect of the next answer: the usual delay, the last one, or that of a question which is still waiting. Whichever is the longest. */
+  get lag() { return Math.max(this.trip, this.trips.at(-1) ?? 0, this.asked.length ? this.now() - this.asked[0]! : 0); }
 
+  /** In the middle of a match that stands still. */
+  private get stopped() { return this.begun && !this.playing && !isOver(this.score); }
   /** Seconds since they were last heard. */
   get silence() { return this.other ? this.now() - this.heard : 0; }
   private tally(): Tally { const s = this.playing ? this.m!.score : this.score; return [s[0], s[1]]; }
@@ -96,14 +102,14 @@ export class Duel {
     const first = (n % 2) as Side, seats: Tally = this.seat === 0 ? this.score : [this.score[1], this.score[0]], server = (serverAt(seats, first) === this.seat ? 0 : 1) as Side;
     if (isOver(this.score)) return this.hooks.finish([...this.score]);
     this.playing = this.begun = true; this.heard = this.now();
-    const m = this.m = this.hooks.start({ n, score: [...this.score], server }); this.net = new Online(m, x => this.say(x), this.now); this.net.trip = this.trip;
+    const m = this.m = this.hooks.start({ n, score: [...this.score], server }); this.net = new Online(m, x => this.say(x), this.now); this.net.trip = this.lag;
   }
 
   /** Once per picture, also while nothing is played. */
   beat() {
     const t = this.now(); if (!this.other) return;
-    if (t >= this.nextPing) { this.nextPing = t + (this.playing || this.mine ? 1 : 4); this.say({ k: 'ping', t }); }
-    if (!this.playing) return; const m = this.m!;
+    if (t >= this.nextPing) { this.nextPing = t + (this.playing || this.mine || this.stopped ? 1 : 2); this.asked.push(t); if (this.asked.length > 20) this.asked.shift(); this.say({ k: 'ping', t }); }
+    if (!this.playing) return; const m = this.m!; this.net!.trip = this.lag;
     const silent = t - this.heard > SILENT;
     if (silent || (m.phase === 'rally' && m.receiver === 1 && m.t - m.hitT > STUCK)) { this.hold('sync'); this.hooks.held(silent ? 'silent' : 'sync'); }
   }
@@ -140,7 +146,7 @@ export class Duel {
       case 'set': if (msg.e !== this.e) return; this.away = false; this.theirs = { n: msg.n, score: msg.score }; if (this.mine) this.begin(); return this.hooks.news();
       case 'hold': if (msg.e <= this.e) return; this.e = msg.e; this.theirs = null; this.away = msg.why !== 'sync'; if (this.playing) this.stop(msg.why); else if (this.mine) { this.mine = null; this.hooks.held(msg.why); } return this.hooks.news();
       case 'ping': return this.say({ k: 'pong', t: msg.t });
-      case 'pong': { const d = this.now() - msg.t; if (d >= 0 && d < 5) { this.trips.push(d); if (this.trips.length > 7) this.trips.shift(); this.trip = [...this.trips].sort((a, b) => a - b)[Math.floor(this.trips.length / 2)]!; if (this.net) this.net.trip = this.trip; } }
+      case 'pong': { const d = this.now() - msg.t; while (this.asked.length && this.asked[0]! <= msg.t) this.asked.shift(); if (d >= 0 && d < 5) { this.trips.push(d); if (this.trips.length > 7) this.trips.shift(); this.trip = [...this.trips].sort((a, b) => a - b)[Math.floor(this.trips.length / 2)]!; } }
     }
   }
 }
