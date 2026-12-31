@@ -26,7 +26,7 @@ interface Tag { id: string; eyes: boolean }
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url), [, what, code, more] = url.pathname.split('/');
-    if (url.pathname === '/') return new Response('Pongerchamps: the phones meet here.\n');
+    if (url.pathname === '/') return new Response('Pongchamps: the phones meet here.\n');
     if (!code || more !== undefined || !CODE.test(code) || !KEY.test(url.searchParams.get('key') ?? '')) return new Response('not found', { status: 404 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
     const from = env.ORIGINS?.split(',').map(s => s.trim().toLowerCase()).filter(Boolean); if (from?.length && !from.includes((req.headers.get('origin') ?? '').toLowerCase())) return new Response('no', { status: 403 });

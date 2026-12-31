@@ -199,6 +199,8 @@ dl { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.9 * var(--u)) cal
 /* A short screen: the last match in fewer words. */
 @container (min-aspect-ratio: 1/2) and (max-aspect-ratio: 1/1) { .news .mine { display: none; } .news h3 { font-size: calc(7 * var(--u)); } .open { min-height: calc(5 * var(--u)); } .chat { min-height: calc(24 * var(--u)); } }
 
+/* Wide: the logo needs the corner on the left, so the badge stands next to the gear. */
+:root[data-shape="wide"] #ui .badge { left: auto; right: calc(19 * var(--u) + var(--sr)); }
 /* Wide: the menus of the online mode on the left, the arena on the right. */
 :root[data-shape="wide"] .meet { --u: .76cqh; padding-left: calc(5 * var(--u) + var(--sl)); padding-right: max(calc(4 * var(--u)), 100cqw - 96 * var(--u)); } :root[data-shape="wide"] .meet::before { background: linear-gradient(90deg, rgb(8 20 62 / .94), rgb(8 20 62 / .8) calc(88 * var(--u)), transparent calc(130 * var(--u))), radial-gradient(ellipse 80% 80% at 64% 46%, transparent 46%, rgb(5 12 44 / .6) 110%); } :root[data-shape="wide"] .open { flex: 0 0 0; min-height: 0; margin-top: calc(-2.6 * var(--u)); } :root[data-shape="wide"] .arena { position: absolute; left: calc(110 * var(--u)); right: calc(4 * var(--u)); top: calc(4 * var(--u)); margin: 0 auto; } :root[data-shape="wide"] .meet .chat { flex: 1 1 auto; } :root[data-shape="wide"] :is(.dock, .tray) { left: auto; --u: .8cqh; } :root[data-shape="wide"] .dock { max-width: calc(84 * var(--u)); } :root[data-shape="wide"] .tray { width: calc(94 * var(--u)); }
 

@@ -31,4 +31,4 @@ export const serve = ROOT => createServer(async (req, res) => {
   const from = createReadStream(file); from.on('error', () => res.destroy());
   if (pack) from.pipe(createGzip()).pipe(res); else from.pipe(res);
 });
-if (process.argv[1] === fileURLToPath(import.meta.url)) serve(join(fileURLToPath(new URL('.', import.meta.url)), 'dist')).listen(PORT, HOST, () => console.log(`Pongerchamps on http://${HOST}:${PORT}/`));
+if (process.argv[1] === fileURLToPath(import.meta.url)) serve(join(fileURLToPath(new URL('.', import.meta.url)), 'dist')).listen(PORT, HOST, () => console.log(`Pongchamps on http://${HOST}:${PORT}/`));

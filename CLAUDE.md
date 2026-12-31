@@ -1,4 +1,4 @@
-# Pongerchamps: how to work on it
+# Pongchamps: how to work on it
 
 Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why) and the README for the folders and commands.
 
@@ -29,6 +29,7 @@ Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why) and the READM
 - The journal (`src/app/journal.ts`) stays on the phone. Sending it anywhere needs the player's consent first.
 - Styles: 1 `--u` is a hundredth of the wide picture's height, upright about a hundredth of its width. Use it for every size; the page may be turned by CSS, so never use `vw` or `vh`.
 - Old saves must keep loading: give new values in `save.ts` a default and never rename keys. Several tabs may be open at once (an invitation opens another one): whatever another tab has saved is taken over (`sync()` in `game.ts`), and what a newer game has saved stays.
+- **The name** is Pongchamps since 2026-12-31, before that it was Pongerchamps. The old name stays where nobody sees it and something depends on it: the keys in the phone's storage (`pongerchamps`, `pongerchamps.me`, `pongerchamps-runs`, `pongerchamps-seat`) hold everybody's progress, and `pongerchamps-meet` is the address of the meeting place.
 - **The phone's back key**: one step in the history (`deeper()` in `game.ts`) for every match, page and panel, and `back()` decides where it leads.
 - Jokes come from jobs and hobbies, never from where somebody is from. No real money, no pressure tricks, no tracking.
 - Anything not made here needs a licence that allows it, a line in `CREDITS.md` and its text in `public/licences.txt`.

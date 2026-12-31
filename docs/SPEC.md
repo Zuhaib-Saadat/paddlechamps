@@ -1,4 +1,4 @@
-# Pongerchamps: development specification
+# Pongchamps: development specification
 
 A 3D arcade table tennis game for phones, held upright and played with one hand: turning and tipping the phone moves your player, the thumb of the same hand swings the racket. It should be understood in one minute and still be worth getting better at after a month.
 

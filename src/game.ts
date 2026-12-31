@@ -714,7 +714,7 @@ export class Game {
   chat(text: string) { this.club?.chat(text); }
   async invite(): Promise<'shared' | 'copied' | 'no'> {
     const url = this.club?.now.link; if (!url) return 'no'; this.sound.click();
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ title: 'Pongerchamps', text: 'Table tennis on our phones? I am waiting for you:', url }); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'no'; }
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ title: 'Pongchamps', text: 'Table tennis on our phones? I am waiting for you:', url }); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'no'; }
     try { await navigator.clipboard.writeText(url); return 'copied'; } catch { return 'no'; }
   }
 
