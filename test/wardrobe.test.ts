@@ -3,18 +3,18 @@ import { test } from 'node:test';
 import { Rng } from '../src/core/math.ts';
 import { FRIEND, HERO } from '../src/render/looks.ts';
 import { RIVALS } from '../src/roster.ts';
-import { ITEMS, ORDER, PARTS, PLAIN, giftAt, idOf, itemOf, lock, look, nameOf, put, read, write, type Outfit, type Part } from '../src/wardrobe.ts';
+import { ITEMS, ORDER, PARTS, PLAIN, become, giftAt, idOf, itemOf, later, lock, look, nameOf, put, read, write, type Outfit, type Part } from '../src/wardrobe.ts';
 
 const rng = new Rng(7), any = (): Outfit => Object.fromEntries(ORDER.map(p => [p, Math.floor(rng.next() * PARTS[p].length)])) as Outfit;
 
 test('everything in the locker exists, costs what was decided, and has a name', () => {
-  assert.equal(ITEMS.reduce((a, i) => a + (i.price ?? 0), 0), 18700); assert.deepEqual(ITEMS.filter(i => i.level).map(i => i.level), [3, 5, 8, 12, 16, 20, 25, 30, 40, 50]); assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length, 'what was bought is remembered by its id alone');
-  for (const i of ITEMS) { assert.ok((PARTS[i.part] as readonly string[]).includes(i.id), i.id); assert.ok(!!i.price !== !!i.level, i.id); } assert.equal(giftAt(3)!.id, 'stars'); assert.equal(giftAt(4), null);
+  assert.equal(ITEMS.reduce((a, i) => a + (i.coins ?? 0), 0), 35200); assert.equal(ITEMS.filter(i => !i.coins && i.style).reduce((a, i) => a + i.style!, 0), 5700, 'showpieces: only for style points'); assert.deepEqual(ITEMS.filter(i => i.level).map(i => i.level), [3, 5, 8, 12, 16, 20, 25, 30, 40, 50]); assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length, 'what was bought is remembered by its id alone');
+  for (const i of ITEMS) { assert.ok((PARTS[i.part] as readonly string[]).includes(i.id), i.id); assert.ok(!!i.style !== !!i.level, i.id); if (i.coins) assert.equal(i.style, i.coins / 2, i.id); } assert.equal(giftAt(3)!.id, 'stars'); assert.equal(giftAt(4), null);
   // Whatever is neither sold nor given is free, or a racket of the tour.
-  const free: Part[] = ['skin', 'hair', 'tint', 'eyes', 'top', 'trim', 'legs', 'shoes', 'extra']; for (const p of ORDER) for (const id of PARTS[p]) { if (free.includes(p)) { assert.equal(itemOf(p, id), null); continue; } assert.notEqual(nameOf(p, id), id, `${p} ${id} has no name`); }
+  const free: Part[] = ['skin', 'hair', 'tint', 'eyes', 'top', 'trim', 'legs', 'shoes', 'extra']; assert.ok((['skin', 'top', 'trim', 'legs', 'shoes', 'extra'] as Part[]).every(p => PARTS[p].every(id => itemOf(p, id) === null))); for (const p of ORDER) for (const id of PARTS[p]) { if (free.includes(p)) { assert.equal(itemOf(p, id), null); continue; } assert.notEqual(nameOf(p, id), id, `${p} ${id} has no name`); }
 });
 test('an outfit is a short code that comes back as it was, also with a level', () => {
-  for (let i = 0; i < 400; i++) { const o = any(), n = Math.floor(rng.next() * 1296), c = write(o, n); assert.deepEqual(read(c), { outfit: o, level: n }); assert.match(c, /^[a-z0-9-]{1,20}$/, 'games and meeting places from before the locker let nothing else through'); } assert.deepEqual(read(write(PLAIN)), { outfit: PLAIN, level: 0 });
+  for (let i = 0; i < 400; i++) { const o = any(), n = Math.floor(rng.next() * 1296), c = write(o, n); assert.deepEqual(read(c), { outfit: o, level: n }); assert.match(c, /^[a-z0-9-]{1,40}$/, 'meeting places let nothing else through'); assert.equal(read(c.slice(0, 20)).outfit.racket, o.racket, 'an older game cuts it short and still knows most of it'); } assert.deepEqual(read(write(PLAIN)), { outfit: PLAIN, level: 0 });
   assert.ok(ORDER.every(p => PARTS[p].length <= 36), 'one character for each part');
 });
 test('codes from older games, newer games and junk still give somebody to play against', () => {
@@ -22,12 +22,21 @@ test('codes from older games, newer games and junk still give somebody to play a
   const c = write(put(PLAIN, 'head', 'cap'), 9); assert.equal(idOf(read(c.replace('-', '77-')).outfit, 'head'), 'cap', 'a newer game with more parts'); const o = read('az' + c.slice(2)).outfit; assert.equal(o.skin, PLAIN.skin, 'a skin that is not known here'); assert.equal(idOf(o, 'head'), 'cap'); assert.deepEqual(put(PLAIN, 'head', 'helicopter'), PLAIN);
 });
 test('the same outfit is the same person, and two who never chose anything can be told apart', () => {
-  const o = put(PLAIN, 'head', 'crown'); assert.equal(look(o), look({ ...o })); assert.equal(look(PLAIN), HERO); assert.notEqual(look(PLAIN, true).shirt, HERO.shirt); assert.equal(look(PLAIN, true).shirt, FRIEND.shirt); assert.equal(look(o, true).shirt, FRIEND.shirt, 'a friend with nothing but a crown is not in my colours'); assert.equal(look(o, true).extras.crown, '#ffc928'); const red = PARTS.top.find(c => c !== idOf(PLAIN, 'top'))!; assert.equal(look(put(o, 'top', red), true).shirt, red, 'whoever has chosen a colour is seen in it');
+  const o = put(PLAIN, 'head', 'crown'); assert.equal(look(o), look({ ...o })); assert.equal(look(PLAIN), HERO); assert.notEqual(look(PLAIN, true).shirt, HERO.shirt); assert.equal(look(PLAIN, true).shirt, FRIEND.shirt); assert.deepEqual(look(PLAIN, true).hair, HERO.hair, 'only the colours are others'); assert.equal(look(o, true).shirt, FRIEND.shirt); assert.equal(look(o, true).extras.crown, '#ffc928'); const red = PARTS.top.find(c => c !== idOf(PLAIN, 'top'))!; assert.equal(look(put(o, 'top', red), true).shirt, red, 'whoever has chosen a colour is seen in it');
   const polly = RIVALS.find(r => r.id === 'polly')!; assert.deepEqual(look(put(PLAIN, 'racket', 'polly')), { ...HERO, racket: polly.look.racket }); assert.deepEqual(look(put(PLAIN, 'racket', 'polly'), true), { ...FRIEND, racket: polly.look.racket }); assert.equal(look(put(PLAIN, 'racket', 'pizza')).racket.design, 'pizza');
   assert.equal(look(put(PLAIN, 'trail', 'comet')).trail, 'comet'); assert.equal(look(put(PLAIN, 'dance', 'robot')).dance, 'robot'); assert.equal(look(PLAIN).trail, undefined);
   for (let i = 0; i < 300; i++) { const l = look(any(), i % 2 > 0); assert.ok(/^#[0-9a-f]{6}$/.test(l.skin) && l.hair.color && l.racket.wood && l.shirt && !l.eyes.includes('+' as never)); }
 });
+test('two in the same orange shirt: the one who came later is purple on every phone', () => {
+  const p = (id: string, o: Outfit = PLAIN) => ({ id, look: write(o) }), red = put(PLAIN, 'top', '#d2432f'); assert.equal(later(p('p1'), p('p2')), 'p2'); assert.equal(later(p('p2'), p('p1')), 'p2', 'whoever is asked first'); assert.equal(later(p('p10'), p('p9')), 'p10');
+  assert.equal(later(p('p1'), p('p2', red)), null); assert.equal(later(p('p1', red), p('p2', red)), null, 'a colour that somebody has chosen stays'); assert.equal(later(p('p1'), p('p2', put(PLAIN, 'shirt', 'hearts'))), 'p2', 'the same orange with another pattern'); assert.equal(later(p('p1')), null); assert.equal(later(p('p1'), { id: 'p2', look: 'hero' }), 'p2');
+});
+test('a boy or a girl: only what still is the usual changes, and nothing is lost on the way back', () => {
+  const g = become(PLAIN, 'girl'); assert.deepEqual([idOf(g, 'body'), idOf(g, 'hair'), idOf(g, 'eyes'), idOf(g, 'bottom')], ['girl', 'pigtails', 'oval+', 'skirt']); assert.deepEqual(become(g, 'boy'), PLAIN); assert.deepEqual(become(g, 'girl'), g);
+  const own = put(put(PLAIN, 'hair', 'mohawk'), 'bottom', 'trousers'), h = become(own, 'girl'); assert.deepEqual([idOf(h, 'hair'), idOf(h, 'bottom'), idOf(h, 'eyes')], ['mohawk', 'trousers', 'oval+']); assert.equal(look(g).body, 'girl'); assert.equal(look(PLAIN).body, undefined);
+  const before = 'a1200030450100000'; assert.equal(before.length, 17); const o = read(before).outfit; assert.deepEqual([idOf(o, 'body'), idOf(o, 'bottom'), idOf(o, 'feet')], ['boy', 'shorts', 'trainers'], 'an outfit from before'); assert.equal(o.skin, 1);
+});
 test('what can be worn: free things, what was bought, what the level brings and what was won on the tour', () => {
-  const me = { level: 5, own: ['cap'], stars: { gramps: 2 } }; assert.equal(lock('head', 'cap', me), null); assert.deepEqual(lock('head', 'beanie', me), { price: 200 }); assert.equal(lock('trail', 'stars', me), null); assert.deepEqual(lock('trail', 'gold', me), { level: 20 });
+  const me = { level: 5, own: ['cap'], stars: { gramps: 2 } }; assert.equal(lock('head', 'cap', me), null); assert.deepEqual(lock('head', 'beanie', me), { coins: 200, style: 100 }); assert.deepEqual(lock('racket', 'dragon', me), { coins: null, style: 1500 }); assert.equal(lock('body', 'girl', me), null); assert.equal(lock('bottom', 'skirt', me), null); assert.equal(lock('trail', 'stars', me), null); assert.deepEqual(lock('trail', 'gold', me), { level: 20 });
   assert.equal(lock('racket', 'gramps', me), null); assert.deepEqual(lock('racket', 'polly', me), { beat: 'Polly' }); assert.equal(lock('racket', 'hero', me), null); assert.equal(lock('skin', '#7a4a2c', me), null); assert.equal(lock('dance', 'cheer', me), null);
 });

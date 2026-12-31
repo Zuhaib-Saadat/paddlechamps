@@ -32,15 +32,15 @@ else {
   const minutes = Number(process.argv[2] ?? 20), seeds = Array.from({ length: 16 }, (_, k) => 500 + k * 31), all: Play[][] = [];
   for (const pair of [[0, 1], [2, 3]]) await Promise.all(pair.map(i => new Promise<void>((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: [i, seeds, FOND], execArgv: process.execArgv }); w.on('message', (l: Play[]) => { all[i] = l; }); w.on('error', no); w.on('exit', () => ok()); })));
   const name = (i: number) => PEOPLE[i]!.name.padEnd(12), date = (d: number) => new Date(Date.UTC(2026, 11, 31 + d)).toISOString().slice(0, 10);
-  console.log('XP and style points per minute of play, without goals and on a fresh day');
+  console.log('XP, coins and style points per minute of play, without goals and on a fresh day');
   for (let i = 0; i < 4; i++) console.log(name(i), (['rally', 'match'] as const).map(mode => {
-    let xp = 0, style = 0, secs = 0; for (const x of all[i]!.filter(x => x.mode === mode)) { const p = new Profile({ ...newMe(), xp: 1e6 }, () => '2026-12-31'); p.goals; p.me.day.done = GOALS.map(g => g.id); const h = count(p, x); xp += h.xp; style += h.style; secs += x.secs; }
-    return `${mode} ${(xp / secs * 60).toFixed(1)} XP ${(style / secs * 60).toFixed(1)} style, ${(secs / 16 / 60).toFixed(1)} min each`;
+    let xp = 0, coins = 0, style = 0, shots = 0, most = 0, secs = 0; for (const x of all[i]!.filter(x => x.mode === mode)) { const p = new Profile({ ...newMe(), xp: 1e6 }, () => '2026-12-31'); p.goals; p.me.day.done = GOALS.map(g => g.id); const h = count(p, x); xp += h.xp; coins += h.coins; style += h.style; shots += h.shots; most = Math.max(most, h.style); secs += x.secs; }
+    return `${mode} ${(xp / secs * 60).toFixed(1)} XP ${(coins / secs * 60).toFixed(1)} coins ${(style / secs * 60).toFixed(1)} style, ${(secs / 16 / 60).toFixed(1)} min and ${(shots / 16).toFixed(1)} style shots each, at best ${most} style`;
   }).join('   |   '));
-  console.log(`\nlevel, and all style points so far, with ${minutes} minutes a day (three quarters of them really in play)`);
+  console.log(`\nlevel, and all coins and style points so far, with ${minutes} minutes a day (three quarters of them really in play)`);
   for (let i = 0; i < 4; i++) {
-    let today = 0, k = 0, style = 0, done = 0, turns = 0, snakes = 0; const p = new Profile(newMe(), () => date(today)), at: string[] = [];
-    for (today = 0; today < 60; today++) { let left = minutes * 45; while (left > 0) { const x = all[i]![(k++ * 7 + today) % all[i]!.length]!; left -= x.secs; const h = count(p, x); style += h.style; done += h.goals.length; } turns += p.me.day.n.turnaround ?? 0; snakes += p.me.day.n.snake ?? 0; if ([1, 7, 30, 60].includes(today + 1)) at.push(`day ${today + 1}: level ${standing(p.me.xp).n}, ${style}`); }
+    let today = 0, k = 0, style = 0, coins = 0, done = 0, turns = 0, snakes = 0; const p = new Profile(newMe(), () => date(today)), at: string[] = [];
+    for (today = 0; today < 60; today++) { let left = minutes * 45; while (left > 0) { const x = all[i]![(k++ * 7 + today) % all[i]!.length]!; left -= x.secs; const h = count(p, x); style += h.style; coins += h.coins; done += h.goals.length; } turns += p.me.day.n.turnaround ?? 0; snakes += p.me.day.n.snake ?? 0; if ([1, 7, 30, 60].includes(today + 1)) at.push(`day ${today + 1}: level ${standing(p.me.xp).n}, ${coins} coins, ${style} style`); }
     console.log(name(i), at.join('   '), `  a day: ${(turns / 60).toFixed(0)} turnarounds and ${(snakes / 60).toFixed(0)} snakes land, ${(done / 60).toFixed(1)} goals`);
   }
 }

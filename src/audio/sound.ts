@@ -107,6 +107,12 @@ export class Sound {
       case 'floor': this.tone('triangle', 430, 250, 0.055, clamp(e.speed / 9) * 0.55, { pan: e.x * 0.3 }); break;
       case 'net': this.hiss('bandpass', 1300, 420, 0.5, 0.17, 0.44, { a: 0.004 }); this.tone('triangle', 230, 130, 0.1, 0.34); if (e.cord) this.ooh(0.5); break;
       case 'whiff': this.wind(false); if (yours(e.side)) this.streak = 0; this.hiss('bandpass', 500, 1900, 1.1, 0.2, 0.7, { a: 0.05 }); break;
+      // A coconut, a spring that shakes itself out, and small birds.
+      case 'bonk': {
+        const pan = e.x * 0.45; this.wind(false); this.streak = 0; this.knock(780, 0.07, 1.25, pan, 0.25); this.tone('sine', 1180, 560, 0.09, 0.75, { pan, wet: true }); this.tone('triangle', 520, 300, 0.13, 0.5, { pan });
+        for (let i = 0; i < 6; i++) this.tone('sine', i % 2 ? 640 : 900 - i * 40, i % 2 ? 900 - i * 40 : 640, 0.055, 0.24 * (1 - i / 7), { at: 0.1 + i * 0.055, pan, wet: true });
+        for (const [at, f] of [[0.62, 1900], [0.74, 2250], [0.86, 1900], [1.12, 2050], [1.24, 2400]] as const) this.tone('sine', f, f * 1.18, 0.07, 0.12, { at, pan, wet: true }); this.voices(300, 210, 0.5, 0.34, [560, 1000], 9); break;
+      }
       case 'swing': if (isStyle(e.shot)) this.hiss('bandpass', 600, 2300, 1.3, 0.16, 0.45 * (yours(e.side) ? 1 : 0.6), { a: 0.05 }); else if (e.shot === 'power' || e.shot === 'smash') this.hiss('bandpass', 700, 2200, 1.2, 0.12, 0.3, { a: 0.03 }); break;
       case 'refined': if (e.shot === 'curve' && e.was !== 'curve') this.hiss('bandpass', 1900, 1100, 1.2, 0.07, 0.2 * (yours(e.side) ? 1 : 0.6), { a: 0.01 }); break;
       case 'toss': this.tone('sine', 420, 640, 0.07, 0.12); break;

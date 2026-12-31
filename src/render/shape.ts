@@ -14,8 +14,8 @@ export const box = (x: number, y: number, z: number, r = 0.02, s = 3) => (r > 0 
 export const cone = (r: number, h: number, n = 16) => new THREE.ConeGeometry(r, h, n);
 export const slab = (x: number, z: number) => new THREE.PlaneGeometry(x, z).rotateX(-Math.PI / 2);
 export const disc = (r: number, n = 40) => new THREE.CircleGeometry(r, n).rotateX(-Math.PI / 2);
-/** Turned like on a lathe, from [radius, height] pairs going up. Smooth between the points. */
-export const turned = (profile: [number, number][], n = 28) => new THREE.LatheGeometry(new THREE.SplineCurve(profile.map(p => new THREE.Vector2(p[0], p[1]))).getPoints(profile.length * 4), n);
+/** Turned like on a lathe, from [radius, height] pairs going up. Smooth between the points, with so many rows. */
+export const turned = (profile: [number, number][], n = 28, rows = profile.length * 4) => new THREE.LatheGeometry(new THREE.SplineCurve(profile.map(p => new THREE.Vector2(p[0], p[1]))).getPoints(rows), n);
 /** A flat outline with a thickness. */
 export const cut = (shape: THREE.Shape, thick: number, bevel = 0) => new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 12 });
 
@@ -55,9 +55,17 @@ export function vinyl(o: THREE.MeshStandardMaterialParameters & { rim?: number }
   m.customProgramCacheKey = () => 'vinyl';
   return m;
 }
-export const toy = (list: THREE.BufferGeometry[], mat: THREE.Material, o: { cast?: boolean; receive?: boolean } = {}) => {
-  const m = new THREE.Mesh(list.length === 1 ? list[0]! : merge(list), mat);
-  m.castShadow = o.cast ?? true; m.receiveShadow = o.receive ?? true;
+/** Whether a piece matters for the shadow on the floor: big and not flat, unless it says so itself (`userData.shadow`). */
+function matters(g: THREE.BufferGeometry): boolean {
+  if (typeof g.userData.shadow === 'boolean') return g.userData.shadow; g.computeBoundingBox(); const s = g.boundingBox!.getSize(P); return Math.min(s.x, s.y, s.z) > 0.045 && Math.max(s.x, s.y, s.z) > 0.15;
+}
+export const shades = (g: THREE.BufferGeometry, yes: boolean) => { g.userData.shadow = yes; return g; };
+/** lean: only the big pieces throw a shadow. They come first in the mesh, and the picture of the shadow ends after them: the phone draws everything
+ *  that throws one a second time, and nobody ever saw the shadow of a button. */
+export const toy = (list: THREE.BufferGeometry[], mat: THREE.Material, o: { cast?: boolean; receive?: boolean; lean?: boolean } = {}) => {
+  const big = o.lean ? list.filter(matters) : list, all = o.lean ? [...big, ...list.filter(g => !big.includes(g))] : list, g = all.length === 1 ? all[0]! : merge(all), m = new THREE.Mesh(g, mat);
+  m.castShadow = (o.cast ?? true) && big.length > 0; m.receiveShadow = o.receive ?? true;
+  if (big.length && big.length < list.length) { const n = big.reduce((a, b) => a + b.index!.count, 0); m.onBeforeShadow = () => g.setDrawRange(0, n); m.onAfterShadow = () => g.setDrawRange(0, Infinity); }
   return m;
 };
 

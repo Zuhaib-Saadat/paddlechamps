@@ -57,14 +57,16 @@ export const HOLD = {
 } as const;
 
 const EDGE = 0.13, reachX = TABLE.halfW - EDGE;
-/** Where they go, x and z being the spot on the other half. With this much sidespin the ball bends in the air and jumps aside when it lands. */
-const STYLES: Record<Style, { speed: number; top: number; side: number; x: number; z: number; clear: number }> = {
-  turnaround: { speed: 4.7, top: 0.4, side: 1.4, x: 0.8, z: 1.0, clear: 0.08 },
-  snake: { speed: 3.3, top: 0.15, side: 1.7, x: 0.45, z: 0.85, clear: 0.16 },
+/** Where they go, x and z being the spot on the other half. With this much sidespin the ball bends in the air and jumps aside when it lands.
+ *  `from`: hit from the far side it would sweep across the whole table, so the spot moves in by this part of the way. Both are meant to be hard to get back,
+ *  about as hard as a smash or a ball into the corner, and never hopeless (`npm run balance:style`). */
+export const STYLES: Record<Style, { speed: number; top: number; side: number; x: number; z: number; clear: number; from: number }> = {
+  turnaround: { speed: 4.6, top: 0.4, side: 1.1, x: 0.72, z: 1.0, clear: 0.08, from: 0.2 },
+  snake: { speed: 3.6, top: 0.15, side: 1.25, x: 0.66, z: 0.85, clear: 0.16, from: 0.2 },
 };
 
 export function planShot(s: Stroke, m: Meeting, contactX: number): Plan {
-  if (isStyle(s.kind)) { const o = STYLES[s.kind], way = s.aim < 0 ? -1 : 1; return { kind: s.kind, speed: o.speed, top: o.top, side: o.side * way, spot: { x: o.x * way, z: -o.z }, clear: o.clear }; }
+  if (isStyle(s.kind)) { const o = STYLES[s.kind], way = s.aim < 0 ? -1 : 1; return { kind: s.kind, speed: o.speed, top: o.top, side: o.side * way, spot: { x: clamp(o.x * way + contactX * o.from, -reachX, reachX), z: -o.z }, clear: o.clear }; }
   // A straight swipe goes rather straight ahead; a full diagonal always finds the corner.
   const x = clamp(s.aim * reachX + contactX * 0.3 * (1 - Math.abs(s.aim)), -reachX, reachX);
   const at = (depth: number): Spot => ({ x, z: -depth });

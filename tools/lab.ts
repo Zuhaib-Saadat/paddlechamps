@@ -21,7 +21,7 @@ await loadFonts();
 const tick: ((dt: number) => void)[] = [];
 if (view !== 'arena') { const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d9a86c' })); floor.receiveShadow = true; stage.scene.add(floor); }
 
-const still = (o: Partial<Scene> = {}): Scene => ({ t: 0, x: 0, z: 0, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null, ...o });
+const still = (o: Partial<Scene> = {}): Scene => ({ t: 0, x: 0, z: 0, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, dizzy: false, over: 0, twirl: 0, serve: null, ...o });
 const looks: Look[] = [HERO, ...RIVALS.map(r => r.look)];
 const cam = (px: number, py: number, pz: number, lx: number, ly: number, lz: number, fov: number) => { stage.shot = { k: 1, pos: new THREE.Vector3(px, py, pz), look: new THREE.Vector3(lx, ly, lz), fov }; };
 const all: { p: Ponger; s: Scene }[] = []; let frozen = false;
@@ -36,8 +36,12 @@ if (view === 'arena') {
 if (view === 'cast') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, Math.PI + (i - 4) * -0.05)); cam(0, 1.5, 7.2, 0, 0.72, 0, 22); }
 if (view === 'faces') { MOODS.forEach((m, i) => { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 3.5) * 0.72, 0); p.feel(m, 99); }); cam(0, 1.35, 4.4, 0, 1.05, 0, 24); }
 if (view === 'acts') { (['cheer', 'pump', 'sulk', 'shrug', 'wave', 'dizzy'] as Act[]).forEach((a, i) => { const p = put(looks[(Number(q.get('who') ?? 0) + i) % 9]!, (i - 2.5) * 1.1, 0); p.play(a, 99); }); cam(0, 1.6, 7, 0, 0.8, 0, 22); }
-// ?view=move&act=trick&of=1.3: one move from its beginning to its end, seen from the player's own side.
-if (view === 'move') { const len = Number(q.get('of') ?? 1.3); for (let i = 0; i < 9; i++) { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 4) * 1.15, 0, q.get('front') ? Math.PI : 0, {}, q.get('left') ? -1 : 1), s = all[all.length - 1]!; for (let j = 0; j < 30; j++) p.update(1 / 60, s.s); p.play(q.get('act') as Act, len); for (let t = 0; t < len * (i + 0.5) / 9; t += 1 / 60) p.update(1 / 60, s.s); } cam(0, 3.2, 8, 0, 0.95, 0, 24); }
+// ?view=move&act=trick,bow&of=1.3,1.4: moves from their beginning to their end, one row each, seen from the front (&behind=1: from the player's own side).
+if (view === 'move') {
+  const acts = (q.get('act') ?? 'cheer').split(','), of = (q.get('of') ?? '1.3').split(',').map(Number), n = Number(q.get('n') ?? 9), high = 1.75;
+  acts.forEach((act, row) => { const len = of[row] ?? of[0]!; for (let i = 0; i < n; i++) { const p = put(looks[Number(q.get('who') ?? 0)]!, (i - (n - 1) / 2) * 1.15, 0, q.get('behind') ? 0 : Math.PI, {}, q.get('left') ? -1 : 1), s = all[all.length - 1]!; p.root.parent!.position.y = (acts.length - 1 - row) * high; for (let j = 0; j < 30; j++) p.update(1 / 60, s.s); p.play(act as Act, 99); for (let t = 0; t < len * (i + 0.5) / n; t += 1 / 60) p.update(1 / 60, s.s); } });
+  const mid = (acts.length - 1) * high / 2 + 0.85; cam(0, mid + Number(q.get('up') ?? 0.4), Number(q.get('back') ?? 9), 0, mid, 0, Number(q.get('fov') ?? 24)); frozen = true;
+}
 // ?view=style&shot=turnaround&way=1 (or shot=snake): nine moments of a style shot, from the thumb's first bend to the way back.
 if (view === 'style') {
   const kind = (q.get('shot') ?? 'turnaround') as Style, way = q.get('way') === '-1' ? -1 : 1, hand = q.get('left') ? -1 : 1, low = kind === 'snake', from = Number(q.get('from') ?? 0.12), to = Number(q.get('to') ?? 0.95);
@@ -53,6 +57,17 @@ if (view === 'style') {
     tick.push(() => {});
   }
   cam(0, Number(q.get('up') ?? 9), Number(q.get('back') ?? 8), 0, 0.55, 0, Number(q.get('fov') ?? 40)); frozen = true;
+}
+// ?view=wear&n=12&seed=3: people in clothes that go together badly, to see whether everything fits everybody. set=girl:1,bottom:5;...: chosen outfits, by their numbers.
+if (view === 'wear') {
+  const { PARTS, PLAIN, ORDER, look } = await import('../src/wardrobe.ts'), n = Number(q.get('n') ?? 12), sets = q.get('set')?.split(';'), some = (k: number) => { const x = Math.sin(k * 91.7 + Number(q.get('seed') ?? 1) * 37.3) * 43758.5; return x - Math.floor(x); }, per = Number(q.get('per') ?? 6), all = sets?.length ?? n, rows = Math.ceil(all / per), high = 1.62;
+  for (let i = 0; i < all; i++) { const o = { ...PLAIN }; if (sets) for (const s of sets[i]!.split(',')) { const [p, v] = s.split(':') as [keyof typeof PARTS, string]; const at = (PARTS[p] as readonly string[]).indexOf(v); o[p] = at < 0 ? Number(v) : at; } else ORDER.forEach((p, j) => { o[p] = Math.floor(some(i * 31 + j) * PARTS[p].length); }); const p = put(look(o), (i % per - (per - 1) / 2) * 1.05, 0, (q.get('behind') ? 0 : Math.PI) + Number(q.get('turn') ?? 0)); p.root.parent!.position.y = (rows - 1 - Math.floor(i / per)) * high; }
+  const mid = (rows - 1) * high / 2 + 0.78; cam(0, mid + Number(q.get('up') ?? 0.3), 9, 0, mid, 0, Number(q.get('fov') ?? 22));
+}
+// ?view=bats&behind=1: the rackets of the locker, big. from, n: which ones.
+if (view === 'bats') {
+  const { bat } = await import('../src/render/bat.ts'), { PARTS, PLAIN, look, put: wear } = await import('../src/wardrobe.ts'), ids = [...PARTS.racket].filter((_, i) => i === 0 || i > 8).slice(Number(q.get('from') ?? 0)).slice(0, Number(q.get('n') ?? 99)), per = Number(q.get('per') ?? 6), rows = Math.ceil(ids.length / per);
+  ids.forEach((id, i) => { const b = bat(look(wear({ ...PLAIN }, 'racket', id)).racket), g = b.root; g.scale.setScalar(4); g.position.set((i % per - (per - 1) / 2) * 1.32, 1.1 + (rows - 1 - Math.floor(i / per)) * 1.75, 0); g.rotation.set(0.1, (q.get('behind') ? 0 : Math.PI) + 0.45, 0, 'ZXY'); stage.scene.add(g); }); const mid = 1.0 + (rows - 1) * 0.875; cam(0, mid, 8, 0, mid, 0, Number(q.get('fov') ?? 38)); frozen = true;
 }
 // ?view=stickers&who=0&bg=1f6fd0: every sticker and every move as they are shown in the tray.
 if (view === 'stickers') { const { Studio } = await import('../src/render/studio.ts'), { EMOTES } = await import('../src/emotes.ts'), st = new Studio(stage.gl, () => stage.scene.environment), who = Number(q.get('who') ?? 0), box = document.createElement('div'); box.style.cssText = `position:fixed;inset:0;z-index:9;background:#${q.get('bg') ?? '1f6fd0'};display:grid;grid-template-columns:repeat(6,1fr);gap:4px;font:700 14px Nunito;color:#fff;text-align:center`; const t = performance.now(); for (const e of EMOTES.values()) if (e.pose) box.insertAdjacentHTML('beforeend', `<div><img src="${st.draw(looks[who]!, String(who), e.pose)}" width=${q.get('px') ?? 150}><br>${e.text}</div>`); console.info('stickers in', Math.round(performance.now() - t), 'ms'); document.body.append(box); }

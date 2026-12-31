@@ -1,22 +1,25 @@
-// What a player builds up over the days: experience and levels, style points to spend, and three goals a day.
+// What a player builds up over the days: experience and levels, coins and style points to spend, and three goals a day.
 // It only listens to the match and adds up. It has no influence on the ball, knows no browser, and is told what day it is.
 import type { GameEvent } from './core/match.ts';
 import { RUN } from './core/run.ts';
 import { isStyle, type Grade, type ShotKind, type Style } from './core/shots.ts';
 
-/** What everything brings: xp for the level, style points for the locker. */
+/** What everything brings: xp for the level, coins for the locker. Style points come from style shots and from nothing else. */
 export const PAY = {
   land: 1, point: 5, done: 8, won: 15,
-  turnaround: { xp: 5, style: 10 }, snake: { xp: 8, style: 15 },
-  /** On top, if nobody could return it. */
-  winner: 5,
-  easy: { xp: 40, style: 20 }, medium: { xp: 70, style: 35 }, hard: { xp: 100, style: 50 },
-  level: 40,
-  /** Each style shot pays in full this many times a day, then half for so many more, then a fifth. */
-  full: 5, half: 10,
+  /** Experience for a style shot that lands, and style points: for a good one, and for a perfect one. */
+  flair: 2, good: 1, perfect: 2,
+  easy: { xp: 40, coins: 20 }, medium: { xp: 70, coins: 35 }, hard: { xp: 100, coins: 50 },
+  /** Coins for a new level, for a point or an opponent beaten, and for a match that is won. */
+  level: 40, beat: 1, win: 5,
 } as const;
-/** The same trick again pays half. The other way round, or the other shot, is another trick. */
-export const fade = (today: number, again: boolean) => (today < PAY.full ? 1 : today < PAY.full + PAY.half ? 0.5 : 0.2) * (again ? 0.5 : 1);
+/** So many style shots in one match or one run, and the style points of the first 20 count so many times. Whoever masters them earns the most,
+ *  but a run that never ends does not bring more by the minute than a match: every further one counts once. */
+export const MOST = 20;
+export const TIMES: readonly (readonly [shots: number, times: number])[] = [[20, 5], [15, 4], [10, 3], [5, 2]];
+export const times = (shots: number) => TIMES.find(([n]) => shots >= n)?.[1] ?? 1;
+/** How many more style shots until everything counts more, or null at the top. */
+export const further = (shots: number) => { const l = TIMES.filter(([n]) => n > shots); return l.length ? l.at(-1)![0] - shots : null; };
 
 // ---- levels ----------------------------------------------------------------------------------------------------------
 
@@ -41,10 +44,10 @@ const E = goal('easy'), M = goal('medium'), H = goal('hard');
 /** Every one can be done alone, in the endless rally or on the tour. Their ids are in saved games: never change one. */
 export const GOALS: readonly Goal[] = [
   E('land', 60, 'Land 60 balls'), E('perfect', 12, 'Hit 12 balls perfectly'), E('won', 5, 'Win 5 points'), E('chop', 10, 'Land 10 chops'), E('curve', 10, 'Land 10 curves'), E('block', 6, 'Land 6 blocks'),
-  E('lob', 4, 'Land 4 lobs'), E('drop', 4, 'Land 4 drop shots'), E('games', 2, 'Finish 2 matches or runs'), E('turnaround', 1, 'Land a turnaround'), E('corner', 8, 'Land 8 balls in the corners'), E('power', 4, 'Land 4 power drives'),
-  M('land', 180, 'Land 180 balls'), M('perfect', 40, 'Hit 40 balls perfectly'), M('won', 12, 'Win 12 points'), M('smash', 5, 'Land 5 smashes'), M('row', 15, '15 returns in a row'), M('turnaround', 3, 'Land 3 turnarounds'),
+  E('lob', 4, 'Land 4 lobs'), E('drop', 4, 'Land 4 drop shots'), E('games', 2, 'Finish 2 matches or runs'), E('turnaround', 1, 'Land a shot around the world'), E('corner', 8, 'Land 8 balls in the corners'), E('power', 4, 'Land 4 power drives'),
+  M('land', 180, 'Land 180 balls'), M('perfect', 40, 'Hit 40 balls perfectly'), M('won', 12, 'Win 12 points'), M('smash', 5, 'Land 5 smashes'), M('row', 15, '15 returns in a row'), M('turnaround', 3, 'Land 3 shots around the world'),
   M('snake', 2, 'Land 2 snakes'), M('mult', 5, 'Reach ×5 in the endless rally'), M('tour', 1, 'Win a match on the tour'), M('curve', 25, 'Land 25 curves'), M('run', 4, 'Beat 4 opponents in one run'),
-  H('row', 25, '25 returns in a row'), H('land', 320, 'Land 320 balls'), H('won', 25, 'Win 25 points'), H('turnaround', 6, 'Land 6 turnarounds'), H('snake', 4, 'Land 4 snakes'), H('smash', 12, 'Land 12 smashes'), H('tour', 2, 'Win 2 matches on the tour'), H('perfect', 90, 'Hit 90 balls perfectly'),
+  H('row', 25, '25 returns in a row'), H('land', 320, 'Land 320 balls'), H('won', 25, 'Win 25 points'), H('turnaround', 6, 'Land 6 shots around the world'), H('snake', 4, 'Land 4 snakes'), H('smash', 12, 'Land 12 smashes'), H('tour', 2, 'Win 2 matches on the tour'), H('perfect', 90, 'Hit 90 balls perfectly'),
 ];
 const byId = new Map(GOALS.map(g => [g.id, g]));
 export const goalOf = (id: string) => byId.get(id);
@@ -67,39 +70,42 @@ export function goalsOf(date: string): Goal[] { const l: Goal[] = []; for (const
 
 // ---- what is kept ----------------------------------------------------------------------------------------------------
 
-export interface Day { date: string; goals: string[]; done: string[]; /** One of them has been exchanged for another one: once a day. */ swapped: boolean; n: Partial<Record<Count, number>>; /** The last trick, so that the next one is another one. */ last: string }
-export interface Me { xp: number; style: number; /** What was bought in the locker. */ own: string[]; day: Day; /** Up to which level the player has seen what it brought. */ seen: number }
-const blank = (): Day => ({ date: '', goals: [], done: [], swapped: false, n: {}, last: '' });
-export const newMe = (): Me => ({ xp: 0, style: 0, own: [], day: blank(), seen: 1 });
+export interface Day { date: string; goals: string[]; done: string[]; /** One of them has been exchanged for another one: once a day. */ swapped: boolean; n: Partial<Record<Count, number>> }
+export interface Me { xp: number; coins: number; style: number; /** What was bought in the locker. */ own: string[]; day: Day; /** Up to which level the player has seen what it brought. */ seen: number }
+const blank = (): Day => ({ date: '', goals: [], done: [], swapped: false, n: {} });
+export const newMe = (): Me => ({ xp: 0, coins: 0, style: 0, own: [], day: blank(), seen: 1 });
 
 /** Whoever has played before there were levels does not begin at nothing. At most level 5. */
 export function headStart(o: { learned: boolean; stars: number; played: number }): Me {
-  const xp = Math.min(upTo(5), (o.learned ? 60 : 0) + o.stars * 30 + Math.min(30, o.played) * 12), n = standing(xp).n; return { ...newMe(), xp, style: (n - 1) * PAY.level, seen: 1 };
+  const xp = Math.min(upTo(5), (o.learned ? 60 : 0) + o.stars * 30 + Math.min(30, o.played) * 12), n = standing(xp).n; return { ...newMe(), xp, coins: (n - 1) * PAY.level, seen: 1 };
 }
 
+/** In a saved game the coins stand where the style points stood before there were coins: the same prices, and a tab with an older game cannot
+ *  spoil anything. The style points of today lie beside it (`points`). Whoever has none yet gets a tenth of what they had, on top. */
+export const flat = ({ coins, style, ...me }: Me) => ({ me: { ...me, style: coins }, points: style });
 /** From a saved game: only what has the right kind. */
-export function readMe(x: unknown): Me | null {
+export function readMe(x: unknown, points?: unknown): Me | null {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return null; const o = x as Record<string, unknown>, whole = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(most, Math.max(0, Math.floor(v))) : 0), words = (v: unknown, most: number) => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string' && s.length < 24))].slice(0, most) : []);
   const d = (typeof o.day === 'object' && o.day !== null ? o.day : {}) as Record<string, unknown>, day = blank(), n = (typeof d.n === 'object' && d.n !== null ? d.n : {}) as Record<string, unknown>;
   if (typeof d.date === 'string' && number(d.date) !== null) {
-    day.date = d.date; day.goals = words(d.goals, 3).filter(g => byId.has(g)); day.done = words(d.done, 4).filter(g => byId.has(g)); day.swapped = d.swapped === true; day.last = typeof d.last === 'string' ? d.last.slice(0, 16) : '';
+    day.date = d.date; day.goals = words(d.goals, 3).filter(g => byId.has(g)); day.done = words(d.done, 4).filter(g => byId.has(g)); day.swapped = d.swapped === true;
     for (const k of COUNTS) { const v = whole(n[k], 1e6); if (v) day.n[k] = v; } if (day.goals.length !== 3) day.goals = goalsOf(day.date).map(g => g.id);
   }
-  const xp = whole(o.xp, 1e7); return { xp, style: whole(o.style, 1e6), own: words(o.own, 200), day, seen: Math.max(1, Math.min(standing(xp).n, whole(o.seen, 1e4))) };
+  const xp = whole(o.xp, 1e7), coins = whole(o.style, 1e6); return { xp, coins, style: points === undefined ? Math.floor(coins / 10) : whole(points, 1e6), own: words(o.own, 200), day, seen: Math.max(1, Math.min(standing(xp).n, whole(o.seen, 1e4))) };
 }
 
 // ---- listening to a match --------------------------------------------------------------------------------------------
 
-export type Gain = { type: 'style'; n: number; shot: Style } | { type: 'goal'; goal: Goal } | { type: 'level'; n: number };
+export type Gain = { type: 'style'; /** Style points that this shot has brought, with everything that now counts more. */ n: number; shot: Style; /** The how manieth style shot of this match, and how many times they count. */ shots: number; times: number; /** They count more from this one on. */ up: boolean } | { type: 'goal'; goal: Goal } | { type: 'level'; n: number };
 /** What a match or a run has brought, for the card at its end. */
-export interface Haul { from: Standing; to: Standing; xp: number; style: number; goals: Goal[] }
+export interface Haul { from: Standing; to: Standing; xp: number; coins: number; style: number; /** Style shots that have landed, what they are worth by themselves, and how many times they count. */ shots: number; raw: number; times: number; goals: Goal[] }
 
 export class Profile {
   me: Me;
   /** What day it is. Set from outside before anything is counted. */
   private today: () => string;
-  private shot: { kind: ShotKind; grade: Grade; way: string } | null = null; private trick: { kind: Style; k: number } | null = null;
-  private row = 0; private landed = 0; private out: Gain[] = []; /** Since the match or the run began. */ private got = 0; private style = 0; private met: Goal[] = [];
+  private shot: { kind: ShotKind; grade: Grade } | null = null;
+  private row = 0; private landed = 0; private out: Gain[] = []; /** Since the match or the run began. */ private got = 0; private coins = 0; private style = 0; private shots = 0; private raw = 0; /** Of those after the first 20. */ private more = 0; private met: Goal[] = [];
   constructor(me: Me, today: () => string) { this.me = me; this.today = today; }
 
   get level() { return standing(this.me.xp).n; }
@@ -120,43 +126,43 @@ export class Profile {
   }
 
   /** A match or a run begins. */
-  begin() { this.shot = this.trick = null; this.row = this.landed = this.style = this.got = 0; this.met = []; }
-  haul(): Haul { const xp = this.me.xp; return { from: standing(xp - this.got), to: standing(xp), xp: this.got, style: this.style, goals: this.met }; }
+  begin() { this.shot = null; this.row = this.landed = this.coins = this.style = this.shots = this.raw = this.more = this.got = 0; this.met = []; }
+  haul(): Haul { const xp = this.me.xp; return { from: standing(xp - this.got), to: standing(xp), xp: this.got, coins: this.coins, style: this.style, shots: this.shots, raw: this.raw + this.more, times: times(this.shots), goals: this.met }; }
 
   /** With every event of a match that this player plays, as side 0. */
   on(e: GameEvent): Gain[] {
     this.out = [];
     switch (e.type) {
-      case 'hit': if (e.side === 0) this.shot = { kind: e.shot, grade: e.grade, way: e.shot + (e.bend < 0 ? '-' : '+') }; else this.shot = this.trick = null; break;
+      case 'hit': if (e.side === 0) this.shot = { kind: e.shot, grade: e.grade }; else this.shot = null; break;
       case 'refined': if (e.side === 0 && this.shot) this.shot.kind = e.shot; break;
       // The first bounce over there, not the second.
       case 'bounce': if (e.side === 1 && this.shot) { this.lands(this.shot, e.x); this.shot = null; } break;
-      case 'point': {
-        const t = this.trick; this.shot = this.trick = null; if (e.winner !== 0) { this.row = 0; break; }
-        this.count('won'); this.gain(PAY.point); if (t && e.by === t.kind) this.flair(t.kind, Math.max(1, Math.round(PAY.winner * t.k))); break;
-      }
+      case 'point': this.shot = null; if (e.winner !== 0) { this.row = 0; break; } this.count('won'); this.pay(PAY.beat); this.gain(PAY.point); break;
       default: break;
     }
     return this.out;
   }
   /** The match or the run is over. Whoever gives it away has not landed much, and gets as little. */
-  finish(o: { won: boolean; tour?: boolean }): Gain[] { this.out = []; if (this.landed >= 5) { this.count('games'); if (o.won && o.tour) this.count('tour'); } this.gain(Math.min(this.landed, o.won ? PAY.won : PAY.done)); return this.out; }
+  finish(o: { won: boolean; tour?: boolean }): Gain[] { this.out = []; if (this.landed >= 5) { this.count('games'); if (o.won && o.tour) this.count('tour'); if (o.won) this.pay(PAY.win); } this.gain(Math.min(this.landed, o.won ? PAY.won : PAY.done)); return this.out; }
   /** The best of the day: the multiplier, or the opponents beaten in one run. */
   best(what: 'mult' | 'run', n: number): Gain[] { this.out = []; this.count(what, n); return this.out; }
 
-  private lands(s: { kind: ShotKind; grade: Grade; way: string }, x: number) {
-    const k = s.kind, d = this.day(); this.landed++; this.gain(PAY.land);
-    if (isStyle(k)) { const f = fade(d.n[k] ?? 0, d.last === s.way), p = PAY[k]; d.last = s.way; this.trick = { kind: k, k: f }; this.gain(Math.max(1, Math.round(p.xp * f))); this.flair(k, Math.max(1, Math.round(p.style * f))); }
+  private lands(s: { kind: ShotKind; grade: Grade }, x: number) {
+    const k = s.kind; this.landed++; this.gain(PAY.land); if (isStyle(k)) { this.gain(PAY.flair); this.flair(k, s.grade === 'perfect'); }
     this.count('land'); if (s.grade === 'perfect') this.count('perfect'); if (Math.abs(x) >= RUN.cornerX) this.count('corner');
     if (k !== 'serve') { this.count('row', ++this.row); if (k !== 'drive') this.count(k); }
   }
-  private flair(shot: Style, n: number) { this.me.style += n; this.style += n; const l = this.out.at(-1); if (l?.type === 'style') l.n += n; else this.out.push({ type: 'style', n, shot }); }
+  /** As soon as they count more, all those of this match do: what is missing comes with this shot. */
+  private flair(shot: Style, perfect: boolean) {
+    const was = times(this.shots), now = times(++this.shots); const one = perfect ? PAY.perfect : PAY.good; if (this.shots > MOST) this.more += one; else this.raw += one; const n = this.raw * now + this.more - this.style; this.style += n; this.me.style += n; this.out.push({ type: 'style', n, shot, shots: this.shots, times: now, up: now > was });
+  }
+  private pay(coins: number) { this.me.coins += coins; this.coins += coins; }
   private count(k: Count, n = 1) {
     const d = this.day(); d.n[k] = BEST.has(k) ? Math.max(d.n[k] ?? 0, n) : (d.n[k] ?? 0) + n;
-    for (const id of d.goals) { const g = byId.get(id)!; if (g.of !== k || d.n[k]! < g.need || d.done.includes(id)) continue; d.done.push(id); this.met.push(g); this.me.style += PAY[g.tier].style; this.style += PAY[g.tier].style; this.out.push({ type: 'goal', goal: g }); this.gain(PAY[g.tier].xp); }
+    for (const id of d.goals) { const g = byId.get(id)!; if (g.of !== k || d.n[k]! < g.need || d.done.includes(id)) continue; d.done.push(id); this.met.push(g); this.pay(PAY[g.tier].coins); this.out.push({ type: 'goal', goal: g }); this.gain(PAY[g.tier].xp); }
   }
-  private gain(xp: number) { const a = this.level; this.me.xp += xp; this.got += xp; for (let n = a + 1, b = this.level; n <= b; n++) { this.me.style += PAY.level; this.style += PAY.level; this.out.push({ type: 'level', n }); } }
+  private gain(xp: number) { const a = this.level; this.me.xp += xp; this.got += xp; for (let n = a + 1, b = this.level; n <= b; n++) { this.pay(PAY.level); this.out.push({ type: 'level', n }); } }
 
-  /** Buys something, if there is enough for it. */
-  buy(id: string, price: number): boolean { if (this.me.own.includes(id) || price <= 0 || this.me.style < price) return false; this.me.style -= price; this.me.own.push(id); return true; }
+  /** Buys something with coins or with style points, if there is enough of them. */
+  buy(id: string, price: number, by: 'coins' | 'style'): boolean { if (this.me.own.includes(id) || !(price > 0) || this.me[by] < price) return false; this.me[by] -= price; this.me.own.push(id); return true; }
 }

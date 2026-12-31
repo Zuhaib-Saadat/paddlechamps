@@ -27,7 +27,7 @@ export const RIVALS: Rival[] = [
     id: 'polly', name: 'Polly Parcel', short: 'Polly', job: 'Courier. Always rings twice.', arena: 'hall', color: '#18b8a4', grit: 0.85,
     says: 'Express delivery! Sign here, here and here.', trick: 'Left, right, left, right', tip: 'She plays left, right, left, right. Turn the phone early.', won: 'Delivered! No returns.', lost: 'Return to sender. Fair enough.',
     style: { skill: { react: 0.33, legs: 1.15, slip: 0.31, read: 0.45, place: 0.22, tempo: 0.8, power: 0.5 }, taste: taste({ drive: 6, block: 1, hard: 0.4, smash: 0.5 }), habit: { back: 0.35, serveChop: 0.1, serveCurve: 0.1, alternates: true } },
-    look: { skin: '#c98a5e', hair: { style: 'pony', color: '#2f1d17' }, eyes: 'oval', brows: { color: '#2f1d17', thick: 0.8 }, lashes: true, freckles: true, shirt: '#18b8a4', shirt2: '#ffffff', pattern: 'band', shorts: '#17394a', socks: '#ffffff', shoes: '#ff7f50', racket: { front: '#ff7f50', back: '#22242d', wood: '#d9a25f' }, extras: { cap: '#18b8a4', bag: '#ff7f50' }, tall: 1, wide: 0.92, belly: 0 },
+    look: { skin: '#c98a5e', hair: { style: 'pony', color: '#2f1d17' }, eyes: 'oval', brows: { color: '#2f1d17', thick: 0.8 }, lashes: true, freckles: true, body: 'girl', shirt: '#18b8a4', shirt2: '#ffffff', pattern: 'band', shorts: '#17394a', socks: '#ffffff', shoes: '#ff7f50', racket: { front: '#ff7f50', back: '#22242d', wood: '#d9a25f' }, extras: { cap: '#18b8a4', bag: '#ff7f50' }, tall: 1, wide: 0.92, belly: 0 },
   },
   {
     id: 'chip', name: 'Chip Chopley', short: 'Chip', job: 'Lumberjack. Chops for a living.', arena: 'forest', color: '#d2432f', grit: 0.65,
@@ -51,13 +51,13 @@ export const RIVALS: Rival[] = [
     id: 'skye', name: 'Skye Lofty', short: 'Skye', job: 'Balloon pilot. Head in the clouds.', arena: 'beach', color: '#4aa8ff', grit: 0.85,
     says: 'What goes up must come down. Eventually.', trick: 'Sends them sky high', tip: 'High ball, golden ring: hold your thumb down, then swipe up. Smash!', won: 'Smooth landing.', lost: 'You burst my balloon.',
     style: { skill: { react: 0.22, legs: 1.75, slip: 0.09, read: 0.85, place: 0.62, tempo: 1.04, power: 0.7 }, taste: taste({ lob: 5, drop: 2, drive: 2.4, curve: 0.8, hard: 0.5 }), habit: { back: 0.8, serveChop: 0.3, serveCurve: 0.2 } },
-    look: { skin: '#fbd3b6', hair: { style: 'long', color: '#e8662b' }, eyes: 'round', brows: { color: '#b84d20', thick: 0.8 }, lashes: true, freckles: true, shirt: '#5a3a28', shirt2: '#8d5f3e', pattern: 'band', shorts: '#e9d8b4', long: true, socks: '#e9d8b4', shoes: '#4d3022', racket: { front: '#4aa8ff', back: '#ffffff', wood: '#d9a25f' }, extras: { aviator: '#7b4a2b', scarf: '#fff1d6' }, tall: 1.1, wide: 0.88, belly: 0 },
+    look: { skin: '#fbd3b6', hair: { style: 'long', color: '#e8662b' }, eyes: 'round', brows: { color: '#b84d20', thick: 0.8 }, lashes: true, freckles: true, body: 'girl', shirt: '#5a3a28', shirt2: '#8d5f3e', pattern: 'band', shorts: '#e9d8b4', long: true, socks: '#e9d8b4', shoes: '#4d3022', racket: { front: '#4aa8ff', back: '#ffffff', wood: '#d9a25f' }, extras: { aviator: '#7b4a2b', scarf: '#fff1d6' }, tall: 1.1, wide: 0.88, belly: 0 },
   },
   {
     id: 'smashley', name: 'Smashley Thunders', short: 'Smashley', job: 'Demolition expert.', arena: 'champs', color: '#ff3d6e', grit: 0.65,
     says: 'I do not do drop shots. I drop buildings.', trick: 'Keep it low!', tip: 'Never leave a high ball. Keep it low, step back, tap to block the smash.', won: 'Boom. Who is sweeping that up?', lost: 'Structural failure. Respect.',
     style: { skill: { react: 0.18, legs: 1.6, slip: 0.12, read: 0.88, place: 0.58, tempo: 1.07, power: 1 }, taste: taste({ hard: 4.5, smash: 8, drive: 5, curve: 0.6, block: 0.6 }), habit: { back: 0.5, serveChop: 0.1, serveCurve: 0.25 } },
-    look: { skin: '#f2bd97', hair: { style: 'spiky', color: '#ff3d8b' }, eyes: 'fierce', brows: { color: '#a81e55', thick: 1.3 }, lashes: true, shirt: '#23242f', shirt2: '#ffd400', pattern: 'hoops', shorts: '#23242f', socks: '#ffd400', shoes: '#ff3d6e', racket: { front: '#ffd400', back: '#22242d', wood: '#8a5a33' }, extras: { headband: '#ffd400', wristband: '#ffd400' }, tall: 1.05, wide: 1.08, belly: 0 },
+    look: { skin: '#f2bd97', hair: { style: 'spiky', color: '#ff3d8b' }, eyes: 'fierce', brows: { color: '#a81e55', thick: 1.3 }, lashes: true, body: 'girl', shirt: '#23242f', shirt2: '#ffd400', pattern: 'hoops', bottom: 'pleats', shorts: '#23242f', socks: '#ffd400', shoes: '#ff3d6e', racket: { front: '#ffd400', back: '#22242d', wood: '#8a5a33' }, extras: { headband: '#ffd400', wristband: '#ffd400' }, tall: 1.05, wide: 1.08, belly: 0 },
   },
   {
     id: 'grand', name: 'The Grand Ponger', short: 'Grand Ponger', job: 'Undefeated since records began.', arena: 'champs', color: '#e0a920', grit: 0.95,

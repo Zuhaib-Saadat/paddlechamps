@@ -211,7 +211,7 @@ function RunCard({ game, r, who, haul }: { game: Game; r: RunResult; who: Rival;
     <div className={`total ${r.record ? 'record' : ''}`}><b>{points(shown)}</b><span>{r.record ? (first ? 'Now it has to be beaten' : <><Crown />Before: {points(r.before)}</>) : <><Crown />{points(r.before)}{near && ` · only ${points(r.before - r.score + 1)} short`}</>}</span></div>
     <div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}, {r.place}</b>{who.won}</blockquote></div>
     <dl>{facts.map(([k, v, n]) => <div key={k} className={n ? 'new' : ''}><dt>{k}</dt><dd>{n && <i>Best!</i>}{v}</dd></div>)}</dl>
-    {haul && <Earned game={game} h={haul} />}
+    {haul && <Earned game={game} h={haul} rally />}
     {r.level !== 'normal' && <p className="job">Record on {LEVEL[r.level]}</p>}
     <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn><Btn kind="main" onClick={() => void game.play('rally')}><b>Play again</b></Btn></div>
     {game.lab && <Btn onClick={() => game.panel('log')}><b>Run log</b></Btn>}
@@ -281,7 +281,7 @@ const TURNING: Record<Ui['moves'], Line[]> = {
 const SHOT_LIST: Line[] = [
   ['up', 'Drive', 'Swipe up as the ring closes. Faster flick, faster ball', '#ff9a2e'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'], ['serve', 'Serve', 'Hold to throw the ball, then swipe. Or just flick up', '#ffffff'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
   ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['up', 'High ball', 'Stand in the circle, wait for the ring', '#ffe14d'],
-  ['circle', 'Turnaround', 'Draw a circle, either way. Start as the ring appears, finish as it closes', '#c77dff'], ['snake', 'Snake', 'Slow or high ball: step back into the purple circle, let it drop, draw an S', '#c77dff'],
+  ['circle', 'Around the world', 'Draw a circle, either way. Start as the ring appears, finish as it closes. Too early, and the ball bonks your head', '#c77dff'], ['snake', 'Snake', 'Slow or high ball: step back into the purple circle, let it drop, draw an S', '#c77dff'],
 ];
 let lastGuide: 'move' | 'hit' | 'say' = 'move';
 function GuidePanel({ game }: P) {

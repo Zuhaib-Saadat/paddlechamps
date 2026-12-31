@@ -6,12 +6,12 @@
 import type { Ball } from '../core/ball.ts';
 import { clamp } from '../core/math.ts';
 import type { GameEvent, Match } from '../core/match.ts';
-import type { Grade, ShotKind } from '../core/shots.ts';
+import { isStyle, type Grade, type ShotKind } from '../core/shots.ts';
 
 /** Goes up whenever two different versions could no longer play each other. */
-export const VERSION = 4;
+export const VERSION = 5;
 const SHOTS: readonly string[] = ['drive', 'curve', 'chop', 'drop', 'block', 'lob', 'power', 'smash', 'serve', 'turnaround', 'snake'] satisfies ShotKind[], GRADES: readonly string[] = ['perfect', 'good', 'early', 'late', 'miss'] satisfies Grade[];
-const WHYS = ['winner', 'ace', 'missed', 'out', 'net', 'short'], MISSES = ['early', 'late', 'reach'];
+const WHYS = ['winner', 'ace', 'missed', 'out', 'net', 'short', 'bonk'], MISSES = ['early', 'late', 'reach'];
 /** Seconds. */
 const LINGER = 1;
 export type Tally = [me: number, you: number];
@@ -31,7 +31,7 @@ export function read(x: unknown): Heard | Talk | null {
   switch (o.k) {
     case 'toss': case 'catch': case 'let': return { k: o.k };
     case 'pose': { const a = num(o.x, -3, 3), z = num(o.z, 0, 5), c = num(o.charge, 0, 1); return a === null || z === null || c === null ? null : { k: 'pose', x: a, z, charge: c, turn: num(o.turn, -1, 1) ?? 0, low: o.low === true }; }
-    case 'miss': return one(o.why, MISSES) ? { k: 'miss', why: o.why as 'early' } : null;
+    case 'miss': return one(o.why, MISSES) ? { k: 'miss', why: o.why as 'early', ...(typeof o.shot === 'string' && isStyle(o.shot) ? { shot: o.shot, way: o.way === -1 ? -1 : 1 } : {}) } : null;
     case 'point': return typeof o.mine === 'boolean' && one(o.why, WHYS) ? { k: 'point', mine: o.mine, why: o.why as 'out' } : null;
     case 'hit': {
       const b = o.ball as Record<string, unknown> | null; if (typeof b !== 'object' || b === null || !one(o.shot, SHOTS) || !one(o.grade, GRADES)) return null;
@@ -73,7 +73,7 @@ export class Online {
     const m = this.m;
     switch (e.type) {
       case 'toss': case 'catch': if (e.side === 0) { this.tossAt = m.t; this.send({ k: e.type }); } break;
-      case 'whiff': if (e.side === 0) this.send({ k: 'miss', why: e.why }); break;
+      case 'whiff': if (e.side === 0) this.send({ k: 'miss', why: e.why, ...e.dizzy }); break;
       case 'hit': if (e.side === 0) { this.send({ k: 'hit', ball: { ...m.ball }, shot: e.shot, grade: e.grade, charge: e.charge, stretch: e.stretch, rally: e.rally, more: false, ...(e.shot === 'serve' ? { since: +(m.t - this.tossAt).toFixed(3) } : {}) }); this.last = e; this.slow(); } break;
       case 'refined': if (e.side === 0 && this.last) { const l = this.last; this.send({ k: 'hit', ball: { ...m.ball }, shot: e.shot, grade: l.grade, charge: l.charge, stretch: l.stretch, rally: l.rally, more: true }); this.slow(); } break;
       // Only what was decided here: a ball that flew to this player.
@@ -103,6 +103,7 @@ export class Online {
   }
   private apply(msg: Heard) {
     if (msg.k === 'score') { this.m.score[0] = msg.score[1]; this.m.score[1] = msg.score[0]; return; }
-    if (msg.k === 'miss') this.lateAt = this.m.away = 1; this.m.hears(msg);
+    // After a miss the ball simply flies on, but not if it is still going to meet a head: that comes with the point.
+    if (msg.k === 'miss' && !msg.shot) this.lateAt = this.m.away = 1; this.m.hears(msg);
   }
 }

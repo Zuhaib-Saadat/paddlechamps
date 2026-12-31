@@ -6,27 +6,22 @@ import { clamp, lerp, smooth, span } from '../core/math.ts';
 import type { Incoming, Swing } from '../core/match.ts';
 import { TOSS } from '../core/match.ts';
 import { isStyle } from '../core/shots.ts';
-import { design } from './design.ts';
+import { bat } from './bat.ts';
+import { bottoms, cuff, dressed, limbs, shirt, shoe, shoulder, torso } from './clothes.ts';
 import { Face, type Mood } from './face.ts';
 import { Footwork } from './footwork.ts';
 import { HEAD_R, SQUASH, buildHead } from './head.ts';
 import { Limbs } from './limbs.ts';
 import type { Look } from './looks.ts';
+import { FLY, GRIP, MOVES, READY, around, copy, mirror, mix, moment, pose, type Act } from './moves.ts';
 import { SPIN } from './ballview.ts';
-import { ball, box, cone, merge, paint, pill, ring, tint, toy, tube, turned, vinyl, type V3 } from './shape.ts';
+import { ball, cone, merge, paint, pill, toy, tube, vinyl } from './shape.ts';
 import { Swoosh } from './swoosh.ts';
 
 const V = THREE.Vector3;
-const HIP = 0.4, NECK = 1.115, GRIP = 0.17;
-
-/** b: middle of the blade. n: the way the hitting side faces. u: from the hand to the blade. off: the other hand. */
-interface Pose { b: THREE.Vector3; n: THREE.Vector3; u: THREE.Vector3; off: THREE.Vector3; yaw: number; lean: number; roll: number; low: number }
-const pose = (b: V3, n: V3, u: V3, off: V3, yaw: number, lean: number, low = 0.03, roll = 0): Pose => ({ b: new V(...b), n: new V(...n).normalize(), u: new V(...u).normalize(), off: new V(...off), yaw, lean, roll, low });
-const copy = (a: Pose, to: Pose) => { to.b.copy(a.b); to.n.copy(a.n); to.u.copy(a.u); to.off.copy(a.off); to.yaw = a.yaw; to.lean = a.lean; to.roll = a.roll; to.low = a.low; return to; };
-const mix = (a: Pose, b: Pose, k: number, to: Pose) => {
-  to.b.lerpVectors(a.b, b.b, k); to.n.lerpVectors(a.n, b.n, k).normalize(); to.u.lerpVectors(a.u, b.u, k).normalize(); to.off.lerpVectors(a.off, b.off, k);
-  to.yaw = lerp(a.yaw, b.yaw, k); to.lean = lerp(a.lean, b.lean, k); to.roll = lerp(a.roll, b.roll, k); to.low = lerp(a.low, b.low, k); return to;
-};
+const HIP = 0.4, NECK = 1.115;
+/** From the shoulder to the hand. Only a ball that is hit may be further away. */
+const ARM = 0.58;
 
 /** How long the streak of a style shot stays: long enough to show the whole circle, and the S. */
 const LONG = 0.34;
@@ -34,7 +29,6 @@ const LONG = 0.34;
 const STREAK: Record<Swing['shot'], [string, number]> = { drive: [SPIN.top, 0.6], curve: [SPIN.side, 0.7], chop: [SPIN.back, 0.65], drop: [SPIN.back, 0.4], block: ['#ffffff', 0.35], lob: ['#ffffff', 0.45], power: [SPIN.smash, 0.8], smash: [SPIN.smash, 0.95], serve: ['#ffffff', 0.5], turnaround: [SPIN.side, 0.95], snake: [SPIN.side, 0.95] };
 
 // Swings end beside the head, not in front of it: the player looks at their own character from behind.
-const READY = pose([0.36, 0.95, -0.3], [-0.2, 0.05, -1], [0.42, 0.9, -0.12], [-0.27, 0.8, -0.27], 0, 0.17, 0.05);
 const FORE = {
   back: pose([0.64, 0.86, 0.2], [0.8, 0, -0.6], [0.5, 0.3, 0.8], [-0.2, 0.9, -0.36], -0.8, 0.12, 0.09),
   thru: pose([-0.46, 1.42, -0.3], [-0.72, -0.35, -0.6], [-0.72, 0.68, -0.14], [-0.4, 0.72, 0.1], 0.72, 0.22, 0.02),
@@ -66,37 +60,10 @@ const WHIRL = {
 };
 // From below the table: deep down, the racket low beside the knee. The swing itself is in slither().
 const SNAKE = pose([0.62, 0.42, 0.0], [-0.2, 0.62, -0.76], [0.8, -0.42, -0.2], [-0.5, 0.98, -0.26], -0.45, 0.4, 0.17, -0.06);
-const CHEER = pose([0.36, 1.72, -0.05], [0, 0.1, -1], [0.18, 0.98, 0], [-0.4, 1.62, -0.04], 0, -0.1, -0.02);
-const SULK = pose([0.3, 0.42, -0.16], [0, 0, -1], [0.05, -0.98, -0.12], [-0.28, 0.44, -0.14], 0, 0.36, 0.07);
-const SHRUG = pose([0.52, 0.98, -0.24], [0.1, 0.7, -0.7], [0.6, 0.6, -0.4], [-0.5, 1.0, -0.24], 0, 0.02, 0.01);
-const WAVE = pose([0.3, 0.72, -0.24], [0, 0.1, -1], [0.3, 0.9, -0.1], [-0.42, 1.52, -0.12], 0.1, 0.05, 0);
-
-// Moves that a player can ask for while the ball rests. They end at once when there is something to do.
-const TRICK = {
-  dip: pose([0.34, 0.74, -0.3], [0, 0.1, -1], [0.1, 0.98, -0.16], [-0.3, 0.86, -0.24], 0, 0.2, 0.1),
-  up: pose([0.33, 1.2, -0.28], [0, 0.1, -1], [0.04, 1, -0.04], [-0.4, 0.98, -0.16], 0, -0.06, 0),
-};
-const DISCO = {
-  high: pose([0.52, 1.62, -0.12], [0.1, 0.1, -1], [0.55, 0.83, 0], [-0.24, 0.66, -0.2], -0.3, 0.02, 0.03, -0.12),
-  low: pose([-0.16, 0.74, -0.4], [0, 0.2, -1], [-0.62, -0.5, -0.5], [-0.27, 0.66, -0.16], 0.4, 0.12, 0.1, 0.12),
-};
-const TWIST = pose([0.4, 0.82, -0.2], [0, 0.2, -1], [0.45, 0.4, -0.8], [-0.4, 0.82, -0.2], 0, 0.14, 0.09);
-// The racket as a guitar: the blade before the belly, the other hand on it.
-const GUITAR = pose([-0.16, 0.74, -0.36], [0.05, 0.12, -1], [-0.94, -0.3, -0.12], [-0.2, 0.8, -0.44], 0.1, -0.1, 0.05);
-const ROBOT = {
-  a: pose([0.42, 1.36, -0.22], [0, 0, -1], [0, 1, 0], [-0.42, 0.62, -0.24], 0.34, 0, 0.02),
-  b: pose([0.42, 0.44, -0.24], [0, 0, -1], [0, -1, 0], [-0.42, 1.26, -0.22], -0.34, 0, 0.02),
-};
-const SPIN_UP = pose([0.3, 1.62, -0.1], [0, 0.1, -1], [0.2, 0.98, 0], [-0.46, 1.2, -0.06], 0, -0.02, 0);
-const BOW = pose([0.44, 0.8, 0.08], [0.5, 0, -0.85], [0.8, -0.5, 0.2], [-0.06, 0.68, -0.34], 0, 0.95, 0.05);
-/** Seconds: when the racket leaves the hand, and when it is back. Turns on the way. How high, in body sizes. */
-const FLY = { from: 0.2, to: 1.02, turns: 3, high: 0.95 } as const;
-/** Beats per second of the dances. */
-const STEPS = 2.3;
 /** What a player asked for with a swipe. */
-const ASKED: ReadonlySet<Act> = new Set<Act>(['trick', 'disco', 'twist', 'bow', 'hop', 'guitar', 'robot', 'spin']);
+const ASKED: ReadonlySet<Act> = new Set<Act>(['trick', 'disco', 'twist', 'bow', 'hop', 'guitar', 'robot', 'spin', 'lasso', 'chicken', 'flex']);
 
-export type Act = 'none' | 'cheer' | 'pump' | 'sulk' | 'shrug' | 'wave' | 'dizzy' | 'trick' | 'disco' | 'twist' | 'bow' | 'hop' | 'guitar' | 'robot' | 'spin';
+export type { Act };
 export interface Scene {
   t: number; x: number; z: number; vx: number; vz: number;
   /** The ball in this player's own frame. */
@@ -106,6 +73,8 @@ export interface Scene {
   over: number;
   /** How far the body has turned along with the thumb, in whole turns, + to the right. */
   twirl: number;
+  /** Has shown off too early, and staggers about until the ball is there. */
+  dizzy: boolean;
   /** Serving: null, or seconds since the ball was thrown up (negative while it is still held). */
   serve: number | null;
 }
@@ -141,7 +110,8 @@ export class Ponger {
   private capeRest: Float32Array | null = null;
   private mats: THREE.Material[] = [];
   private maps: THREE.Texture[] = [];
-  private rubber: THREE.MeshStandardMaterial; private cover: THREE.MeshStandardMaterial | null = null;
+  /** The racket glows as long as the thumb is held. */
+  private glow: THREE.MeshStandardMaterial[]; private skin: THREE.Material; private shoulder: number;
   readonly hand: 1 | -1;
 
   private now = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
@@ -161,8 +131,12 @@ export class Ponger {
   private jump = 0;
   /** The racket in the air: how high above the hand, and how far around. */
   private toss = { y: 0, a: 0 };
-  /** Dancing: how much each foot is lifted, and how far the hips are to the side. */
-  private feet: [number, number] = [0, 0]; private sway = 0; private spin = 0; private spun = false;
+  /** How much each foot is lifted while the body goes round; how far the body has turned. */
+  private feet: [number, number] = [0, 0]; private spin = 0; private spun = false;
+  /** The face that goes with a move. How fast the body sinks (squashed) or rises (stretched). 1: arms are arms, 0: this one has to reach the ball. */
+  private look2: Mood | null = null; private squash = 0; private wasLow = 0; private strict = 1;
+  /** Seconds of being dizzy; the stars around the head; and the bump, with the seconds since it was made. */
+  private reel = 0; private stars: THREE.Mesh | null = null; private bump: THREE.Mesh | null = null; private hurt = 99;
   /** Turning around for a shot. k: whole turns by now, + to the right. at, from, t: which swing finishes it, where the body was then, and when.
    *  drawn: the streak has begun with the thumb, before there is a swing. */
   private whirl = { k: 0, at: -1, from: 0, t: 0, drawn: false };
@@ -172,22 +146,15 @@ export class Ponger {
 
   constructor(look: Look, hand: 1 | -1 = 1) {
     this.look = look; this.hand = hand; this.swoosh = new Swoosh(look.trail);
-    const skin = this.keep(vinyl({ roughness: 0.62 })), cloth = this.keep(vinyl({ roughness: 0.78, rim: 0.26 }));
-    const t = look.tall, w = look.wide;
+    const skin = this.skin = this.keep(vinyl({ roughness: 0.62 })), cloth = this.keep(vinyl({ roughness: 0.78, rim: 0.26 }));
+    const t = look.tall;
 
-    // Body: shorts and shirt, turned on a lathe. The shirt is a picture, so that patterns and the back number are sharp.
-    const shorts = paint(turned([[0.001, 0.318], [0.1, 0.32], [0.17, 0.355], [0.196, 0.43], [0.194, 0.5]]), look.shorts, [0, 0, 0], [w, 1, 0.88 * w]);
-    const shirtGeo = turned([[0.2, 0.462], [0.204, 0.5], [0.206, 0.58], [0.196, 0.68], [0.17, 0.775], [0.115, 0.85], [0.06, 0.876], [0.001, 0.88]], 36);
-    shirtGeo.scale(w, 1, 0.88 * w); shirtGeo.translate(0, -HIP, 0);
-    if (look.belly) { const p = shirtGeo.attributes.position!; for (let i = 0; i < p.count; i++) { const k = Math.exp(-(((p.getY(i) - 0.17) / 0.13) ** 2)) * look.belly; if (p.getZ(i) < 0) p.setZ(i, p.getZ(i) * (1 + 0.55 * k)); p.setX(i, p.getX(i) * (1 + 0.16 * k)); } shirtGeo.computeVertexNormals(); }
-    const map = shirt(look); this.maps.push(map);
-    const shirtMat = this.keep(vinyl({ map, vertexColors: false, roughness: 0.78, rim: 0.24 })), torso = new THREE.Mesh(shirtGeo, shirtMat); torso.castShadow = torso.receiveShadow = true;
-    const parts = [shorts.translate(0, -HIP, 0), paint(tube(0.062, 0.075, 0.1), look.skin, [0, 0.87 - HIP, 0]), ...dressed(look).map(g => g.translate(0, -HIP, 0))];
-    for (const s of [-1, 1]) parts.push(paint(ball(0.074, 16, 12), look.shirt, [s * 0.172 * w, 0.785 - HIP, 0], [1, 0.95, 0.95]));
-    this.hips.add(torso, toy(parts, cloth));
+    // Body: the shirt is a picture, so that patterns are sharp. Everything else is painted.
+    const map = shirt(look); this.maps.push(map); const shirtMat = this.keep(vinyl({ map, vertexColors: false, roughness: 0.78, rim: 0.24 })), chest = new THREE.Mesh(torso(look).translate(0, -HIP, 0), shirtMat); chest.castShadow = chest.receiveShadow = true;
+    this.hips.add(chest, toy([...bottoms(look), ...dressed(look)].map(g => g.translate(0, -HIP, 0)), cloth, { lean: true })); this.shoulder = shoulder(look);
 
     this.face = new Face(look, HEAD_R, SQUASH);
-    this.head.add(toy(buildHead(look), skin), this.face.mesh); this.head.position.y = NECK - HIP;
+    this.head.add(toy(buildHead(look), skin, { lean: true }), this.face.mesh); this.head.position.y = NECK - HIP;
     if (look.hair.style === 'pony') {
       this.tail = new THREE.Group(); this.tail.position.set(0, 0.13, 0.25);
       this.tail.add(toy([paint(ball(0.045), look.extras.headband ?? '#ffffff'), paint(pill(0.075, 0.14, 12), look.hair.color, [0, -0.09, 0.075], [1, 1, 0.9], [-0.55, 0, 0]), paint(cone(0.06, 0.13), look.hair.color, [0, -0.21, 0.145], [1, 1, 0.9], [Math.PI - 0.5, 0, 0])], skin)); this.head.add(this.tail);
@@ -199,28 +166,18 @@ export class Ponger {
     this.hips.add(this.head); this.root.add(this.hips);
     if (look.extras.cape) this.makeCape(look.extras.cape);
 
-    const trouser = look.long ? look.shorts : look.skin;
-    this.limbs = new Limbs([
-      { r0: 0.05 * Math.sqrt(w), r1: 0.041, colors: [look.shirt, look.skin], split: 0.36, cuff: 0.42 }, { r0: 0.05 * Math.sqrt(w), r1: 0.041, colors: [look.shirt, look.skin], split: 0.36, cuff: 0.42 },
-      ...[0, 1].map(() => ({ r0: 0.076, r1: look.long ? 0.068 : 0.05, colors: [trouser, look.long ? look.shorts : look.socks] as [string, string], split: 0.6, cuff: look.long ? 0 : -0.2 })),
-    ], cloth);
+    this.limbs = new Limbs(limbs(look), cloth);
     this.root.add(this.limbs.mesh);
 
     for (const s of [-1, 1]) {
       const h = [paint(ball(0.058, 16, 12), look.skin, [0, 0, 0], [1, 0.95, 1]), paint(ball(0.026, 10, 8), look.skin, [-s * 0.035, 0.012, -0.038])];
       if (look.extras.wristband) h.push(paint(tube(0.052, 0.052, 0.045, 16), look.extras.wristband, [0, 0, 0.055], 1, [Math.PI / 2, 0, 0]));
       const m = toy(h, skin); this.hands.push(m); this.root.add(m);
-      const shoe = toy([paint(ball(1, 18, 12), look.shoes, [0, 0.052, -0.035], [0.072, 0.052, 0.12]), paint(ball(1, 18, 10), '#ffffff', [0, 0.022, -0.035], [0.077, 0.024, 0.125]), paint(tube(0.052, 0.06, 0.05), look.shoes, [0, 0.085, 0.025])], skin); this.shoes.push(shoe); this.root.add(shoe);
+      const c = cuff(look); if (c) this.hands.at(-1)!.geometry = merge([this.hands.at(-1)!.geometry, c]);
+      const boot = toy(shoe(look, s), skin, { lean: true }); this.shoes.push(boot); this.root.add(boot);
     }
 
-    // The racket: hitting side towards -z, handle down.
-    const r = look.racket, blade = (z: number, color: string) => paint(tube(0.117, 0.117, 0.007, 34), color, [0, 0, z], [1, 1, 1.07], [Math.PI / 2, 0, 0]);
-    this.rubber = this.keep(vinyl({ roughness: 0.5, rim: 0.2, emissive: new THREE.Color('#ffb02e'), emissiveIntensity: 0 }));
-    this.racket.add(toy([blade(-0.0085, r.front), blade(0.0085, r.back), paint(tube(0.123, 0.123, 0.011, 34), r.wood, [0, 0, 0], [1, 1, 1.07], [Math.PI / 2, 0, 0]), paint(box(0.062, 0.05, 0.016, 0.008), r.wood, [0, -0.122, 0]), paint(box(0.03, 0.125, 0.027, 0.012), r.wood, [0, -0.19, 0]), paint(box(0.032, 0.014, 0.029, 0.004), '#b9793b', [0, -0.246, 0])], this.rubber));
-    if (r.design) { // a picture on both sides
-      const m = this.cover = this.keep(vinyl({ map: design(r.design), vertexColors: false, roughness: r.design === 'golden' ? 0.28 : 0.5, metalness: r.design === 'golden' ? 0.55 : 0, rim: 0.2, emissive: new THREE.Color('#ffb02e'), emissiveIntensity: 0 })), side = (z: number, turn: number) => new THREE.CircleGeometry(0.1165, 34).scale(1, 1.07, 1).rotateY(turn).translate(0, 0, z);
-      const pic = new THREE.Mesh(merge([side(0.0124, 0), side(-0.0124, Math.PI)]), m); pic.receiveShadow = true; this.racket.add(pic);
-    }
+    const b = bat(look.racket); this.glow = b.mats; this.mats.push(...b.mats); this.racket.add(b.root);
     this.root.add(this.racket, this.swoosh.mesh);
     this.root.scale.setScalar(t);
   }
@@ -234,9 +191,9 @@ export class Ponger {
   }
 
   /** Comes back after a while: nothing of the last time is left. */
-  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.toss.y = this.toss.a = this.sway = this.spin = this.whirl.k = 0; this.feet = [0, 0]; this.swingAt = -1; this.free = 9; this.headSize = this.here = 1; this.root.scale.setScalar(this.scale); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
+  reset() { this.legs = new Footwork(); this.act = { kind: 'none', t: 0, len: 0 }; this.moodFor = 0; this.toss.y = this.toss.a = this.spin = this.whirl.k = this.reel = 0; this.hurt = 99; this.look2 = null; this.feet = [0, 0]; this.swingAt = -1; this.free = 9; this.headSize = this.here = 1; this.root.scale.setScalar(this.scale); this.root.rotation.set(0, 0, 0); copy(READY, this.now); }
   /** Something happened that shows on the whole body. */
-  play(kind: Act, len = 1.7) { this.act = { kind, t: 0, len }; }
+  play(kind: Act, len = 1.7) { this.act = { kind, t: 0, len }; if (kind === 'bonk') this.hurt = 0; }
   /** Shows something that the player has asked for. */
   get busy() { return ASKED.has(this.act.kind); }
   /** On the palm of the free hand, seen from the court. */
@@ -254,32 +211,37 @@ export class Ponger {
     // --- body ---
     const P = this.now, breathe = Math.sin(this.time * 2.6) * 0.008;
     this.jump += ((wild.jump) - this.jump) * Math.min(1, dt * 16);
-    const low = P.low + breathe + legs.dip;
-    this.hips.position.set(this.sway, HIP - low + this.jump + legs.lift, 0);
+    const low = P.low + breathe + legs.dip, hop = this.jump + P.jump, sink = low - hop, fast = dt > 0 ? (sink - this.wasLow) / dt : 0; this.wasLow = sink; if (P.loose && P.h.distanceTo(A.copy(P.b).addScaledVector(P.u, -GRIP)) < 0.006) P.loose = 0;
+    this.squash += (clamp(fast * 0.05, -0.07, 0.08) - this.squash) * (1 - Math.exp(-dt * 18)); this.hips.scale.set(1 + this.squash * 0.6, 1 - this.squash, 1 + this.squash * 0.6);
+    this.hips.position.set(P.sway, HIP - low + hop + legs.lift, P.back);
     this.hips.rotation.set(-(P.lean + this.flow.z * -0.045) * (1 - 0.7 * over), P.yaw * 0.62, (P.roll - this.flow.x * 0.055) * (1 - 0.7 * over), 'YXZ');
     BACKQ.copy(this.hips.quaternion).invert(); this.hips.quaternion.premultiply(TILT);
     this.hips.updateMatrix();
 
     // --- head: watches the ball ---
     let yaw = 0, pitch = 0;
-    if (s.ball && this.act.kind !== 'sulk') { const dx = s.ball.x - s.x, dz = -(s.ball.z - s.z), dy = s.ball.y - 1.15; yaw = -Math.atan2(dx, Math.max(0.25, dz)); if (this.whirl.k) yaw = Math.atan2(Math.sin(yaw - angle), Math.cos(yaw - angle)); yaw = clamp(yaw, -1.05, 1.05); pitch = clamp(Math.atan2(dy, Math.max(0.4, Math.hypot(dx, dz))), -0.5, 0.7); }
-    if (this.act.kind === 'sulk') pitch = -0.5; if (this.act.kind === 'bow') { yaw = 0; pitch = -1.15; } if (this.toss.y > 0.05) { yaw = -h * 0.2; pitch = 0.25 + 0.5 * this.toss.y; }
-    if (this.act.kind === 'wave' || this.act.kind === 'cheer' || this.act.kind === 'disco' || this.act.kind === 'twist') { yaw = Math.sin(this.time * 5) * 0.12; pitch = 0.12; }
+    const acting = this.act.kind !== 'none' || s.dizzy;
+    if (s.ball && !acting) { const dx = s.ball.x - s.x, dz = -(s.ball.z - s.z), dy = s.ball.y - 1.15; yaw = -Math.atan2(dx, Math.max(0.25, dz)); if (this.whirl.k) yaw = Math.atan2(Math.sin(yaw - angle), Math.cos(yaw - angle)); yaw = clamp(yaw, -1.05, 1.05); pitch = clamp(Math.atan2(dy, Math.max(0.4, Math.hypot(dx, dz))), -0.5, 0.7); }
     const k = 1 - Math.exp(-dt * (this.whirl.k ? 32 : 14)); this.gaze.yaw += (yaw - this.gaze.yaw) * k; this.gaze.pitch += (pitch - this.gaze.pitch) * k;
-    this.head.rotation.set(this.gaze.pitch * 0.8 + P.lean * 0.75, this.gaze.yaw - P.yaw * 0.62, -P.roll * 0.6 + (this.act.kind === 'dizzy' ? Math.sin(this.time * 9) * 0.18 : 0), 'YXZ');
+    this.head.rotation.set(this.gaze.pitch * 0.8 + P.lean * 0.75 + P.hp, this.gaze.yaw - P.yaw * 0.62 + P.hy, -P.roll * 0.6 + P.hr, 'YXZ');
     // The eyes stay on the ball: the head turns most of the lean back.
     if (over > 0) this.head.quaternion.premultiply(TURN.setFromAxisAngle(axis, -legs.tilt * 0.7).premultiply(BACKQ).multiply(FORE_Q.copy(BACKQ).invert()));
     this.head.scale.setScalar(this.headSize); this.head.position.y = NECK - HIP - HEAD_R * 0.8 * (1 - this.headSize);
-    if (this.tail) { this.tail.rotation.x += ((0.25 + this.flow.z * -0.2 + this.jump * 2) - this.tail.rotation.x) * Math.min(1, dt * 7); this.tail.rotation.z += ((this.flow.x * 0.32 - P.yaw * 0.3) - this.tail.rotation.z) * Math.min(1, dt * 7); }
+    if (this.tail) { this.tail.rotation.x += ((0.25 + this.flow.z * -0.2 + hop * 2) - this.tail.rotation.x) * Math.min(1, dt * 7); this.tail.rotation.z += ((this.flow.x * 0.32 - P.yaw * 0.3) - this.tail.rotation.z) * Math.min(1, dt * 7); }
     if (this.cape) this.wave(dt);
+    this.giddy(dt, s.dizzy);
 
     // --- arms ---
     const L = this.limbs.list, rh = h === 1 ? 1 : 0, oh = 1 - rh;
     // In a dive the arms go along with the body, but the racket only once it has met the ball.
     const loose = smooth(clamp(this.free / 0.12)); TURN.setFromAxisAngle(axis, legs.tilt * loose); BL.copy(P.b); BU.copy(P.u); BN.copy(P.n);
     if (over > 0) { BL.y -= HIP; BL.applyQuaternion(TURN); BL.y = Math.max(0.12, BL.y + HIP + legs.lift * loose); BU.applyQuaternion(TURN); BN.applyQuaternion(TURN); }
-    A.copy(BL).addScaledVector(BU, -GRIP); B.copy(P.off); if (over > 0) { B.y -= HIP; B.applyQuaternion(TILT); B.y = Math.max(0.07, B.y + HIP + legs.lift); }
-    this.arm(L[rh]!, h, A); this.arm(L[oh]!, -h as 1 | -1, B);
+    A.copy(BL).addScaledVector(BU, -GRIP); if (P.loose) A.lerp(P.h, P.loose); B.copy(P.off); if (over > 0) { B.y -= HIP; B.applyQuaternion(TILT); B.y = Math.max(0.07, B.y + HIP + legs.lift); }
+    // Until the ball is hit the hand has to be where the ball is. At all other times an arm is as long as an arm.
+    const hits = !!s.swing && s.t < s.swing.until && s.t < s.swing.contact + 0.09 && this.act.kind === 'none'; this.strict += ((hits ? 0 : 1) - this.strict) * (1 - Math.exp(-dt * (hits ? 40 : 14))); if (hits && s.t > s.swing!.contact - 0.03) this.strict = 0;
+    SKULL.set(0, this.head.position.y, 0).applyMatrix4(this.hips.matrix); const round = HEAD_R * this.headSize + (this.look.hair.style === 'afro' ? 0.09 : 0.03);
+    if (!P.loose) { T.subVectors(BL, SKULL); const d = T.length(), away = round + 0.085; if (d < away && d > 1e-4) { T.multiplyScalar((away / d - 1) * this.strict); BL.add(T); A.add(T); } }
+    WAS.copy(A); this.arm(L[rh]!, h, A, this.strict, round); if (!P.loose) BL.add(A).sub(WAS); this.arm(L[oh]!, -h as 1 | -1, B, 1, round);
     this.hands[rh]!.position.copy(L[rh]!.to); this.hands[oh]!.position.copy(L[oh]!.to);
     this.aimHand(this.hands[rh]!, L[rh]!); this.aimHand(this.hands[oh]!, L[oh]!);
     // Racket: y along u, -z along n.
@@ -291,9 +253,9 @@ export class Ponger {
 
     // --- legs ---
     for (const i of [0, 1] as const) {
-      const f = legs.feet[i], side = i ? 1 : -1, l = L[2 + i]!, shoe = this.shoes[i]!, up = f.y + this.jump * 0.85 + this.feet[i];
+      const f = legs.feet[i], side = i ? 1 : -1, l = L[2 + i]!, shoe = this.shoes[i]!, off = i ? P.r : P.l, up = f.y + hop * 0.85 + this.feet[i] + off.y;
       l.from.set(side * 0.088 * this.look.wide, -0.03, 0).applyMatrix4(this.hips.matrix);
-      shoe.position.set((f.x - s.x) / scale, up, (f.z - s.z) / scale); shoe.rotation.set(-f.y * 2.4 - this.jump * 0.8, -side * 0.24, 0);
+      shoe.position.set((f.x - s.x) / scale + off.x, up, (f.z - s.z) / scale + off.z); shoe.rotation.set(-f.y * 2.4 - hop * 0.8 - off.y * 1.6 + (P.low > 0.2 ? (P.low - 0.2) * 8 * clamp(-off.z / 0.3) : 0), -side * (0.24 + (i ? P.tr : P.tl)), 0, 'YXZ');
       if (legs.air > 0) { // flying: the legs trail behind the body, one a little higher than the other
         const a = legs.tilt + (i ? 0.42 : 0.12), len = i ? 0.31 : 0.36, back = -Math.sin(a) * len;
         T.set(l.from.x + legs.dx * back + side * 0.05 * Math.abs(legs.dz), Math.max(0.01, l.from.y - Math.cos(a) * len - 0.05), l.from.z + legs.dz * back + side * 0.05 * Math.abs(legs.dx));
@@ -307,8 +269,8 @@ export class Ponger {
     // --- face ---
     this.blink -= dt; if (this.blink < -0.11) this.blink = 1.6 + Math.random() * 3;
     if (this.moodFor > 0) this.moodFor -= dt; else this.mood = s.inc || s.winding ? 'focus' : 'calm';
-    this.face.show(this.blink < 0 && (this.mood === 'calm' || this.mood === 'focus') ? 'blink' : this.mood);
-    this.rubber.emissiveIntensity += ((s.winding ? 0.15 + s.charge * 0.95 : 0) - this.rubber.emissiveIntensity) * Math.min(1, dt * 18); if (this.cover) this.cover.emissiveIntensity = this.rubber.emissiveIntensity * 0.7;
+    const mood = acting && this.look2 ? this.look2 : this.mood; this.face.show(this.blink < 0 && (mood === 'calm' || mood === 'focus' || mood === 'smug') ? 'blink' : mood);
+    for (const m of this.glow) m.emissiveIntensity += ((s.winding ? 0.12 + s.charge * 0.75 : 0) - m.emissiveIntensity) * Math.min(1, dt * 18);
   }
 
   /** Turning around: the body follows the thumb, is all the way round when the racket meets the ball, and goes a little past it. */
@@ -343,10 +305,8 @@ export class Ponger {
     const asked = this.act.kind, a0 = this.act.t, ease = 1 - Math.exp(-dt * 14);
     // The racket in the air comes back fast if there is suddenly something to do.
     if (asked === 'trick' && a0 > FLY.from && a0 < FLY.to) { const k = (a0 - FLY.from) / (FLY.to - FLY.from); this.toss.y = 4 * k * (1 - k) * FLY.high; this.toss.a = k * FLY.turns * Math.PI * 2; } else { this.toss.y = Math.max(0, this.toss.y - dt * 9); if (!this.toss.y) this.toss.a = 0; }
-    const beat = a0 * STEPS * Math.PI, dance = asked === 'disco' || asked === 'twist', on = dance ? Math.min(1, (this.act.len - a0) / 0.25) : 0;
-    this.sway += ((dance ? Math.sin(beat) * 0.07 * on : 0) - this.sway) * ease; for (const i of [0, 1] as const) this.feet[i] += ((dance ? Math.max(0, Math.sin(beat + (i ? 0 : Math.PI))) * 0.09 * on : 0) - this.feet[i]) * ease;
-    // Whoever celebrates for long turns around again and again.
-    const lap = this.act.len < 4 ? a0 : a0 % (asked === 'spin' ? 2.3 : 3.6), goal = asked === 'disco' ? smooth(span(lap, 0.95, 1.6)) * Math.PI * 2 * h : asked === 'spin' ? smooth(span(lap, 0.18, 1.15)) * Math.PI * 4 * h : 0; if (goal) this.spin = Math.abs(goal) >= Math.PI * (asked === 'spin' ? 4 : 2) - 1e-6 ? 0 : goal; else this.spin -= this.spin * ease;
+    // Whoever celebrates for long turns around again and again. When it is over the body goes back the short way.
+    const goal = asked === 'none' ? 0 : around(MOVES[asked], a0) * h; if (goal) this.spin = goal; else if (this.spin) { this.spin = Math.atan2(Math.sin(this.spin), Math.cos(this.spin)); this.spin -= this.spin * ease; if (Math.abs(this.spin) < 0.004) this.spin = 0; } for (const i of [0, 1] as const) this.feet[i] -= this.feet[i] * ease;
     // A hop on one foot while the body goes round.
     const turned = Math.abs(this.whirl.k), hop = turned > 0.02 && turned < 1 ? Math.sin(turned * Math.PI) : 0, right = this.whirl.k > 0; if (hop) this.feet[right ? 0 : 1] = Math.max(this.feet[right ? 0 : 1], 0.13 * hop);
 
@@ -388,23 +348,12 @@ export class Ponger {
     if (!s.twirl) this.whirl.drawn = false; else if (!this.whirl.drawn && turned > 0.02) { this.whirl.drawn = true; const [color, power] = STREAK.turnaround; this.swoosh.start(color, power, LONG); }
     if (turned > 0.02) { mirror((right ? -1 : 1) === h ? WHIRL.open : WHIRL.cross, h, W); mix(P, W, 1 - Math.exp(-dt * 20), P); return { jump: hop * 0.15 }; }
 
-    if (this.act.kind !== 'none') {
-      const a = this.act.t, out = Math.min(1, (this.act.len - a) / 0.25);
-      if (this.act.kind === 'cheer') { mirror(CHEER, h, W); jump = Math.abs(Math.sin(a * 6.4)) * 0.2 * out; W.b.y += Math.sin(a * 12.8) * 0.05; W.off.y += Math.sin(a * 12.8 + 1) * 0.05; }
-      else if (this.act.kind === 'pump') { mirror(READY, h, W); const p = Math.max(0, Math.sin(a * 9)); W.off.set(-h * 0.24, 0.92 + 0.34 * p, -0.32); W.yaw = h * 0.25 * p; W.low = 0.05 - 0.04 * p; jump = p * 0.03; }
-      else if (this.act.kind === 'sulk') { mirror(SULK, h, W); W.roll = Math.sin(a * 3) * 0.04; }
-      else if (this.act.kind === 'shrug') mirror(SHRUG, h, W);
-      else if (this.act.kind === 'dizzy') { mirror(READY, h, W); W.roll = Math.sin(a * 7) * 0.14; W.yaw = Math.sin(a * 5) * 0.3; }
-      else if (this.act.kind === 'trick') { mirror(a < FLY.from ? TRICK.dip : TRICK.up, h, W); if (a > FLY.to) W.b.y -= 0.2 * (1 - clamp((a - FLY.to) / 0.2)); }
-      else if (this.act.kind === 'disco') { mirror(Math.sin(a * STEPS * Math.PI) >= 0 ? DISCO.high : DISCO.low, h, W); jump = Math.abs(Math.sin(a * STEPS * Math.PI)) * 0.03; }
-      else if (this.act.kind === 'twist') { mirror(TWIST, h, W); const k = Math.sin(a * STEPS * Math.PI * 1.5); W.yaw = k * 1.05; W.b.x += k * 0.3; W.off.x += k * 0.3; W.b.z += Math.cos(a * STEPS * Math.PI * 1.5) * 0.12 * h; W.low = 0.05 + 0.07 * Math.abs(k); }
-      else if (this.act.kind === 'bow') { mirror(BOW, h, W); const k = smooth(clamp(a / 0.3)) * smooth(clamp((this.act.len - a) / 0.35)); mirror(READY, h, SCRATCH); mix(SCRATCH, W, k, W); }
-      else if (this.act.kind === 'guitar') { mirror(GUITAR, h, W); const k = Math.sin(a * STEPS * Math.PI * 2); W.off.y += k * 0.13; W.lean += 0.09 * Math.sin(a * STEPS * Math.PI); W.roll = h * 0.09 * Math.sin(a * STEPS * Math.PI); W.low = 0.05 + 0.04 * Math.abs(k); }
-      else if (this.act.kind === 'robot') { const k = a * STEPS * 0.95, i = Math.floor(k); mirror(i % 2 ? ROBOT.b : ROBOT.a, h, W); W.roll = (i % 4 < 2 ? 1 : -1) * 0.07; }
-      else if (this.act.kind === 'spin') { mirror(SPIN_UP, h, W); jump = Math.sin(clamp((lap - 0.18) / 0.95) * Math.PI) * 0.16; }
-      else if (this.act.kind === 'hop') { mirror(READY, h, W); jump = Math.abs(Math.sin(a * 9)) * 0.1 * out; W.off.y += 0.1; }
-      else { mirror(WAVE, h, W); W.off.x += Math.sin(a * 11) * 0.11; }
-      rate = this.act.kind === 'robot' ? 26 : ASKED.has(this.act.kind) ? 15 : 11;
+    this.reel = s.dizzy ? this.reel + dt : 0; if (asked === 'none' && !s.dizzy) this.look2 = null;
+    if (asked !== 'none') { this.look2 = moment(MOVES[asked], a0, SCRATCH); mirror(SCRATCH, h, W); rate = asked === 'bonk' ? 60 : asked === 'robot' ? 40 : 24; }
+    else if (s.dizzy) {
+      // Reels about, and with the last bit of bad luck the head is just as high as the ball.
+      const b = s.ball, near = b ? span(Math.abs(b.z - s.z), 1.3, 0.4) : 0; this.look2 = near > 0.35 ? 'shock' : 'dizzy'; moment(MOVES.dizzy, this.reel, SCRATCH); mirror(SCRATCH, h, W);
+      if (b && near) { const up = b.y / scale - NECK; W.low = lerp(W.low, clamp(-up, 0, 0.24), near); W.jump = clamp(up, 0, 0.3) * near; W.sway *= 1 - near; W.back *= 1 - near; W.hp = lerp(W.hp, 0.12, near); W.hy *= 1 - near; W.hr *= 1 - 0.5 * near; } rate = 20;
     } else if (s.serve !== null) {
       mirror(SERVE.hold, h, W); W.off.multiplyScalar(1 / scale); // the hand stays under the ball, whatever the size
       if (s.serve >= 0) { const up = clamp(s.serve / 0.16), k = smooth(clamp((s.serve - 0.1) / 0.36)); mirror(SERVE.back, h, SCRATCH); mix(W, SCRATCH, k, W); W.off.y = lerp((TOSS.y - 0.075) / scale, 1.24 / scale, Math.sin(up * Math.PI / 2)); }
@@ -442,12 +391,25 @@ export class Ponger {
     this.legs.reach(k, dx, dz);
   }
 
-  private arm(l: { from: THREE.Vector3; to: THREE.Vector3; bend: THREE.Vector3 }, side: number, to: THREE.Vector3) {
-    l.from.set(side * 0.172 * this.look.wide, 0.785 - HIP, 0).applyMatrix4(this.hips.matrix); l.to.copy(to);
-    const d = l.from.distanceTo(to), slack = Math.max(0, 0.5 - d);
-    l.bend.addVectors(l.from, to).multiplyScalar(0.5); l.bend.x += side * (0.05 + slack * 0.7); l.bend.y -= 0.05 + slack * 0.75; l.bend.z += 0.03 + slack * 0.35;
+  /** From the shoulder to `to`, with an elbow that points down and outwards. strict: how much the hand gives way when that is too far, or inside the head. */
+  private arm(l: { from: THREE.Vector3; to: THREE.Vector3; bend: THREE.Vector3 }, side: number, to: THREE.Vector3, strict: number, round: number) {
+    l.from.set(side * this.shoulder, 0.785 - HIP + this.now.lift, 0).applyMatrix4(this.hips.matrix); let d: number;
+    if (strict > 0.001) { T.subVectors(to, SKULL); d = T.length(); if (d < round + 0.07 && d > 1e-4) to.addScaledVector(T, ((round + 0.07) / d - 1) * strict); T.subVectors(to, l.from); d = T.length(); if (d > ARM) to.addScaledVector(T, (ARM / d - 1) * strict); }
+    l.to.copy(to); T.subVectors(to, l.from); d = Math.max(1e-4, T.length()); T.multiplyScalar(1 / d); const slack = Math.sqrt(Math.max(0, ARM * ARM - d * d)) / 2;
+    POLE.set(side, -0.6 + this.now.wing, 0.3).applyQuaternion(this.hips.quaternion); POLE.addScaledVector(T, -POLE.dot(T)).normalize(); l.bend.addVectors(l.from, to).multiplyScalar(0.5).addScaledVector(POLE, slack * 1.5 + 0.02);
+    // The arm goes round the head, never through it.
+    for (const u of AWAY) { const q = 1 - u, w = 2 * u * q; T.set(0, 0, 0).addScaledVector(l.from, q * q).addScaledVector(l.bend, w).addScaledVector(to, u * u).sub(SKULL); const e = T.length(), need = round + 0.045 - e; if (need > 0 && e > 1e-4) l.bend.addScaledVector(T, need / e / w); }
   }
   private aimHand(m: THREE.Mesh, l: { to: THREE.Vector3; bend: THREE.Vector3 }) { m.quaternion.setFromUnitVectors(FWD, T.subVectors(l.to, l.bend).normalize()); }
+
+  /** Stars around the head of somebody who is dizzy, and a bump where the ball was. */
+  private giddy(dt: number, dizzy: boolean) {
+    const kind = this.act.kind, on = dizzy || kind === 'dizzy' || (kind === 'bonk' && this.act.t > 0.25); this.hurt += dt;
+    if (on && !this.stars) { this.stars = toy([0, 1, 2, 3, 4].map(i => paint(star(0.075).rotateX(-0.85), i % 2 ? '#fff6cf' : '#ffd23a', [Math.cos(i * 1.2566) * 0.36, (i % 2) * 0.05, Math.sin(i * 1.2566) * 0.36], 1, [0, -i * 1.2566 + Math.PI / 2, 0])), this.skin, { receive: false }); this.stars.position.y = 0.23; this.stars.scale.setScalar(0.01); this.head.add(this.stars); }
+    if (this.stars) { const k = this.stars.scale.x + ((on ? 1 : 0) - this.stars.scale.x) * (1 - Math.exp(-dt * 10)); this.stars.visible = k > 0.03; this.stars.scale.setScalar(Math.max(0.01, k)); this.stars.rotation.set(0.16 * Math.sin(this.time * 3), this.time * 5, 0.16 * Math.cos(this.time * 3)); }
+    if (this.hurt < 9 && !this.bump) { this.bump = toy([paint(ball(0.062, 16, 12), '#ff7d7d'), paint(ball(0.03, 10, 8), '#ffc2b8', [0, 0.045, 0])], this.skin, { receive: false }); this.bump.position.set(0.075, 0.262, -0.1); this.bump.rotation.set(-0.42, 0, -0.26); this.head.add(this.bump); }
+    if (this.bump) { const t = this.hurt - 0.3, k = t < 0 ? 0 : t < 0.35 ? 1 + 1.9 * (t / 0.35 - 1) ** 3 + 0.9 * (t / 0.35 - 1) ** 2 : 1 - smooth(clamp((t - 5) / 1.5)); this.bump.visible = k > 0.02; this.bump.scale.setScalar(Math.max(0.01, k)); }
+  }
 
   private wave(dt: number) {
     const p = this.cape!.geometry.attributes.position as THREE.BufferAttribute, R = this.capeRest!, wind = Math.hypot(this.flow.x, this.flow.z);
@@ -459,34 +421,7 @@ export class Ponger {
 }
 
 const UP = new V(0, 1, 0), PALM = new V(0, 0.075, 0), SIDEWAYS = new V(1, 0, 0), BL = new V(), BU = new V(), BN = new V(), AXIS = new V(), TILT = new THREE.Quaternion(), TURN = new THREE.Quaternion(), BACKQ = new THREE.Quaternion(), FORE_Q = new THREE.Quaternion();
+const SKULL = new V(), WAS = new V(), POLE = new V(), /** Where along an arm it is kept out of the head. */ AWAY = [0.45, 0.62, 0.78, 0.55] as const;
+const star = (r: number) => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? r * 0.5 : r; if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(Math.cos(a) * q, Math.sin(a) * q); } return new THREE.ExtrudeGeometry(s, { depth: 0.014, bevelEnabled: false }).translate(0, 0, -0.007); };
 const A = new V(), B = new V(), T = new V(), X = new V(), Y = new V(), Z = new V(), FWD = new V(0, 0, -1), MT = new THREE.Matrix4();
 const SCRATCH = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
-/** Poses are written for right-handers. */
-function mirror(p: Pose, h: 1 | -1, to: Pose) { copy(p, to); if (h === -1) { to.b.x *= -1; to.n.x *= -1; to.u.x *= -1; to.off.x *= -1; to.yaw *= -1; to.roll *= -1; } return to; }
-
-/** The shirt, laid out flat: the back is at both ends of the picture, the chest in the middle. */
-function shirt(k: Look): THREE.CanvasTexture {
-  const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d')!; c.fillStyle = k.shirt; c.fillRect(0, 0, W, H); c.fillStyle = k.shirt2;
-  switch (k.pattern) {
-    case 'band': c.fillRect(0, 108, W, 40); c.fillStyle = k.shirt; c.fillRect(0, 122, W, 6); c.fillStyle = k.shirt2; break;
-    case 'hoops': for (let y = 16; y < H; y += 52) c.fillRect(0, y, W, 26); break;
-    case 'stripes': for (let x = 0; x < W; x += 64) c.fillRect(x + 20, 0, 24, H); break;
-    case 'split': c.fillRect(W * 0.41, 0, W * 0.18, H); c.fillStyle = 'rgba(30,40,20,.28)'; c.fillRect(W * 0.4, 0, 6, H); c.fillRect(W * 0.59 - 1, 0, 6, H); c.fillStyle = '#7a5230'; for (const y of [70, 125, 180]) { c.beginPath(); c.arc(W * 0.61, y, 6, 0, 7); c.fill(); } break;
-    case 'plaid': c.globalAlpha = 0.55; for (let x = 0; x < W; x += 64) c.fillRect(x, 0, 28, H); for (let y = 0; y < H; y += 64) c.fillRect(0, y, W, 28); c.globalAlpha = 1; break;
-    case 'vest': c.fillRect(0, 150, W, 26); c.fillRect(0, 200, W, 26); c.fillRect(150, 0, 26, 160); c.fillRect(336, 0, 26, 160); c.fillRect(40, 0, 26, 160); c.fillRect(446, 0, 26, 160); break;
-    default: break;
-  }
-  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.1)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(20,10,60,.2)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
-  return t;
-}
-
-function dressed(k: Look): THREE.BufferGeometry[] {
-  const e = k.extras, out: THREE.BufferGeometry[] = [], w = k.wide;
-  if (e.bowtie) for (const s of [-1, 1]) out.push(paint(cone(0.036, 0.075, 12), e.bowtie, [s * 0.038, 0.842, -0.118 * w], [1, 1, 0.6], [0, 0, s * Math.PI / 2]), paint(ball(0.018), e.bowtie, [0, 0.842, -0.124 * w]));
-  if (e.scarf) { out.push(paint(ring(0.098, 0.04, Math.PI * 2, 26).rotateX(Math.PI / 2), e.scarf, [0, 0.862, 0], [1.05, 0.95, 1])); out.push(paint(pill(0.042, 0.17, 10), e.scarf, [-0.1, 0.76, 0.15], [1.1, 1, 0.5], [0.35, 0, -0.25]), paint(pill(0.038, 0.12, 10), e.scarf, [-0.02, 0.77, 0.165], [1.1, 1, 0.5], [0.35, 0, 0.15])); }
-  if (e.bag) { out.push(paint(ring(0.21, 0.013, Math.PI * 2, 34).rotateX(Math.PI / 2).scale(1.46 * w, 1, 0.92 * w), e.bag, [0, 0.635, 0], 1, [0, 0, -0.86])); out.push(paint(box(0.19, 0.15, 0.09, 0.03), e.bag, [0.19 * w, 0.47, 0.13]), paint(box(0.196, 0.07, 0.1, 0.02), '#ffffff', [0.19 * w, 0.508, 0.13], [1, 0.32, 1.02])); }
-  if (e.medal) { out.push(paint(ring(0.14, 0.01, Math.PI, 24), '#e2263c', [0, 0.8, -0.115 * w], [0.75, 1.5, 1], [0.32, 0, Math.PI]), paint(tube(0.044, 0.044, 0.014, 24), e.medal, [0, 0.6, -0.195 * w], 1, [Math.PI / 2, 0, 0])); }
-  return out.map(g => tint(g, () => 1));
-}

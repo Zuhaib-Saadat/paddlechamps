@@ -7,7 +7,7 @@ import { put, write, PLAIN } from '../src/wardrobe.ts';
 
 const disk = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) }, configurable: true });
-const rich = () => { disk.clear(); const s = load(); s.name = 'Zoë 🏓'; s.learned = true; s.stars['gramps'] = 3; s.lag = 0.1; s.me.xp = 5000; s.me.style = 321; s.me.own.push('comet', 'crown'); s.outfit = write(put(PLAIN, 'trail', 'comet')); s.runs.normal = { score: 99000, returns: 80, streak: 30, mult: 8, beaten: 9 }; return s; };
+const rich = () => { disk.clear(); const s = load(); s.name = 'Zoë 🏓'; s.learned = true; s.stars['gramps'] = 3; s.lag = 0.1; s.me.xp = 5000; s.me.coins = 654; s.me.style = 321; s.me.own.push('comet', 'crown'); s.outfit = write(put(PLAIN, 'trail', 'comet')); s.runs.normal = { score: 99000, returns: 80, streak: 30, mult: 8, beaten: 9 }; return s; };
 
 test('a code brings everything back, but how late the swipes arrive stays with the phone', () => {
   const s = rich(), code = backup.pack(s); assert.match(code, /^PC1\.[A-Za-z0-9_-]+\.[a-z0-9]+$/); assert.ok(code.length < 1500, `${code.length} letters`);
@@ -17,7 +17,7 @@ test('messengers may break the code into lines and put words around it', () => {
   const s = rich(), code = backup.pack(s), lines = code.replace(/(.{40})/g, '$1\n  '); for (const text of [lines, `Look: ${code} \n`, ` ${code}`]) assert.equal(backup.look(text)?.style, 321, text.slice(0, 30));
 });
 test('looking at a code changes nothing, and a broken one is nothing', () => {
-  const s = rich(), code = backup.pack(s); s.me.xp = 10; store(s); const was = disk.get(KEY), l = backup.look(code)!; assert.equal(l.level, 12); assert.equal(l.style, 321); assert.equal(disk.get(KEY), was);
+  const s = rich(), code = backup.pack(s); s.me.xp = 10; store(s); const was = disk.get(KEY), l = backup.look(code)!; assert.equal(l.level, 12); assert.equal(l.style, 321); assert.equal(l.coins, 654); assert.equal(disk.get(KEY), was);
   const half = code.slice(0, 200), other = code.replace(/.(?=.{30}$)/, c => (c === 'A' ? 'B' : 'A')); for (const bad of ['', 'hello', half, other, code.slice(5), 'PC1.abc.def', 'PC1..']) { assert.equal(backup.look(bad), null, bad.slice(0, 20)); const here = load(); assert.equal(backup.restore(bad, here), false); assert.deepEqual(here, load()); }
   assert.equal(disk.get(KEY), was); disk.clear(); backup.look(code); assert.equal(disk.size, 0, 'a new phone stays empty until the code is used');
 });

@@ -1,15 +1,16 @@
 // Stickers: a character with a big expression, cut out with a white edge. Drawn by the game itself, so everybody has their own.
 import * as THREE from 'three';
 import { Effects } from './effects.ts';
+import { bat } from './bat.ts';
 import type { Mood } from './face.ts';
 import type { Look } from './looks.ts';
 import { Ponger, type Act, type Scene } from './ponger.ts';
 import { Shadow } from './shadow.ts';
 
-export interface Pose { mood: Mood; /** Drawn around the character. */ with?: Prop; act?: Act; /** Seconds into the move. */ at?: number; /** The whole body instead of head and shoulders. */ body?: boolean; shades?: boolean; tilt?: number; /** The upper body, for clothes. */ chest?: boolean; /** In the middle of a turnaround, with the trail around them and without the white edge. */ swing?: boolean }
+export interface Pose { mood: Mood; /** Drawn around the character. */ with?: Prop; act?: Act; /** Seconds into the move. */ at?: number; /** The whole body instead of head and shoulders. */ body?: boolean; shades?: boolean; tilt?: number; /** The upper body, for clothes. */ chest?: boolean; /** From behind: what is worn on the back. */ behind?: boolean; /** Only what is worn on the legs, or only the feet. */ low?: 'legs' | 'feet'; /** In the middle of a turnaround, with the trail around them and without the white edge. */ swing?: boolean }
 export type Prop = 'joy' | 'tears' | 'hearts' | 'flames' | 'steam' | 'sweat' | 'zzz' | 'ask' | 'shock' | 'stars' | 'party' | 'notes';
 const SIZE = 192, INNER = 184;
-const still = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null });
+const still = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, dizzy: false, over: 0, twirl: 0, serve: null });
 
 export class Studio {
   private gl: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
@@ -33,10 +34,17 @@ export class Studio {
     if (o.swing) return this.streak(p, look, s);
     // Tilted around the neck, not around the feet.
     const y = look.tall, tilt = o.tilt ?? 0; p.root.rotation.z = tilt; p.root.position.x -= Math.sin(tilt) * 1.05 * y; p.unarmed(!o.body && !o.act); this.scene.environment = this.env();
-    if (o.chest) { this.cam.fov = 27; this.cam.position.set(0, y * 0.98, 3.4); this.cam.lookAt(0, y * 0.75, 0); }
+    if (o.low) { const feet = o.low === 'feet', z = p.root.position.z; p.root.rotation.y = Math.PI + (feet ? 0.7 : 0.25); this.cam.fov = feet ? 6.6 : 9.6; this.cam.position.set(0, y * (feet ? 0.9 : 0.6), z + 4.4); this.cam.lookAt(0, y * (feet ? 0.1 : 0.24), z); }
+    else if (o.behind) { const z = p.root.position.z; p.root.rotation.y = 0.5; this.cam.fov = 16; this.cam.position.set(0, y * 1.1, z + 4.4); this.cam.lookAt(0, y * 0.78, z); }
+    else if (o.chest) { this.cam.fov = 27; this.cam.position.set(0, y * 0.98, 3.4); this.cam.lookAt(0, y * 0.75, 0); }
     else if (o.body) { const up = o.act === 'trick'; this.cam.fov = up ? 31 : 28; this.cam.position.set(0, y * 1.1, 5); this.cam.lookAt(0, y * (up ? 1.2 : 0.92), 0); } else { this.cam.fov = o.act ? 36 : 32; this.cam.position.set(0, y * 1.2, 3.4); this.cam.lookAt(0, y * (o.act ? 1.28 : 1.13), 0); } this.cam.updateProjectionMatrix();
-    const px = this.shoot(); p.root.rotation.z = 0; p.root.position.x = 0; p.play('none', 0); this.later();
+    const px = this.shoot(); p.root.rotation.set(0, Math.PI + 0.1, 0); p.root.position.x = 0; p.play('none', 0); this.later();
     return cut(px, o);
+  }
+  /** A racket on its own, a little from the side, so that one sees what stands out from it. */
+  racket(r: Look['racket']): string {
+    const b = bat(r), who = this.who?.p.root; if (who) who.visible = false; b.root.rotation.set(-0.12, Math.PI + 0.42, 0.5, 'ZXY'); b.root.position.set(0.028, 0.05, 0); this.scene.add(b.root); this.scene.environment = this.env(); this.cam.fov = 9.6; this.cam.position.set(0, 0.03, 2.5); this.cam.lookAt(0, 0, 0); this.cam.updateProjectionMatrix();
+    const px = this.shoot(); this.scene.remove(b.root); b.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); for (const m of b.mats) m.dispose(); if (who) who.visible = true; return cut(px, { mood: 'calm', body: true, swing: true });
   }
   private shoot() {
     const gl = this.gl, to = this.target(), was = gl.getRenderTarget(), back = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha(), px = new Uint8Array(INNER * INNER * 4);

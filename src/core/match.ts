@@ -5,7 +5,7 @@ import { BALL, BODY, COURT, LEAD, REFINE, STEP, TABLE, facing, other, type Side 
 import { flight, type Path, type Sample } from './flight.ts';
 import { sideways } from './help.ts';
 import { clamp, lerp, span } from './math.ts';
-import { HOLD, flourish, isStyle, planShot, strike, swipe, windows, type Grade, type Meeting, type ShotKind, type Stroke, type Windows } from './shots.ts';
+import { HOLD, flourish, isStyle, planShot, strike, swipe, windows, type Grade, type Meeting, type ShotKind, type Stroke, type Style, type Windows } from './shots.ts';
 import { aimServe } from './solver.ts';
 
 /** What makes the game kinder for one side. */
@@ -43,6 +43,8 @@ export interface Player {
   twirl: number;
   /** Online: this player waits for the low ball, as their phone says. */
   low: boolean;
+  /** Finished a shot for show long before the ball was there. Nothing can be done about this ball any more, except to stop it with the head. */
+  dizzy: boolean;
   swing: Swing | null;
   help: Help;
 }
@@ -50,7 +52,7 @@ export interface Player {
 /** The best moment to hit the ball that is on its way, in the receiver's own frame. */
 export interface Incoming { t: number; x: number; y: number; z: number; speed: number; stretch: number; reach: boolean; high: boolean; /** A high ball: there is time to walk under it. */ tall: boolean; /** Bounces up out of reach first: it is hit on its way down. */ falls: boolean; bounceT: number; bounceX: number; bounceZ: number; /** It is met late, below the edge of the table. */ low: boolean; /** Where and when that would be possible, as long as it still can be chosen. stand: how far from the net to be for it. */ deep: { x: number; z: number; t: number; stand: number } | null }
 
-export type PointWhy = 'winner' | 'ace' | 'missed' | 'out' | 'net' | 'short';
+export type PointWhy = 'winner' | 'ace' | 'missed' | 'out' | 'net' | 'short' | 'bonk';
 export type GameEvent =
   | { type: 'ready'; server: Side }
   | { type: 'toss'; side: Side }
@@ -59,7 +61,10 @@ export type GameEvent =
   | { type: 'hit'; side: Side; shot: ShotKind; grade: Grade; e: number; x: number; y: number; z: number; speed: number; top: number; bend: number; charge: number; stretch: number; rally: number }
   /** The rest of the swipe has corrected the ball: it may even have become another kind of shot. */
   | { type: 'refined'; side: Side; shot: ShotKind; was: ShotKind }
-  | { type: 'whiff'; side: Side; why: 'early' | 'late' | 'reach' }
+  /** dizzy: a shot for show that came too early, and which way round it went. */
+  | { type: 'whiff'; side: Side; why: 'early' | 'late' | 'reach'; dizzy?: { shot: Style; way: 1 | -1 } }
+  /** The ball bounces off the head of somebody who is dizzy. The point follows at once. */
+  | { type: 'bonk'; side: Side; x: number; y: number; z: number; speed: number }
   | { type: 'bounce'; side: Side; x: number; z: number; speed: number; top: number; bend: number }
   | { type: 'floor'; x: number; z: number; speed: number }
   | { type: 'net'; x: number; y: number; cord: boolean; speed: number }
@@ -87,6 +92,8 @@ const FAR_BACK = 2.65;
 const DEEP = { y: 0.6, slow: 3.1, air: 1.25, back: 0.25, near: 2.4, far: 3.6 } as const;
 /** Wanting to stand this close to the table means stepping in for a short ball; right at the table it means leaning in over it on purpose. */
 export const LEAN_IN = 1.8, ON_PURPOSE = 1.63;
+/** A dizzy head: how far in front of the feet it is, how high it can be to meet the ball, and how near is near enough. */
+const HEAD = { front: 0.22, low: 0.66, high: 1.24, near: 0.34 } as const;
 /** Seconds between the end of a point and the next serve. */
 export const BREAK = 1.9;
 
@@ -137,13 +144,15 @@ export class Match {
   private pointT = 0;
   private spinIn: { top: number; side: number; speed: number } = { top: 0, side: 0, speed: 0 };
   private queued: Stroke | null = null;
+  /** Where the ball will meet the head of whoever is dizzy, in their own frame. */
+  private head: { t: number; x: number; z: number } | null = null;
   private pass: { vx: number; vy: number; vz: number; entered: boolean } | null = null;
 
   constructor(o: MatchOptions = {}) {
     this.onlyServer = o.server ?? null; this.server = o.server ?? o.first ?? 0; this.to = o.to ?? 7; this.relay = !!o.relay; this.endless = !!o.endless || this.relay;
     const make = (side: Side): Player => ({
       side, hand: o.hands?.[side] ?? 1, x: 0, z: COURT.zReady, vx: 0, vz: 0, wantX: 0, wantZ: COURT.zReady, over: 0,
-      winding: false, windAt: 0, charge: 0, twirl: 0, low: false, swing: null, help: plainHelp(o.help?.[side]),
+      winding: false, windAt: 0, charge: 0, twirl: 0, low: false, dizzy: false, swing: null, help: plainHelp(o.help?.[side]),
     });
     this.players = [make(0), make(1)];
     this.holdBall();
@@ -173,22 +182,22 @@ export class Match {
   /** Starts to wind up for a power shot. */
   wind(side: Side, at = this.t) {
     const p = this.players[side];
-    if (p.winding || (p.swing && this.t < p.swing.until)) return;
+    if (p.winding || p.dizzy || (p.swing && this.t < p.swing.until)) return;
     p.winding = true; p.windAt = at; p.charge = 0;
   }
   unwind(side: Side) { const p = this.players[side]; p.winding = false; p.charge = p.twirl = 0; }
 
   /** The thumb is drawing a bend: the body turns with it. In whole turns, + to the right. */
-  twirl(side: Side, turn: number) { const p = this.players[side]; if (this.phase === 'rally' && !(p.swing && this.t < p.swing.until)) p.twirl = Math.sign(turn) * clamp((Math.abs(turn) - 0.11) / 0.89); }
+  twirl(side: Side, turn: number) { const p = this.players[side]; if (this.phase === 'rally' && !p.dizzy && !(p.swing && this.t < p.swing.until)) p.twirl = Math.sign(turn) * clamp((Math.abs(turn) - 0.11) / 0.89); }
 
   /** Would this stroke come too early to touch the ball, or is the ball still flying to the other side? Then there is time to see what else becomes of it. */
   early(side: Side, stroke: Stroke, at = this.t): boolean {
-    const sw = this.players[side].swing; if (this.phase !== 'rally' || (sw && this.t < sw.until)) return false;
+    const { swing: sw, dizzy } = this.players[side]; if (this.phase !== 'rally' || dizzy || (sw && this.t < sw.until)) return false;
     if (this.receiver !== side) return this.goneT < 0; const late = this.late(side, stroke, at); return late !== null && late < -1;
   }
   /** How far off this stroke would be, in parts of what still touches the ball: beyond -1 too early, beyond 1 too late. Null: there is nothing to hit. */
   late(side: Side, stroke: Stroke, at = this.t): number | null {
-    const p = this.players[side], inc = this.receiver === side ? this.incoming[side] : null; if (!inc || (p.swing && this.t < p.swing.until)) return null;
+    const p = this.players[side], inc = this.receiver === side ? this.incoming[side] : null; if (!inc || p.dizzy || (p.swing && this.t < p.swing.until)) return null;
     return (at + LEAD - p.help.lag - inc.t) / windows(stroke, inc.stretch, p.help.ease).ok;
   }
 
@@ -208,8 +217,8 @@ export class Match {
     const p = this.players[side];
     p.winding = false; p.twirl = 0;
     if (this.phase === 'serve' && side === this.server) return this.serveSwing(p, stroke, at);
-    if (p.swing && this.t < p.swing.until) { p.charge = 0; return false; }
-    const inc = this.phase === 'rally' && this.receiver === side ? this.incoming[side] : null;
+    if (p.dizzy || (p.swing && this.t < p.swing.until)) { p.charge = 0; return false; }
+    const inc = this.phase === 'rally' && this.receiver === side ? this.incoming[side] : null, show = isStyle(stroke.kind) ? { shot: stroke.kind, way: stroke.aim < 0 ? -1 : 1 } as const : null;
     // The snake needs the low ball. With any other one an S is an ordinary curve.
     if (stroke.kind === 'snake' && !inc?.low) stroke = swipe({ aim: stroke.aim * 0.35, pace: 0.45, curve: stroke.aim * 0.85 });
     const charged = stroke.charge >= HOLD.counts;
@@ -222,6 +231,8 @@ export class Match {
     const shot = meet ? planShot(stroke, meet, inc!.x).kind : isStyle(stroke.kind) ? stroke.kind : stroke.kind === 'tap' ? 'block' : charged ? 'power' : stroke.up ? 'drive' : 'chop';
     p.swing = { at, contact, until: contact + (charged ? 0.5 : isStyle(shot) ? 0.42 : 0.28), stroke, w, e, shot, done: false, miss, from: null, meet: null, hitAt: 0 };
     p.charge = 0;
+    // Showing off has its price: with an ordinary swipe there may be time for another one, but not after a whole turn.
+    if (show && inc && miss === 'early') { p.dizzy = true; this.dazed = show; this.findHead(); }
     this.emit({ type: 'swing', side, shot, charge: stroke.charge });
     return true;
   }
@@ -263,6 +274,7 @@ export class Match {
       for (const p of this.players) this.stepSwing(p);
       const touch = stepBall(this.ball, this.elsewhere ? STEP * this.away : STEP);
       if (touch) this.touched(touch);
+      if (this.phase === 'rally' && this.head && this.t >= this.head.t) this.bonk();
       if (this.phase === 'rally') this.expect();
     }
     if (this.phase === 'point' && this.t >= this.pointT + this.rest) this.nextServe();
@@ -285,6 +297,7 @@ export class Match {
       x += clamp(best - x, -sideways(h), sideways(h));
       z += clamp(inc.z + BODY.front - z, -h * 0.8, inc.falls || inc.low ? Math.max(0.7, h) : h * 0.4); // a high ball leaves time to walk back under it
     }
+    if (this.head && this.receiver === p.side) { x = this.head.x; z = this.head.z + HEAD.front; } // staggers right into its way
     x = clamp(x, -COURT.x, COURT.x); z = clamp(z, COURT.zNear, inc?.low ? COURT.zDeep : COURT.zFar);
     // A ball that stays short: whoever steps in also leans in over the table. The feet's help does half of it by itself.
     const lean = inc && !p.swing?.done ? Math.min(clamp(COURT.zNear - BODY.front - inc.z, 0, BODY.over), p.wantZ <= LEAN_IN || p.help.feet > 0.7 ? BODY.over : p.help.feet > 0 ? BODY.over / 2 : 0) * span(p.z, COURT.zNear + 0.4, COURT.zNear + 0.1) : p.swing && this.t < p.swing.until ? p.over : 0;
@@ -313,7 +326,7 @@ export class Match {
     const f = facing(p.side), bx = this.ball.x * f, bz = this.ball.z * f;
     const away = Math.max(Math.abs(bx - p.x) - BODY.reach, Math.abs(bz - (p.z - BODY.front)) - BODY.lunge - (bz < p.z - BODY.front ? p.over : 0));
     const miss = sw.miss ?? (away > 0.14 || !this.bounced || this.ball.y < (inc.low ? 0.07 : 0.3) ? 'reach' : null);
-    if (miss) { sw.miss = miss; this.emit({ type: 'whiff', side: p.side, why: miss }); return; }
+    if (miss) { sw.miss = miss; this.emit({ type: 'whiff', side: p.side, why: miss, ...(p.dizzy && this.dazed ? { dizzy: this.dazed } : {}) }); return; }
     sw.from = this.own(p.side, this.ball);
     sw.meet = this.meeting(p, bx, this.ball.y, bz);
     sw.hitAt = this.t;
@@ -323,6 +336,23 @@ export class Match {
     this.emit({ type: 'hit', side: p.side, shot: r.plan.kind, grade: r.grade, e: sw.e, x: sw.from.x * f, y: sw.from.y, z: sw.from.z * f, speed: Math.sqrt(r.vx ** 2 + r.vz ** 2), top: r.top, bend: r.side, charge: sw.stroke.charge, stretch: sw.meet.stretch, rally: this.rally });
     sw.shot = r.plan.kind;
     this.after(p.side, r.plan.kind, { top: r.top, side: r.side });
+  }
+
+  private dazed: { shot: Style; way: 1 | -1 } | null = null;
+  /** Where the ball comes past at the height of a head, behind the table and before it touches anything again. */
+  private findHead() {
+    this.head = null; const r = this.receiver; if (r === null || !this.path || !this.players[r].dizzy || this.far(r)) return;
+    const { samples, touches } = this.path, f = facing(r), n = touches.findIndex(t => t.touch.kind === 'table' && t.touch.side === r); if (n < 0) return;
+    for (let i = touches[n]!.i + 2; i < (touches[n + 1]?.i ?? samples.length); i++) { const s = samples[i]!; if (s.t > this.t + 0.05 && s.z * f >= COURT.zNear - HEAD.front && s.y >= HEAD.low && s.y <= HEAD.high) { this.head = { t: s.t, x: s.x * f, z: s.z * f }; return; } }
+  }
+  private bonk() {
+    const r = this.receiver!, p = this.players[r], f = facing(r), b = this.ball; this.head = null; if (Math.abs(b.x * f - p.x) > HEAD.near || Math.abs(b.z * f - (p.z - HEAD.front)) > HEAD.near) return; // it flies past
+    this.bounceOff(r); this.point(other(r), 'bonk');
+  }
+  /** Up in the air and a little back to the table, slowly enough for everybody to see it. */
+  private bounceOff(side: Side) {
+    const b = this.ball, p = this.players[side], f = facing(side), speed = Math.sqrt(b.vx ** 2 + b.vz ** 2); this.emit({ type: 'bonk', side, x: b.x, y: b.y, z: b.z, speed });
+    Object.assign(b, { vx: clamp(b.x - p.x * f, -0.3, 0.3) * 1.6, vy: 2.7, vz: -0.55 * f, top: 0, side: 0 });
   }
 
   /** Launches from sw.from into `ball` (world frame). */
@@ -345,10 +375,10 @@ export class Match {
   private after(side: Side, shot: ShotKind, spin: { top: number; side: number }) {
     this.hitter = side; this.lastShot = shot; this.hitT = this.t; this.bounced = this.hops = 0; this.goneT = -1; this.touchedNet = false;
     this.feel(spin.top, spin.side);
-    this.incoming = [null, null]; this.players[side].twirl = 0; this.players[other(side)].low = false;
+    this.incoming = [null, null]; this.players[side].twirl = 0; this.players[other(side)].low = false; this.players[0].dizzy = this.players[1].dizzy = false;
     this.look();
   }
-  private look() { this.locked = this.deep = -1; this.path = flight(this.ball, this.t); this.pathServe = this.serving && !this.servedOwn; this.expect(); }
+  private look() { this.locked = this.deep = -1; this.path = flight(this.ball, this.t); this.pathServe = this.serving && !this.servedOwn; this.findHead(); this.expect(); }
   /** The path starts with a serve, so the server's own half comes first on it. */
   private pathServe = false;
 
@@ -523,7 +553,7 @@ export class Match {
   // ---- what the other phone says -----------------------------------------------------------------------------------
 
   /** Everything here is in the frame of the player who says it, just as they see it. `from`: who that is, when both are far away. */
-  hears(m: { k: 'toss' | 'catch' | 'let' } | { k: 'pose'; x: number; z: number; charge: number; turn?: number; low?: boolean } | { k: 'hit'; ball: Ball; shot: ShotKind; grade: Grade; charge: number; stretch: number; rally: number; more: boolean } | { k: 'miss'; why: 'early' | 'late' | 'reach' } | { k: 'point'; mine: boolean; why: PointWhy }, from: Side | null = this.remote === 'both' ? null : this.remote) {
+  hears(m: { k: 'toss' | 'catch' | 'let' } | { k: 'pose'; x: number; z: number; charge: number; turn?: number; low?: boolean } | { k: 'hit'; ball: Ball; shot: ShotKind; grade: Grade; charge: number; stretch: number; rally: number; more: boolean } | { k: 'miss'; why: 'early' | 'late' | 'reach'; shot?: Style; way?: 1 | -1 } | { k: 'point'; mine: boolean; why: PointWhy }, from: Side | null = this.remote === 'both' ? null : this.remote) {
     const side = from; if (side === null || !this.far(side) || this.phase === 'over') return;
     const p = this.players[side], f = facing(side), shown = (contact: number, o: Partial<Swing>): Swing => ({ at: contact - LEAD, contact, until: contact + 0.3, stroke: { kind: 'swipe', aim: 0, up: true, pace: 0.5, curve: 0, charge: 0 }, w: { perfect: 0, good: 0, ok: 0 }, e: 0, shot: 'drive', done: true, miss: null, from: null, meet: null, hitAt: contact, ...o });
     // Their pause between the points can be over a moment before ours.
@@ -535,8 +565,15 @@ export class Match {
       case 'toss': if (this.phase === 'serve' && this.server === side) { this.tossT = this.t; this.emit({ type: 'toss', side }); } break;
       case 'catch': if (this.phase === 'serve') { this.tossT = null; this.emit({ type: 'catch', side }); } break;
       case 'let': if (this.phase === 'rally') this.let(); break;
-      case 'miss': p.swing = shown(this.t, { miss: m.why, done: false }); this.emit({ type: 'whiff', side, why: m.why }); break;
-      case 'point': if (this.phase === 'rally' || this.phase === 'serve') this.point(m.mine ? side : other(side), m.why); break;
+      case 'miss': {
+        const show = m.shot ? { shot: m.shot, way: m.way ?? 1 } as const : null; p.dizzy = !!show; p.twirl = 0;
+        p.swing = shown(this.t, { miss: m.why, done: false, ...(show ? { shot: show.shot, stroke: flourish(show.shot, show.way), until: this.t + 0.42 } : {}) }); this.emit({ type: 'whiff', side, why: m.why, ...(show ? { dizzy: show } : {}) }); break;
+      }
+      case 'point': {
+        if (this.phase !== 'rally' && this.phase !== 'serve') break;
+        if (m.why === 'bonk' && !m.mine) { Object.assign(this.ball, { x: p.x * f, y: clamp(this.ball.y, HEAD.low, HEAD.high), z: (p.z - HEAD.front) * f }); this.bounceOff(side); }
+        this.point(m.mine ? side : other(side), m.why); break;
+      }
       case 'hit': {
         const b = m.ball, w = this.ball, serve = m.shot === 'serve'; if (m.more && (this.hitter !== side || this.phase !== 'rally' || this.bounced)) return;
         Object.assign(w, { x: b.x * f, y: b.y, z: b.z * f, vx: b.vx * f, vy: b.vy, vz: b.vz * f, top: b.top, side: b.side });
@@ -560,7 +597,7 @@ export class Match {
     // A swing that was too late anyway, and now the ball is dead before the racket gets there: they still want to know.
     const loser = other(winner), late = this.players[loser].swing; if (late?.miss && !late.done && this.t < late.contact && !this.far(loser)) { late.done = true; this.emit({ type: 'whiff', side: loser, why: late.miss }); }
     this.phase = 'point'; this.pointT = this.t; this.incoming = [null, null]; this.path = null;
-    for (const p of this.players) { p.winding = p.low = false; p.charge = p.twirl = 0; }
+    for (const p of this.players) { p.winding = p.low = p.dizzy = false; p.charge = p.twirl = 0; } this.head = null;
     this.score[winner]++;
     this.emit({ type: 'point', winner, why, rally: this.rally, by: winner === this.hitter ? this.lastShot : null, score: [this.score[0], this.score[1]] });
     const a = this.score[winner], b = this.score[other(winner)];
@@ -574,7 +611,7 @@ export class Match {
     if (this.onlyServer !== null) this.server = this.onlyServer;
     else if (!this.replay && (tight || sum % 2 === 0)) this.server = other(this.server);
     this.replay = false; this.phase = 'serve'; this.hitter = null; this.goneT = -1; this.tossT = null; this.queued = null; this.serving = false; this.rally = 0; this.readyT = this.t + 0.35;
-    for (const p of this.players) p.swing = null;
+    for (const p of this.players) { p.swing = null; p.dizzy = false; } this.head = null;
     this.holdBall();
     this.emit({ type: 'ready', server: this.server });
   }

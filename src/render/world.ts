@@ -126,6 +126,10 @@ export class World {
         break;
       }
       case 'whiff': { const p = m.players[e.side], f = facing(e.side); fx.whoosh((p.x + 0.3) * f, 1, (p.z - 0.4) * f); this.cast[e.side]?.feel('shock', 0.8); if (e.side === this.you) this.cue.flash('miss'); break; }
+      case 'bonk': {
+        const l = this.cast[e.side], w = this.cast[other(e.side)]; l?.play('bonk', 1.75); l?.feel('sad', 2.4); w?.play('laugh', 1.7); w?.feel('happy', 1.8); ball.cut(); ball.burn(0); ball.fancy = this.hot = 0; stage.bump(0.4);
+        fx.ring(e.x, e.y, e.z, 0.5, 0.26, '#fff4c2', { thick: 0.24, power: 0.9 }); fx.sparks(e.x, e.y, e.z, 12, 2.3, '#ffe14d', 1); fx.sparks(e.x, e.y, e.z, 6, 1.4, '#ffffff'); this.cheer(0.5); break;
+      }
       case 'bounce': fx.bounce(e.x, e.z, e.speed, this.hot > 0.5 ? SPIN.smash : C); ball.bounce(e.speed); break;
       case 'floor': fx.ring(e.x, 0.01, e.z, 0.24, 0.28, '#ffffff', { power: 0.45 }); ball.bounce(e.speed); break;
       case 'net': this.table!.shake(e.x, clamp(e.speed / 8), Math.sign(m.ball.vz) || 1); fx.sparks(e.x, e.y, 0, 4, 0.9, '#ffffff'); break;
@@ -140,6 +144,7 @@ export class World {
           this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.cheer(0.9); if (e.by === 'smash') stage.bump(0.6);
           const s = this.scenes[1]; fx.sparks(-s.x, 1.35, -s.z, 14, 2.4, '#ffe14d', 1); fx.confetti(-s.x, 1.1, -s.z, 26, 0.8); break;
         }
+        if (e.why === 'bonk') { this.arena.score(e.score[0], e.score[1]); break; } // they have enough to do already
         const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
         // Whoever already dances goes on: online the ball can be dead for a moment before the other phone says so.
         if (!w?.busy) this.joy(e.winner, big || w?.look.dance ? 1.7 : 1.3, big); w?.feel('happy', 1.7); if (!l?.busy) l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
@@ -165,7 +170,7 @@ export class World {
       if (side === 1) this.leave(who, m, t);
       const p = m.players[side], q = facing(side), s = this.scenes[side];
       s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
-      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.twirl = p.twirl; s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.twirl = p.twirl; s.dizzy = p.dizzy && !(p.swing && t < p.swing.contact + 0.24); s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
       if (side === 0) this.fitting?.step(d, s, who.hand); else who.root.visible = !this.alone;
       who.view.z = side ? 0.56 : -0.56; who.size = lerp(SMALL, 1, this.stage.shot.k);
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
@@ -258,6 +263,8 @@ export class World {
   /** Resolves when stickers can be drawn without the game standing still. */
   readyToDraw(look: Look): Promise<unknown> { return this.warmed ??= this.atelier().warm(look, JSON.stringify(look)); }
   /** A sticker or a move of this character, for the page. Drawn when it is first needed. */
+  /** Its racket alone. */
+  racket(look: Look): string { const id = 'racket ' + JSON.stringify(look.racket); let u = this.made.get(id); if (!u) this.made.set(id, u = this.atelier().racket(look.racket)); return u; }
   sticker(look: Look, n: number | string, pose: Pose): string { const who = JSON.stringify(look), id = n + who; let u = this.made.get(id); if (!u) { if (this.made.size > 120) this.made.clear(); u = this.atelier().draw(look, who, pose); this.made.set(id, u); } return u; }
   hasSticker(look: Look, n: number | string) { return this.made.has(n + JSON.stringify(look)); }
 
@@ -289,4 +296,4 @@ function spotlight(snake = false) {
   }` }));
   m.renderOrder = 6; return m;
 }
-const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null });
+const blank = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, dizzy: false, serve: null });

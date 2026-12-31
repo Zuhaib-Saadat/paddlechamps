@@ -71,10 +71,12 @@ Spin is the paper-scissors-stone of the game: a block fails against backspin, a 
 
 | Thumb | Shot | When | What it does |
 |---|---|---|---|
-| Draw a circle, either way round. Set off when the ring appears, be round when it closes | **Turnaround**: a full spin of the body into the hit | with enough time and a good stand; stretching for the ball spoils it more than usual | goes to the side of the turn, close to the edge, and bends that way |
-| Step back into the purple circle, let the ball drop, draw an S as the purple ring closes | **Snake**: hit under the height of the table | a slow or high ball that drops far enough back: most balls of the first four opponents, about every fifth of the last two | slow and with the heaviest sidespin there is: jumps about 1.2 m aside when it lands |
+| Draw a circle, either way round. Set off when the ring appears, be round when it closes | **Around the world** (`turnaround` in the code): a full spin of the body into the hit | with enough time and a good stand; stretching for the ball spoils it more than usual | goes to the side of the turn, close to the edge, and bends that way |
+| Step back into the purple circle, let the ball drop, draw an S as the purple ring closes | **Snake**: hit under the height of the table | a slow or high ball that drops far enough back: most balls of the first four opponents, about every fifth of the last two | slow and with the heaviest sidespin there is: jumps aside when it lands |
 
 - **An ordinary swipe is never held up for this.** A swipe that comes in time for the ball is a shot at that very moment. Only one that would have been too early is watched: if it becomes a circle or an S it is judged when the shape is complete, if not it was too early. An S at a ball in the usual place is an ordinary curve.
+- **Hard to get back, not hopeless** (since the eleventh feedback; before that both bent out of everybody's reach). `npm run balance:style` tells how many of them come back: a shot around the world from 36% with Gramps to about 95% with the last four opponents, a snake from 75% to 98%, and nine out of ten from a person who has warmed up. Most of what comes back in the beginning is weak and high.
+- **Much too early hurts.** A circle or an S that ends before the ball is there makes dizzy: the player staggers and cannot swing again, and the ball bounces off their head (`bonk`). The point is gone, with stars, a bump and a laughing opponent. An ordinary swipe that comes too early may still be followed by another one, as before. Too late misses anyway.
 - What is drawn is judged by how its direction turns, not by its size or where it is (`src/input/shape.ts`). The body turns along with the thumb.
 - **The purple circle** shows itself for high balls and when somebody runs back by themselves, so the floor stays calm. Whoever wants to stand there has chosen the later moment, and the ring moves over there. As soon as the usual moment would be fixed, the choice is fixed as well.
 
@@ -87,7 +89,7 @@ Spin is the paper-scissors-stone of the game: a block fails against backspin, a 
 | Early / late | ±170 ms | ±200 ms | ±115 ms | early dives and is pulled across the body, late floats up and slides outwards |
 | Beyond | | | | a miss |
 
-A turnaround and a snake need a tenth more exactness than a normal shot, and the moment that counts is the end of the drawing. The table shows the bare numbers. *Relaxed* widens them by 35%, *Normal* by 8%, *Pro* narrows them by 18%.
+A shot around the world and a snake need a tenth more exactness than a normal shot, and the moment that counts is the end of the drawing. The table shows the bare numbers. *Relaxed* widens them by 35%, *Normal* by 8%, *Pro* narrows them by 18%.
 
 - **The ring can be trusted.** From a third of a second before contact its moment is fixed, whatever the feet still do.
 - **No dice.** The same swipe at the same moment always gives the same ball. A mistake to the middle stays in but sits up for a smash; the same mistake to a corner goes out. So the risk is the player's own choice.
@@ -148,7 +150,7 @@ One ball, one opponent after the other, one number to beat: your own. There are 
 |---|---|
 | Return: perfect / good / early or late | 20 / 12 / 8 |
 | into a corner / full power / smash | +10 / +10 / +20 |
-| turnaround / snake | +30 / +45. In simulated runs people who try one with every possible ball get about as many points a minute as those who never do |
+| around the world / snake | +30 / +45. In simulated runs people who try one with every possible ball get about as many points a minute as those who never do |
 | Opponent beaten | 100, and 25 more for each one before; +50 with a smash |
 | Streak of 5, 10, 20, 30, 50, 75, 100, then every 50 | 0, 100, 250, 500, 1,000, 2,000, 3,000 (not multiplied) |
 
@@ -195,36 +197,44 @@ On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 
 A badge on the title page leads to it. What counts is in `src/profile.ts`, what there is to wear in `src/wardrobe.ts`; both know no browser. It counts in the endless rally, on the tour and against friends, not in the lessons.
 
-| | XP (level) | Style points (locker) |
-|---|---|---|
-| Ball that lands | 1 | |
-| Point won, opponent beaten | 5 | |
-| Match finished / won | 8 / 15 more | |
-| Turnaround / snake that lands | 5 / 8 | 10 / 15, and 5 more if it does not come back |
-| Goal of the day: easy / medium / hard | 40 / 70 / 100 | 20 / 35 / 50 |
-| New level | | 40 |
+| | XP (level) | Coins | Style points |
+|---|---|---|---|
+| Ball that lands | 1 | | |
+| Point won, opponent beaten | 5 | 1 | |
+| Match finished / won | 8 / 15 | – / 5 | |
+| Good / perfect shot for show that lands | 2 | | 1 / 2 |
+| Goal of the day: easy / medium / hard | 40 / 70 / 100 | 20 / 35 / 50 | |
+| New level | | 40 | |
 
-- **Shots for show wear out.** Each of the two pays in full five times a day, then half ten times, then a fifth. The very same trick twice in a row pays half; the other direction is another trick.
+- **Style points come from shots for show and from nothing else.** From the 5th of them in one match or run on all of them count twice, from the 10th three times, from the 15th four times, from the 20th five times (the owner's idea, in its gentler version). What the earlier ones lack comes with the shot that reaches the step. After the 20th every further one counts once, or a run that never ends would pay more by the minute than anything else.
+- **Two ways to pay.** Nearly everything costs coins or half as many style points, whichever somebody has. Showpieces cost style points only (dragon, ice and neon racket, fairy wings, tiara, all-star shirt, strongman), so they show what somebody can do. Coins cannot be bought with money.
+- **From before there were coins** (31 December 2026): all points have become coins, one for one, and a tenth of them came on top as style points. In the saved game the coins therefore stand in the old field `me.style` and the style points in `points`.
 - **Levels.** The first takes 200 XP, each further one 40 more, from level 50 on every one the same. Ten things come only with a level (3, 5, 8, 12, 16, 20, 25, 30, 40, 50).
 - **Three goals a day**, one of each kind, new at midnight and the same for everybody. All of them can be reached alone. One a day may be swapped. Never two of the same sort on one day.
-- **The locker** has 16 parts from the hair to the dance after a win. Whatever is free or owned is worn with a tap; everything else can be tried on first. All of it together costs 18,700. Skin, hair, eyes and the usual colours are free, rackets won on the tour stay the player's own. Friends see the outfit and the level in the lobby and in the match, and the stickers wear it too.
-- **Told at the right moment.** Style points stand at the shot itself ("+10 style"). Goals and levels wait until the ball rests; in the endless rally, where it never does, they take the line of the record. The card at the end adds everything up.
+- **Boy or girl** is the first choice in the locker. It changes the build a little (narrower shoulders and waist) and, if they still are the usual ones, hair, eyes and what is worn on the legs. All clothes are there for both. Under every skirt there are shorts.
+- **The locker** has 19 parts from the hair to the dance after a win. Whatever is free or owned is worn with a tap; everything else can be tried on first. All of it together costs 35,200 coins and 5,700 style points. Skin, hair, eyes and the usual colours are free, rackets won on the tour stay the player's own. Friends see the outfit and the level in the lobby and in the match, and the stickers wear it too.
+- **Everybody sees the same two people.** A colour that somebody has chosen is seen on all phones. If both wear the usual orange, the one who came later plays in purple, also on their own phone (`later` in `src/wardrobe.ts`).
+- **Rackets** are modelled, not printed: a paddle with plies, sponge, rubber and a wound handle, and on it whatever stands out (`src/render/bat.ts`). The pictures in the locker are taken of the model itself.
+- **Told at the right moment.** Style points stand at the shot itself ("+1 style, 2 more for ×2"). Goals and levels wait until the ball rests; in the endless rally, where it never does, they take the line of the record. The card at the end adds everything up.
 - **Fair.** Nothing in the locker makes anybody play better, and nothing hides anything: the ball keeps the colour of its spin. No real money, no countdowns, no streaks of days that can be lost, no reminders.
 - **Where it is kept:** on the phone, like everything else. The browser is asked not to throw it away, and a backup code in the settings takes it to another phone. Whoever played before there were levels began with a head start, at most level 5.
 
-How long it takes, with 20 minutes a day (`npm run balance:xp`, simulated people who land 3 to 13 turnarounds and 1 to 6 snakes a day):
+How long it takes, with 20 minutes a day (`npm run balance:xp`, simulated people who land 3 to 18 shots around the world and 1 to 8 snakes a day):
 
-| | Level after a day / week / month / two months | Style points after a week / month / two months |
-|---|---|---|
-| First day | 3 / 13 / 30 / 43 | 1,300 / 4,700 / 8,500 |
-| Warmed up | 4 / 14 / 32 / 46 | 2,000 / 7,800 / 14,400 |
-| Good | 4 / 16 / 37 / 54 | 2,400 / 9,200 / 17,800 |
+| | Level after a day / week / month / two months | Coins after a week / month / two months | Style points after a week / month / two months |
+|---|---|---|---|
+| First day | 4 / 12 / 29 / 43 | 1,300 / 5,000 / 9,100 | 30 / 190 / 360 |
+| Warmed up | 4 / 13 / 31 / 45 | 1,500 / 5,700 / 10,600 | 180 / 780 / 1,570 |
+| Good | 4 / 15 / 34 / 50 | 1,500 / 5,500 / 10,500 | 360 / 1,650 / 3,300 |
+| Expert | 5 / 16 / 37 / 54 | 1,400 / 5,300 / 9,800 | 1,060 / 5,000 / 10,200 |
 
-Four times as many shots for show bring about one and a half times the points. XP per minute is about the same in the endless rally and on the tour, so nobody has to play what they like less.
+XP per minute is about the same in the endless rally and on the tour, so nobody has to play what they like less.
 
 ## 10. Look, sound, feel
 
 - Rounded, soft, bright; no dark outlines (that is Whabbam!'s look). The sport's own things are the design: table blue with white lines, orange ball, red and black rubber, and the umpire's flip-card scoreboard for all numbers.
+- Every move is a row of key poses (`src/render/moves.ts`) with squash, stretch and follow-through. Arms have elbows, are never longer than 58 cm except in the moment of a hit, and go around the head, never through it.
+- Only the big shapes of a figure throw a shadow (`lean` in `shape.ts`): that saves a third of all triangles.
 - Characters with big heads, bendy arms and faces that react. They get ready, wind up, stretch, celebrate and sulk. The racket leaves a streak in the colour of the spin. Shots on the run become a lunge; a late dash or a ball far away becomes a dive with a landing. That is only for the eye: reach and timing come from the rules. Arms may stretch, legs never do.
 - At the table the players are drawn at 87% of their size in the menus, or they would look like giants next to the wide table. It is only for the eye: reach and speed stay the same. An experiment of 2026-12-30; if it does not feel right, the owner wants the narrower table and closer view of commit c1a1304 back.
 - Six arenas: village hall, forest deck, rooftop disco, pier beach, the Ponger Dome, and Orbit Station with the Earth under its floor windows. Hall, forest and beach also exist in the evening. In the endless rally the next one is built while the ball is not in play, so changing over costs no time. The audience follows the ball with its heads.
@@ -242,7 +252,7 @@ src/render  three.js: arenas, characters, ball, effects, camera
 src/audio   sounds and music, made in code
 src/app     React: menus, score, settings, tutorial. Never touches the 3D scene directly
 src/net     what two phones would tell each other, and a match that runs on it
-src/profile.ts, src/wardrobe.ts   levels, goals and points; what there is to wear, and an outfit as a short code
+src/profile.ts, src/wardrobe.ts   levels, goals, coins and style points; what there is to wear, and an outfit as a short code
 ```
 
 `core` reports events (`hit`, `bounce`, `point`...). Graphics, sound, vibration, tutorial and network all listen to the same ones.

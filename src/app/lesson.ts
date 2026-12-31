@@ -49,10 +49,10 @@ export const STEPS: Step[] = [
 
 /** Shots for show, for whoever knows the basics. */
 export const FLAIR: Step[] = [
-  { title: 'Turnaround', text: 'Draw a circle with your thumb, either way round. Start when the ring appears and finish as it closes.', keys: 'Drag a circle with the mouse, either way round. Start when the ring appears and finish as it closes.', show: 'circle', need: 3, style: easy, server: 1, counts: e => mine(e) && e.shot === 'turnaround' && ok(e.grade),
-    flair: { plain: 'Start earlier, as soon as the ring appears, and draw the whole circle.', early: 'A little later: the circle has to be finished just as the ring closes.', late: 'A little earlier: start as soon as the ring appears.' } },
+  { title: 'Around the world', text: 'Draw a circle with your thumb, either way round. Start when the ring appears and finish as it closes.', keys: 'Drag a circle with the mouse, either way round. Start when the ring appears and finish as it closes.', show: 'circle', need: 3, style: easy, server: 1, counts: e => mine(e) && e.shot === 'turnaround' && ok(e.grade),
+    flair: { plain: 'Start earlier, as soon as the ring appears, and draw the whole circle.', early: 'Bonk! Finish the circle just as the ring closes, not before.', late: 'A little earlier: start as soon as the ring appears.' } },
   { title: 'Snake', text: 'Slow ball! Step back into the purple circle, let the ball drop, then draw an S as the ring closes.', show: 'snake', need: 2, style: coach({ chop: 1 }, 0.74, 0.6), server: 1, counts: e => mine(e) && e.shot === 'snake' && ok(e.grade),
-    flair: { plain: 'Draw an S: one bend, then the other way.', high: 'Further back! Only when the ring turns purple the ball is low enough.', early: 'Let the ball drop. Finish the S just as the ring closes.', late: 'Start the S a little earlier.' } },
+    flair: { plain: 'Draw an S: one bend, then the other way.', high: 'Further back! Only when the ring turns purple the ball is low enough.', early: 'Bonk! Let the ball drop, and finish the S just as the ring closes.', late: 'Start the S a little earlier.' } },
 ];
 
 /** Follows the pupil through the steps. */

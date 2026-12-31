@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Brain, type Player } from '../src/core/brain.ts';
-import { STEP, type Side } from '../src/core/constants.ts';
+import { LEAD, STEP, type Side } from '../src/core/constants.ts';
 import { FEET } from '../src/core/help.ts';
 import { Rng } from '../src/core/math.ts';
 import { Match } from '../src/core/match.ts';
-import { isStyle, type Style } from '../src/core/shots.ts';
+import { flourish, isStyle, type Style } from '../src/core/shots.ts';
 import { Duel, TO, isOver, serverAt } from '../src/net/duel.ts';
 import { loop, type Link } from '../src/net/link.ts';
 import { VERSION, read } from '../src/net/online.ts';
@@ -22,6 +22,8 @@ class Phone {
   /** Style shots: hit here, seen here, and how often the other one had been seen turning, or waiting for the low ball, before theirs arrived. */
   mine: Style[] = []; theirs: { shot: Style; ready: boolean }[] = [];
   duel: Duel; m: Match | null = null; brain: { step(): void } | null = null; over: [number, number][] = []; points: string[] = []; gaps: number[] = []; starts: { n: number; score: string; server: Side }[] = []; holds: string[] = [];
+  /** Balls on a head: mine and theirs. rash: how often in a second somebody tries a style shot much too early. */
+  bonks: Side[] = []; rash = 0;
   private warned = -9;
   /** When they are ready again, or null while nothing is needed. */
   back: number | null = null; paused = false; done = false;
@@ -43,19 +45,19 @@ class Phone {
     if (this.back !== null && t >= this.back) { this.back = null; this.paused = false; d.ready(); }
   }
   step() {
-    if (!this.duel.playing) return; const m = this.m!, them = m.players[1]; if (them.low || Math.abs(them.twirl) > 0.3) this.warned = m.t; this.duel.step(); this.brain!.step(); m.step();
-    for (const e of m.drain()) { this.duel.on(e); if (e.type === 'hit' && isStyle(e.shot)) { if (e.side) this.theirs.push({ shot: e.shot, ready: m.t - this.warned < 1 }); else this.mine.push(e.shot); } if (e.type === 'toss') this.tossAt[e.side] = m.t; if (e.type === 'hit' && e.shot === 'serve') (e.side ? this.seen : this.sent).push(m.t - this.tossAt[e.side]!); if (e.type === 'point') this.points.push(e.score.join()); if (e.type === 'over') { this.done = true; this.over.push([...e.score]); } }
+    if (!this.duel.playing) return; const m = this.m!, them = m.players[1]; if (them.low || Math.abs(them.twirl) > 0.3) this.warned = m.t; this.duel.step(); this.brain!.step(); const inc = m.incoming[0]; if (this.rash && inc && m.receiver === 0 && m.t < inc.t - LEAD - 0.25 && this.r.next() < this.rash * STEP) m.swing(0, flourish(this.r.next() < 0.5 ? 'snake' : 'turnaround', this.r.next() < 0.5 ? 1 : -1), m.t); m.step();
+    for (const e of m.drain()) { this.duel.on(e); if (e.type === 'bonk') this.bonks.push(e.side); if (e.type === 'hit' && isStyle(e.shot)) { if (e.side) this.theirs.push({ shot: e.shot, ready: m.t - this.warned < 1 }); else this.mine.push(e.shot); } if (e.type === 'toss') this.tossAt[e.side] = m.t; if (e.type === 'hit' && e.shot === 'serve') (e.side ? this.seen : this.sent).push(m.t - this.tossAt[e.side]!); if (e.type === 'point') this.points.push(e.score.join()); if (e.type === 'over') { this.done = true; this.over.push([...e.score]); } }
   }
 }
 /** A direct way that loses packets and lets them overtake each other. It opens after a while and may close again. mute: from when to when nothing comes through, although it is open. */
 interface Air { delay: number; jitter: number; loss: number; open: number; shut?: number; mute?: [number, number] }
 /** cuts: how often the long way breaks. gaps: when exactly, and for how long. */
-interface Trouble { delay: number; jitter: number; seed: number; loss?: number; pauses?: number; cuts?: number; gaps?: [number, number][]; most?: number; air?: Air; /** Both play style shots whenever they can. */ show?: boolean; until?: (a: Phone, b: Phone, t: number) => boolean }
-function play({ delay, jitter, seed, loss = 0, pauses = 0, cuts = 0, gaps = [], most = 1500, air, show, until }: Trouble) {
+interface Trouble { delay: number; jitter: number; seed: number; loss?: number; pauses?: number; cuts?: number; gaps?: [number, number][]; most?: number; air?: Air; /** Both play style shots whenever they can. */ show?: boolean; rash?: number; until?: (a: Phone, b: Phone, t: number) => boolean }
+function play({ delay, jitter, seed, loss = 0, pauses = 0, cuts = 0, gaps = [], most = 1500, air, show, rash = 0, until }: Trouble) {
   const r = new Rng(seed), line = loop({ delay, jitter, loss, random: () => r.next() }), sky: { due: number; to: number; text: string }[] = [], hosts: (FastHost | null)[] = [null, null]; let t = 0, joinAt = 0.1, g = 0;
   const up = () => !!air && t > air.open && !(air.shut && t > air.shut), mute = () => !!air?.mute && t > air.mute[0] && t < air.mute[1];
   const fast = (i: number) => (_lead: boolean, host: FastHost): Fast => { hosts[i] = host; return { get open() { return up(); }, relay: false, send(text) { if (up() && !mute() && r.next() >= air!.loss) sky.push({ due: t + air!.delay + r.next() * air!.jitter, to: 1 - i, text }); }, signal() {}, tick() {}, again() {}, close() {} }; };
-  const wires = [line.a, line.b].map((l, i) => new Wire(l, () => t, air ? fast(i) : null)), a = new Phone(wires[0]!, () => t, seed + 1, show), b = new Phone(wires[1]!, () => t, seed + 2, show), both = [a, b];
+  const wires = [line.a, line.b].map((l, i) => new Wire(l, () => t, air ? fast(i) : null)), a = new Phone(wires[0]!, () => t, seed + 1, show), b = new Phone(wires[1]!, () => t, seed + 2, show), both = [a, b]; a.rash = b.rash = rash;
   wires.forEach((w, i) => { const d = both[i]!.duel; w.onNew = () => d.joined(i as Side); w.onBack = () => d.back(); w.onWay = () => d.measure(); });
   for (; t < most && !(a.done && b.done) && !until?.(a, b, t); t += STEP) {
     if (joinAt && t >= joinAt) { joinAt = 0; g++; line.mend(); wires.forEach((w, i) => w.meet(g, i === 0)); }
@@ -92,6 +94,9 @@ test('style shots over the line: every point counts, each phone sees what the ot
   gaps.sort((x, y) => x - y); assert.ok(n > 40 && low >= 5, `${n} style shots, ${low} of them snakes`); assert.ok(ready > n * 0.95, `${ready} of ${n} seen coming`); assert.ok(gaps[Math.floor(gaps.length * 0.5)]! < 0.2 && gaps[Math.floor(gaps.length * 0.95)]! < 0.7, `jumps ${gaps[gaps.length >> 1]!.toFixed(2)} and ${gaps[Math.floor(gaps.length * 0.95)]!.toFixed(2)} m`);
 });
 
+test('a ball on the head is seen on both phones, and counts once', () => {
+  let n = 0; for (const [delay, jitter] of [[0.03, 0.01], [0.12, 0.05]] as const) for (let seed = 1; seed <= 3; seed++) { const o = play({ delay, jitter, seed: seed * 17, rash: 0.8 }); agree(o, `seed ${seed * 17}`); assert.deepEqual(o.a.points, o.b.points.map(mirror)); assert.deepEqual(o.b.bonks, o.a.bonks.map(s => 1 - s)); n += o.a.bonks.length; } assert.ok(n > 8, `${n} bonks`);
+});
 test('with a direct way next to a bad long one, every point still counts once, and the ball hardly jumps', () => {
   const gaps: number[] = [], long: number[] = [];
   for (let seed = 1; seed <= 6; seed++) {
@@ -207,6 +212,7 @@ test('an incoming ball flies at its true speed, only the one flying away is slow
 
 test('nonsense from the line is dropped', () => {
   const ball = { x: 0, y: 1, z: 1.5, vx: 0, vy: 1, vz: -4, top: 0, side: 0 }, hit = { k: 'hit', ball, shot: 'drive', grade: 'good', charge: 0, stretch: 0, rally: 3 }, hi = { k: 'hi', v: VERSION, look: 'hero', hand: 1, e: 0, n: 0, score: [0, 0] };
+  assert.deepEqual(read({ k: 'miss', why: 'early', shot: 'snake', way: -1 }), { k: 'miss', why: 'early', shot: 'snake', way: -1 }); for (const odd of [{ shot: 'laser', way: 1 }, { shot: 'snake', way: 7 }, { shot: 'drive', way: 1 }]) { const l = read({ k: 'miss', why: 'early', ...odd }) as { shot?: string; way?: number } | null; assert.ok(!l || !l.shot || (l.shot === 'snake' && Math.abs(l.way ?? 1) === 1), JSON.stringify(l)); } assert.ok(read({ k: 'point', mine: true, why: 'bonk' }));
   assert.ok(read(hit)); assert.ok(read(hi)); for (const shot of ['turnaround', 'snake']) assert.ok(read({ ...hit, shot }));
   const pose = { k: 'pose', x: 0, z: 2, charge: 0 }; assert.deepEqual(read(pose), { ...pose, turn: 0, low: false }); assert.deepEqual(read({ ...pose, turn: -0.5, low: true }), { ...pose, turn: -0.5, low: true }); for (const turn of [7, NaN, 'x', null]) assert.deepEqual(read({ ...pose, turn, low: 1 }), { ...pose, turn: 0, low: false });
   for (const bad of [null, 4, 'hit', [], {}, { k: 'boom' }, { ...hit, ball: null }, { ...hit, ball: { ...ball, vz: 900 } }, { ...hit, ball: { ...ball, x: NaN } }, { ...hit, ball: { ...ball, y: '1' } }, { ...hit, shot: 'laser' }, { ...hit, rally: -1 }, { k: 'pose', x: 99, z: 1, charge: 0 }, { k: 'point', mine: 1, why: 'out' }, { k: 'miss', why: 'bored' }, { ...hi, hand: 2 }, { ...hi, score: [1, 1000] }, { ...hi, e: 0.5 }, { k: 'set', e: 1, n: 0 }, { k: 'set', e: 1, n: 0, score: [0, '7'] }, { k: 'hold', e: 1, why: 'lunch' }, { k: 'score', score: [1] }]) assert.equal(read(bad), null, JSON.stringify(bad));

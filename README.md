@@ -14,7 +14,7 @@
 | swipe down | chop (backspin); short and gentle is a drop shot | |
 | tap | block, the safest answer to a smash; from far back a lob | Space or click |
 | hold, then swipe up | power shot, and a smash when the ring is gold. Mistime it and you miss | |
-| draw a circle, done as the ring closes | turnaround: once around yourself and into the ball | |
+| draw a circle, done as the ring closes | around the world: once around yourself and into the ball | |
 | step back into the purple circle, let the ball drop, draw an S | snake: from below the table, bends in the air and kicks away | |
 
 Timing is everything: on the beat the ball goes exactly where you aimed. Too late and it floats up, an invitation for the other side to smash. Too early and it dives.
@@ -23,7 +23,7 @@ Trail colours tell the spin: orange topspin, blue backspin, purple sidespin. A b
 
 **Endless rally**: beat your opponent and the next one runs in and plays the same ball on, in another place. Three balls, a multiplier up to ×10, and your own record to chase. **The tour**: eight opponents, each with one idea to figure out. **Learn to play**: three minutes, inside real rallies.
 
-**My player**: everything you play brings experience, the two shots for show and the three goals of the day bring style points for the locker: trails, rackets, hats, dances. It only changes how you look, never how you play, and it costs no money. Everything stays on your phone; a backup code in the settings takes it to another one.
+**My player**: everything you play brings experience and coins, the two shots for show bring style points, and both pay for what is in the locker: a girl or a boy, clothes, hats, rackets, trails, dances. It only changes how you look, never how you play, and it costs no money. Everything stays on your phone; a backup code in the settings takes it to another one.
 
 One hand is enough: the hand turns the phone, its thumb swipes anywhere on the lower part of the screen. Without a motion sensor (or without permission for it) a stick under the other thumb moves the player. Phones share the sensor only with pages opened over https.
 
@@ -39,7 +39,8 @@ npm test          # rules, physics, gestures, tilt, opponents, network
 npm run balance   # simulated people of different skill against all opponents
 npm run balance:run -- normal 40   # the same people in the endless rally
 npm run balance:career             # the same people, run after run: how often a record falls or is just missed
-npm run balance:xp                 # how quickly they get levels and style points with 20 minutes a day
+npm run balance:xp                 # how quickly they get levels, coins and style points with 20 minutes a day
+npm run balance:style              # how many of the shots for show come back
 npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095
 ```
