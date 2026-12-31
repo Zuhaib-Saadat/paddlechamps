@@ -23,7 +23,7 @@ export function buildHead(k: Look): G[] {
 function hair(k: Look): G[] {
   const c = k.hair.color, R = HEAD_R, out: G[] = [], covered = k.extras.beanie || k.extras.hardhat || k.extras.aviator || k.extras.cap;
   const dark = (g: G) => tint(g, (_x, y, z) => 0.82 + 0.18 * Math.min(1, Math.max(0, (y + 0.12) / 0.25)) - 0.05 * Math.max(0, z));
-  const puff = (at: V3, r: number, s: V3 = [1, 1, 1], turn: V3 = [0, 0, 0]) => out.push(paint(ball(r, 16, 12), c, at, s, turn));
+  const puff = (at: V3, r: number, s: V3 = [1, 1, 1], turn: V3 = [0, 0, 0]) => out.push(paint(ball(r, 16, 12), c, at, s, turn)), curl = (at: V3, r: number) => out.push(paint(ball(r, 13, 9), c, at)); // there are many of these
   switch (k.hair.style) {
     case 'none': return out;
     case 'ring': // only a wreath of hair is left
@@ -49,11 +49,11 @@ function hair(k: Look): G[] {
     case 'spiky': for (let i = 0; i < 15; i++) { const a = i * 2.4, u = 1.45 - i * 0.075, p = on(a, u, R + 0.05), n = new THREE.Vector3(...p).normalize(), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n.setY(n.y + 0.25).normalize())); if (p[2] < -0.17 && p[1] < 0.15) continue; out.push(paint(cone(0.062, 0.17, 9), c, p, 1, [q.x, q.y, q.z])); } break;
     case 'bun': puff([0, 0.29, 0.08], 0.095, [1.05, 0.95, 1.05]); puff(on(-0.35, 0.8, R), 0.075, [1.3, 0.6, 1]); puff(on(0.3, 0.82, R), 0.08, [1.3, 0.6, 1]); break;
     case 'buns': for (const s of [-1, 1]) puff([s * 0.19, 0.23, 0.06], 0.1); puff(on(-0.3, 0.8, R), 0.07, [1.3, 0.6, 1]); puff(on(0.3, 0.8, R), 0.07, [1.3, 0.6, 1]); break;
-    case 'curly': for (let i = 0; i < 26; i++) { const a = i * 2.39996, u = 1.5 - i * 0.058, p = on(a, u, R + 0.03); if (p[2] < -0.16 && p[1] < 0.13) continue; puff(p, 0.072); } break;
+    case 'curly': for (let i = 0; i < 26; i++) { const a = i * 2.39996, u = 1.5 - i * 0.058, p = on(a, u, R + 0.03); if (p[2] < -0.16 && p[1] < 0.13) continue; curl(p, 0.072); } break;
     case 'pony': puff(on(-0.4, 0.78, R), 0.075, [1.3, 0.6, 1]); puff(on(0.05, 0.84, R), 0.085, [1.4, 0.6, 1]); puff(on(0.5, 0.76, R), 0.07, [1.2, 0.6, 1]); break;
     case 'bob': case 'long': puff(on(-0.5, 0.66, R + 0.006), 0.085, [1, 0.95, 0.8]); puff(on(-0.1, 0.74, R + 0.012), 0.095, [1.2, 0.75, 0.8]); puff(on(0.35, 0.7, R + 0.006), 0.095, [1.1, 0.85, 0.8]); break;
     case 'afro':
-      for (let i = 0; i < 46; i++) { const u = Math.asin(1 - 1.55 * i / 46), a = i * 2.39996, p = on(a, u, R + 0.075); if (p[2] < -0.12 && p[1] < 0.12) continue; puff([p[0], p[1] + 0.045, p[2] + 0.03], 0.098); }
+      for (let i = 0; i < 46; i++) { const u = Math.asin(1 - 1.55 * i / 46), a = i * 2.39996, p = on(a, u, R + 0.075); if (p[2] < -0.12 && p[1] < 0.12) continue; curl([p[0], p[1] + 0.045, p[2] + 0.03], 0.098); }
       break;
   }
   if (k.hair.style === 'bob' || k.hair.style === 'long') {
@@ -78,10 +78,12 @@ function worn(k: Look): G[] {
     for (const s of [-1, 1]) { const p = on(s * 0.36, 0.72, R + 0.04); out.push(paint(ring(0.062, 0.017, Math.PI * 2, 20), '#d8b04a', p, 1, [-0.72, -s * 0.32, 0]), paint(ball(0.058, 16, 10), '#8fe3ff', p, [1, 1, 0.35], [-0.72, -s * 0.32, 0])); }
     out.push(paint(ring(R + 0.034, 0.014, Math.PI * 2, 32).rotateX(Math.PI / 2), '#3a2a22', [0, 0.115, 0.03], 1, [0.35, 0, 0]));
   }
+  if (e.party) { out.push(paint(cone(0.125, 0.3, 26), e.party, [0.02, 0.35, 0.03], 1, [0.14, 0, -0.1]), paint(ball(0.042, 14, 10), '#ffd23e', [0.036, 0.505, 0.052])); for (let i = 0; i < 9; i++) { const u = 0.22 + (i % 3) * 0.24, a = i * 2.4, r = 0.125 * (1 - u); out.push(paint(ball(0.019, 10, 8), ['#ff5c9a', '#ffd23e', '#2ec4ff'][i % 3]!, [0.02 + Math.cos(a) * r + (u - 0.5) * 0.03, 0.2 + u * 0.3, 0.03 + Math.sin(a) * r + (u - 0.5) * 0.04], [1, 1, 1])); } }
+  if (e.crown) { const Y = 0.235; out.push(paint(new THREE.CylinderGeometry(0.178, 0.162, 0.075, 30, 1, true), e.crown, [0, Y, 0.035], 1, [0.16, 0, 0]), paint(new THREE.CylinderGeometry(0.165, 0.15, 0.075, 30, 1, true).scale(-1, 1, 1), '#b8790c', [0, Y, 0.035], 1, [0.16, 0, 0]), paint(ring(0.165, 0.013, Math.PI * 2, 30).rotateX(Math.PI / 2), e.crown, [0, Y - 0.035, 0.029], 1, [0.16, 0, 0])); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, x = Math.sin(a) * 0.176, z = -Math.cos(a) * 0.176; out.push(paint(cone(0.055, 0.12, 12), e.crown, [x, Y + 0.085 - z * 0.16, 0.047 + z], [1, 1, 1], [0.16, 0, 0]), paint(ball(0.022, 10, 8), i % 2 ? '#ff4d6d' : '#4fc3ff', [x * 1.02, Y + 0.15 - z * 0.16, 0.055 + z])); } }
   if (e.laurel) for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const a = s * (0.32 + i * 0.36), p = on(a, 0.42 - i * 0.012, R + 0.03); out.push(paint(ball(0.044, 10, 8), e.laurel, p, [0.5, 1.15, 0.28], [-0.35 * Math.cos(a), -a, s * 0.95])); }
-  if (e.glasses) { for (const s of [-1, 1]) { const p = on(s * 0.41, 0.09, R + 0.024); out.push(paint(ring(0.066, 0.009, Math.PI * 2, 26), e.glasses, p, 1, [0, -s * 0.38, 0]), paint(box(0.012, 0.012, 0.2, 0.005), e.glasses, [s * 0.232, 0.03, -0.09], 1, [0, s * 0.18, 0])); } out.push(paint(box(0.055, 0.012, 0.012, 0.005), e.glasses, on(0, 0.12, R + 0.03))); }
-  if (e.shades) { for (const s of [-1, 1]) { const p = on(s * 0.38, 0.08, R + 0.014); out.push(paint(ball(0.083, 20, 12), e.shades, p, [1.02, 0.78, 0.34], [0, -s * 0.38, 0]), paint(box(0.014, 0.022, 0.19, 0.006), INK, [s * 0.24, 0.03, -0.08], 1, [0, s * 0.16, 0])); } out.push(paint(box(0.06, 0.02, 0.016, 0.006), INK, on(0, 0.13, R + 0.022))); }
+  if (e.glasses) { for (const s of [-1, 1]) { const p = on(s * 0.41, 0.09, R + 0.024); out.push(paint(ring(0.066, 0.009, Math.PI * 2, 26), e.glasses, p, 1, [0, -s * 0.38, 0]), paint(box(0.012, 0.012, 0.2, 0.005, 1), e.glasses, [s * 0.232, 0.03, -0.09], 1, [0, s * 0.18, 0])); } out.push(paint(box(0.055, 0.012, 0.012, 0.005, 1), e.glasses, on(0, 0.12, R + 0.03))); }
+  if (e.shades) { for (const s of [-1, 1]) { const p = on(s * 0.38, 0.08, R + 0.014); out.push(paint(ball(0.083, 20, 12), e.shades, p, [1.02, 0.78, 0.34], [0, -s * 0.38, 0]), paint(box(0.014, 0.022, 0.19, 0.006, 1), INK, [s * 0.24, 0.03, -0.08], 1, [0, s * 0.16, 0])); } out.push(paint(box(0.06, 0.02, 0.016, 0.006, 1), INK, on(0, 0.13, R + 0.022))); }
   if (e.moustache) for (const s of [-1, 1]) { out.push(paint(pill(0.031, 0.07, 10), e.moustache, on(s * 0.17, -0.31, R + 0.016), [1, 1, 0.8], [0, 0, Math.PI / 2 + s * 0.42]), paint(ball(0.022, 10, 8), e.moustache, on(s * 0.36, -0.34, R + 0.014))); }
-  if (e.beard) { for (let i = -5; i <= 5; i++) { const a = i * 0.235; out.push(paint(ball(0.088, 14, 10), e.beard, on(a, -0.72 + 0.045 * i * i * 0.42, R - 0.012), [1, 1.1, 0.8])); } for (const [x, y, z, r] of [[0, -0.27, -0.13, 0.1], [-0.08, -0.25, -0.12, 0.085], [0.08, -0.25, -0.12, 0.085], [0, -0.33, -0.1, 0.07]] as const) out.push(paint(ball(r, 14, 10), e.beard, [x, y, z])); for (const s of [-1, 1]) out.push(paint(pill(0.03, 0.06, 10), e.beard, on(s * 0.17, -0.3, R + 0.012), 1, [0, 0, Math.PI / 2 + s * 0.35])); }
+  if (e.beard) { for (let i = -5; i <= 5; i++) { const a = i * 0.235; out.push(paint(ball(0.088, 12, 8), e.beard, on(a, -0.72 + 0.045 * i * i * 0.42, R - 0.012), [1, 1.1, 0.8])); } for (const [x, y, z, r] of [[0, -0.27, -0.13, 0.1], [-0.08, -0.25, -0.12, 0.085], [0.08, -0.25, -0.12, 0.085], [0, -0.33, -0.1, 0.07]] as const) out.push(paint(ball(r, 12, 8), e.beard, [x, y, z])); for (const s of [-1, 1]) out.push(paint(pill(0.03, 0.06, 10), e.beard, on(s * 0.17, -0.3, R + 0.012), 1, [0, 0, Math.PI / 2 + s * 0.35])); }
   return out;
 }

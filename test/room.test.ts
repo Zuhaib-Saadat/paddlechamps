@@ -64,6 +64,15 @@ test('those who watch learn who serves first, with which racket, and when play b
   r.started(get(r, 'Cat').id, pair, { first: 0 }); assert.equal(r.d.go, go + 1, 'whoever waits cannot start anything');
   const old = JSON.parse(JSON.stringify(r.d)) as Partial<typeof r.d>; delete old.go; delete old.first; assert.equal(new Room('lobby', old as typeof r.d).view('p1').go, 0, 'a lobby from before still opens');
 });
+test('everybody sees what the others wear, from the moment they come in', () => {
+  const r = new Room('lobby'), code = 'a0123456789abcdef-1c'; r.join(key(1), 'Ann', true, 0, { look: code, hand: '-1' }); r.join(key(2), 'Bob', false, 1); const seen = () => r.view('p2').people.map(p => [p.look, p.hand]); assert.deepEqual(seen(), [[code, -1], ['hero', 1]], 'an older game says nothing about it');
+  assert.ok(r.wear('p2', { look: 'polly', hand: 1 })); assert.ok(!r.wear('p2', { look: 'polly', hand: 1 }), 'nothing new'); assert.ok(!r.wear('p9', { look: 'polly', hand: 1 })); assert.deepEqual(seen(), [[code, -1], ['polly', 1]]);
+  // Back after a break of the line, in something else. And an older game, which says nothing, keeps what is known.
+  r.away('p1', 5); r.join(key(1), 'Ann', false, 6, { look: 'a1', hand: '1' }); r.away('p2', 7); r.join(key(2), 'Bob', false, 8); assert.deepEqual(seen(), [['a1', 1], ['polly', 1]]);
+  for (const bad of [7, null, '', '<b>', 'x y', 'a'.repeat(41), {}]) { r.wear('p2', { look: bad, hand: 'left' }); assert.deepEqual(seen()[1], ['hero', 1]); }
+  // Room for a longer code some day: neither the place nor the phones cut it off.
+  const long = 'b' + 'z'.repeat(39); r.wear('p2', { look: long, hand: 1 }); const m = hear(JSON.parse(JSON.stringify(r.view('p1')))); assert.equal(m?.room === 'state' && m.people[1]!.look, long);
+});
 test('whoever opened the lobby names it and chooses its arena, nobody else', () => {
   const r = lobby('Ann', 'Bob', 'Cat'), a = get(r, 'Ann'), b = get(r, 'Bob'); assert.equal(r.view('p2').host, a.id); assert.equal(r.view('p2').arena, 'mix', 'another one every match, until somebody chooses');
   assert.ok(!r.furnish(b.id, { title: 'Mine', arena: 'orbit' })); assert.ok(r.furnish(a.id, { title: '  Friday\n ping pong for all of us ', arena: 'orbit' })); assert.equal(r.d.title, 'Friday ping pong for'); assert.equal(r.d.arena, 'orbit'); assert.ok(!r.furnish(a.id, { arena: 'orbit' }), 'nothing new');

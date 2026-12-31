@@ -1,13 +1,14 @@
 // Sparks, rings, puffs and confetti. Everything lives in a few fixed pools, so nothing is created while playing.
 import * as THREE from 'three';
 import { TABLE } from '../core/constants.ts';
+import type { Trail } from './looks.ts';
 import { drawn } from './shape.ts';
 
 const PARTS = 260, RINGS = 14;
 interface Part { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; grow: number; g: number; drag: number; spin: number; kind: number; flat: boolean; on: boolean }
 
-/** Pictures in the atlas: 0 soft dot, 1 star, 2 cloud, 3 paper, 4 streak, 5 heart/ember. */
-const atlas = () => drawn(384 * 4, 64 * 4, c => {
+/** Pictures in the atlas: 0 soft dot, 1 sparkle, 2 cloud, 3 paper, 4 streak, 5 disc, 6 bubble, 7 petal. */
+const atlas = () => drawn(512 * 4, 64 * 4, c => {
   c.scale(4, 4); // drawn in cells of 64, four times as fine, because the flashes get large
   const at = (i: number, f: () => void) => { c.save(); c.translate(i * 64 + 32, 32); f(); c.restore(); };
   c.fillStyle = '#fff';
@@ -17,6 +18,8 @@ const atlas = () => drawn(384 * 4, 64 * 4, c => {
   at(3, () => c.fillRect(-15, -22, 30, 44));
   at(4, () => { c.beginPath(); c.ellipse(0, 0, 4.5, 29, 0, 0, 7); c.fill(); });
   at(5, () => { c.beginPath(); c.arc(0, 0, 20, 0, 7); c.fill(); });
+  at(6, () => { const g = c.createRadialGradient(0, 0, 14, 0, 0, 27); g.addColorStop(0, 'rgba(255,255,255,.08)'); g.addColorStop(0.8, 'rgba(255,255,255,.4)'); g.addColorStop(1, '#fff'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 27, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-10, -11, 4.6, 8, 0.8, 0, 7); c.fill(); c.beginPath(); c.arc(11, 12, 3, 0, 7); c.fill(); });
+  at(7, () => { c.beginPath(); c.moveTo(0, 28); c.bezierCurveTo(-27, 10, -21, -26, -4, -26); c.lineTo(0, -18); c.lineTo(4, -26); c.bezierCurveTo(21, -26, 27, 10, 0, 28); c.fill(); });
 });
 
 export class Effects {
@@ -36,7 +39,7 @@ export class Effects {
     geo.setAttribute('info', this.data); // which picture, and how solid
     const mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: atlas() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'attribute vec2 info; varying vec2 u; varying float a; varying vec3 c; void main() { u = vec2((uv.x + info.x) / 6., uv.y); a = info.y; c = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+      vertexShader: 'attribute vec2 info; varying vec2 u; varying float a; varying vec3 c; void main() { u = vec2((uv.x + info.x) / 8., uv.y); a = info.y; c = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
       fragmentShader: 'uniform sampler2D map; varying vec2 u; varying float a; varying vec3 c; void main() { float k = texture2D(map, u).a * a; if (k < .01) discard; gl_FragColor = vec4(c, k);\n#include <colorspace_fragment>\n}',
     });
     this.mesh = new THREE.InstancedMesh(geo, mat, PARTS); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PARTS * 3), 3);
@@ -81,6 +84,19 @@ export class Effects {
     if (power > 0.45) {
       this.ring(x, y, z, 0.5 * power + 0.18, 0.26, '#fff1a6', { dir, thick: 0.2, power: 0.65 }); this.ring(x + dir.x * 0.4, y + dir.y * 0.4, z + dir.z * 0.4, 0.34 * power, 0.24, '#ff9640', { dir, thick: 0.24, power: 0.7 });
       this.sparks(x, y, z, 16, 4.2 * power, '#ffb13d'); this.sparks(x, y, z, 8, 3, '#ffffff', 1);
+    }
+  }
+  /** Something flies off a racket that leaves a trail from the locker. Always small, and gone before the ball is back. */
+  shed(trail: Trail, x: number, y: number, z: number) {
+    const r = Math.random, a = r() * 6.283, c = Math.cos(a), s = Math.sin(a), u = r(); x += c * 0.05; y += s * 0.05;
+    switch (trail) {
+      case 'sparks': this.add({ x, y, z, vx: c * 0.9, vy: s * 0.9 + 0.5, vz: r() - 0.5, life: 0.3 + 0.25 * u, size: 0.03 + 0.035 * u, grow: -0.7, g: 4, drag: 2.5, spin: 6, kind: u > 0.45 ? 1 : 0 }, u > 0.7 ? '#fff3b8' : u > 0.3 ? '#ffc23d' : '#ff8a1f'); break;
+      case 'bubbles': this.add({ x, y, z, vx: c * 0.35, vy: 0.12 + 0.2 * u, vz: (r() - 0.5) * 0.4, life: 0.65 + 0.45 * u, size: 0.045 + 0.065 * r(), grow: 0.15, g: -0.35, drag: 2.2, kind: 6 }, u > 0.66 ? '#ffd9f4' : u > 0.33 ? '#c9f3ff' : '#dfe4ff'); break;
+      case 'petals': this.add({ x, y, z, vx: c * 0.55, vy: s * 0.4 + 0.25, vz: (r() - 0.5) * 0.6, life: 0.7 + 0.45 * u, size: 0.055 + 0.035 * r(), g: 1.3, drag: 2.6, spin: 3 + 4 * u, kind: 7, flat: true }, u > 0.6 ? '#ffffff' : u > 0.25 ? '#ffb3d1' : '#ff7fb0'); break;
+      case 'stars': this.add({ x, y, z, vx: c * 0.45, vy: s * 0.45 + 0.15, vz: (r() - 0.5) * 0.5, life: 0.45 + 0.3 * u, size: 0.06 + 0.06 * r(), grow: -0.5, g: 0.6, drag: 3, spin: 4 * (u - 0.5), kind: 1 }, u > 0.6 ? '#ffffff' : u > 0.25 ? '#ffe066' : '#ffc22e'); break;
+      case 'flames': this.add({ x, y, z, vx: c * 0.3, vy: 0.5 + 0.5 * u, vz: (r() - 0.5) * 0.3, life: 0.35 + 0.25 * u, size: 0.022 + 0.022 * r(), grow: -0.6, g: -1.5, drag: 2 }, u > 0.5 ? '#ffd257' : '#ff7a1a'); break;
+      case 'gold': this.add({ x, y, z, vx: c * 0.25, vy: s * 0.2, vz: (r() - 0.5) * 0.3, life: 0.5 + 0.4 * u, size: 0.03 + 0.03 * r(), grow: -0.4, g: 0.9, drag: 2.5, spin: 5, kind: 1 }, u > 0.6 ? '#fff8d6' : '#ffcf40'); break;
+      default: this.add({ x, y, z, vx: c * 0.2, vy: s * 0.2, vz: (r() - 0.5) * 0.2, life: 0.3 + 0.2 * u, size: 0.028 + 0.028 * r(), grow: -0.5, drag: 3, spin: 4, kind: 1 }, trail === 'aurora' && u > 0.4 ? '#b8ffe0' : '#ffffff');
     }
   }
   whoosh(x: number, y: number, z: number) { for (let i = 0; i < 4; i++) this.add({ x: x + (Math.random() - 0.5) * 0.2, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.2, vz: (Math.random() - 0.5), life: 0.3, size: 0.08, grow: 0.9, drag: 4, kind: 2 }, '#f4f6ff'); }

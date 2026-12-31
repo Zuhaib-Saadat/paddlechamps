@@ -9,8 +9,9 @@ import { makeArena, type Arena, type ArenaName } from './arenas.ts';
 import { BallView, SPIN, spinColor } from './ballview.ts';
 import { Cue, ESS, type CueState } from './cue.ts';
 import { Effects } from './effects.ts';
-import type { Look } from './looks.ts';
+import type { Look, Trail } from './looks.ts';
 import { Ponger, type Scene } from './ponger.ts';
+import type { Shadow } from './shadow.ts';
 import { Stage } from './stage.ts';
 import { HOME, PLACES, type PlaceId } from './places.ts';
 import { Stand, TOMATO } from './stand.ts';
@@ -83,8 +84,9 @@ export class World {
   setPlayer(side: Side, look: Look, hand: 1 | -1 = 1) {
     const old = this.cast[side]; if (old) { old.root.removeFromParent(); if (this.stock.get(old.look) !== old) old.dispose(); }
     let p = hand === 1 ? this.stock.get(look) : undefined; if (p && this.cast[side ? 0 : 1] === p) p = undefined;
-    if (p) p.reset(); else { p = new Ponger(look, hand); if (side === 1 && hand === 1 && !this.stock.has(look)) this.stock.set(look, p); }
-    this.cast[side] = p; this.seats[side].add(p.root);
+    // Opponents stay once they are built. Friends too, as long as there are not too many of them.
+    if (p) p.reset(); else { p = new Ponger(look, hand); if (side === 1 && hand === 1 && !this.stock.has(look) && this.stock.size < 12) this.stock.set(look, p); }
+    this.cast[side] = p; this.seats[side].add(p.root); p.turned = side === 0 ? this.around : 0;
   }
   /** Endless rally: somebody was beaten. The place folds up, and with the match's `enter` the next place and opponent are there. */
   next(place: PlaceId, look: Look, now: number) { this.turn = { place, look, at: now }; }
@@ -140,11 +142,11 @@ export class World {
         }
         const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
         // Whoever already dances goes on: online the ball can be dead for a moment before the other phone says so.
-        if (!w?.busy) w?.play(big ? 'cheer' : 'pump', big ? 1.7 : 1.3); w?.feel('happy', 1.7); if (!l?.busy) l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
+        if (!w?.busy) this.joy(e.winner, big || w?.look.dance ? 1.7 : 1.3, big); w?.feel('happy', 1.7); if (!l?.busy) l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
         this.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
       }
       case 'over': {
-        this.cast[e.winner]?.play('cheer', 99); this.cast[e.winner]?.feel('happy', 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.cheer(1);
+        this.joy(e.winner, 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.cheer(1);
         if (e.winner === this.you) this.confetti(); break;
       }
     }
@@ -164,9 +166,11 @@ export class World {
       const p = m.players[side], q = facing(side), s = this.scenes[side];
       s.t = t; s.x = lerp(f.who[side].x, p.x, k); s.z = lerp(f.who[side].z, p.z, k); s.vx = p.vx; s.vz = p.vz; s.ball = { x: bx * q, y: by, z: bz * q };
       s.inc = m.phase === 'rally' || m.phase === 'relay' ? m.incoming[side] : null; s.swing = p.swing; s.charge = p.charge; s.winding = p.winding; s.twirl = p.twirl; s.over = p.over / BODY.over; s.serve = held && m.server === side ? (m.tossT === null ? -1 : t - m.tossT) : null;
+      if (side === 0) this.fitting?.step(d, s, who.hand); else who.root.visible = !this.alone;
       who.view.z = side ? 0.56 : -0.56; who.size = lerp(SMALL, 1, this.stage.shot.k);
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       who.update(d, s);
+      this.shed(who, side, q, d);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
       if (who.legs.stepped) { who.legs.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }
     }
@@ -184,6 +188,15 @@ export class World {
   }
 
   private carry = 0; private dust = 0;
+  /** Where the last thing flew off each racket, and how far it has come since then. */
+  private flown = { 0: { x: 0, y: 0, z: 0, way: -1 }, 1: { x: 0, y: 0, z: 0, way: -1 } };
+  /** A racket with a trail from the locker loses something small every few centimetres, less in the calm setting. */
+  private shed(who: Ponger, side: Side, q: number, d: number) {
+    const s = who.shed, f = this.flown[side], trail = who.look.trail; if (!trail || !s.on) { f.way = -1; return; } if (d <= 0) return;
+    const x = s.x * q, z = s.z * q, dx = x - f.x, dy = s.y - f.y, dz = z - f.z, long = Math.hypot(dx, dy, dz), gap = EVERY[trail] / Math.max(0.3, this.fx.amount); if (f.way < 0 || long > 1.2) f.way = 0;
+    else { let w = f.way + long; for (let i = 0; w >= gap && i < 6; i++) { w -= gap; const u = 1 - w / Math.max(long, 1e-3); this.fx.shed(trail, f.x + dx * u, f.y + dy * u, f.z + dz * u); } f.way = Math.min(w, gap); }
+    f.x = x; f.y = s.y; f.z = z;
+  }
 
   /** Beaten: spins away while the arena folds up like a pop-up book. */
   private leave(who: Ponger, m: Match, t: number) {
@@ -220,6 +233,16 @@ export class World {
     mark.position.set(clamp(Math.abs(a - p.x) <= Math.abs(b - p.x) + 0.12 ? a : b, -COURT.x, COURT.x) * f, 0.012, clamp(z, COURT.zNear, COURT.zDeep) * f);
   }
 
+  /** In the locker nobody stands opposite. */
+  alone = false;
+  /** In the locker the player can be turned around, by so many radians, or put at a certain angle. */
+  playerSpin(by: number, more = false) { const p = this.cast[0]; this.around = more ? this.around + by : by; if (p) p.turned = this.around; }
+  private around = 0;
+  /** In the locker: swings without a ball, to look at a trail. */
+  fitting: Shadow | null = null;
+  /** Somebody is glad, with the dance they have chosen in the locker or as everybody does. */
+  joy(side: Side, secs: number, big = true) { const w = this.cast[side]; w?.play(w.look.dance ?? (big ? 'cheer' : 'pump'), secs); w?.feel('happy', secs); }
+
   /** A glowing spot on the floor to run to. */
   spot(at: [number, number] | null) { this.mark.visible = !!at; if (at) this.mark.position.set(at[0], 0.012, at[1]); }
   private mark = spotlight();
@@ -235,8 +258,8 @@ export class World {
   /** Resolves when stickers can be drawn without the game standing still. */
   readyToDraw(look: Look): Promise<unknown> { return this.warmed ??= this.atelier().warm(look, JSON.stringify(look)); }
   /** A sticker or a move of this character, for the page. Drawn when it is first needed. */
-  sticker(look: Look, n: number, pose: Pose): string { const who = JSON.stringify(look), id = n + who; let u = this.made.get(id); if (!u) { if (this.made.size > 120) this.made.clear(); u = this.atelier().draw(look, who, pose); this.made.set(id, u); } return u; }
-  hasSticker(look: Look, n: number) { return this.made.has(n + JSON.stringify(look)); }
+  sticker(look: Look, n: number | string, pose: Pose): string { const who = JSON.stringify(look), id = n + who; let u = this.made.get(id); if (!u) { if (this.made.size > 120) this.made.clear(); u = this.atelier().draw(look, who, pose); this.made.set(id, u); } return u; }
+  hasSticker(look: Look, n: number | string) { return this.made.has(n + JSON.stringify(look)); }
 
   /** A picture of somebody's head and shoulders for the menus. Drawn on the game's own canvas and wiped before anyone sees it. */
   portrait(look: Look, back: string, known = true, size = 288): string {
@@ -255,6 +278,8 @@ export class World {
   playerAt(side: Side) { const s = this.scenes[side], f = facing(side); return new V(s.x * f, 1.1, s.z * f); }
 }
 const COLOR = new THREE.Color(), DIR = new V(), SPOT = new V();
+/** Metres between two things that fly off a racket. */
+const EVERY: Record<Trail, number> = { sparks: 0.055, bubbles: 0.12, petals: 0.1, stars: 0.1, comet: 0.2, flames: 0.13, lightning: 0.22, rainbow: 0.3, gold: 0.09, aurora: 0.17 };
 const burning = (shot: string, charge: number, clean: boolean) => (!clean ? 0 : shot === 'smash' ? 0.6 + 0.4 * charge : shot === 'power' ? 0.3 + 0.3 * charge : 0);
 /** snake: purple, with an S on it. */
 function spotlight(snake = false) {

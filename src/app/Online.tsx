@@ -6,8 +6,10 @@ import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
 import { Btn, Face, Flip, type P } from './App.tsx';
 import type { ClubView } from './club.ts';
-import { Back, Ball, Crown, Gear, Pencil } from './icons.tsx';
+import { Back, Ball, Crown, Gear, Pencil, Shirt } from './icons.tsx';
+import { Earned, Rank } from './Locker.tsx';
 import type { PersonView } from '../net/meeting.ts';
+import { read } from '../wardrobe.ts';
 import { useUi, type Bubble, type Quip, type Result, type Wait } from './store.ts';
 
 export function Online({ game }: P) {
@@ -23,8 +25,8 @@ const HowTo = ({ game }: P) => (game.saved.learned ? null : <p className="howto"
 
 export function Lobby({ game }: P) {
   const c = useUi(game.ui, u => u.club), banner = useUi(game.ui, u => u.banner); if (!c) return null;
-  const stop = c.state === 'gone' || c.state === 'full' || c.state === 'elsewhere', title = c.kind === 'lobby' && c.room && !stop ? houseName(c) : '', long = title.length > 13;
-  return <div className={`screen meet ${c.kind === 'lobby' && !stop ? 'house' : ''}`}><header><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn><h2 className={long ? 'long' : ''}>{title && c.room!.host === c.you ? <Edit id="house" label="The name of this lobby" value={title} most={20} done={title => game.furnish({ title })} /> : title || (c.kind === 'lobby' ? 'Lobby' : 'Random opponent')}</h2>{c.state === 'offline' && <span className="off">No connection. Trying again…</span>}<Btn kind="round" label="Settings and controls" onClick={() => game.panel('settings')}><Gear /></Btn></header>
+  const stop = c.state === 'gone' || c.state === 'full' || c.state === 'elsewhere', title = c.kind === 'lobby' && c.room && !stop ? houseName(c) : '', name = title || (c.kind === 'lobby' ? 'Lobby' : 'Random opponent'), long = name.length > 13;
+  return <div className={`screen meet ${c.kind === 'lobby' && !stop ? 'house' : ''}`}><header><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn><h2 className={long ? 'long' : ''}>{title && c.room!.host === c.you ? <Edit id="house" label="The name of this lobby" value={title} most={20} done={title => game.furnish({ title })} /> : name}</h2>{c.state === 'offline' && <span className="off">No connection. Trying again…</span>}<Btn kind="round" label="Settings and controls" onClick={() => game.panel('settings')}><Gear /></Btn></header>
     {stop ? <Sorry game={game} c={c} /> : c.kind === 'lobby' ? <Friends game={game} c={c} /> : <Anybody game={game} c={c} />}
     {banner && <div key={banner.id} className={`banner ${banner.tone}`} role="status"><b>{banner.text}</b>{banner.sub && <small>{banner.sub}</small>}</div>}
   </div>;
@@ -42,7 +44,7 @@ function Anybody({ game, c }: P & { c: ClubView }) {
   const [long, set] = useState(false); useEffect(() => { set(false); if (c.state !== 'looking') return; const t = setTimeout(() => set(true), 15000); return () => clearTimeout(t); }, [c.state]);
   if (c.state === 'left') return <div className="search"><b>They have left</b><p>Shall we look for somebody else?</p><Btn kind="main" onClick={() => game.another()}><b>Find another</b></Btn></div>;
   if (c.gap) return <Gap gap={c.gap} />;
-  if (c.foe) return <div className="search"><small>Your opponent</small><b>{c.foe.name}</b><HowTo game={game} /><PlayBtn game={game} c={c} /><Btn onClick={() => game.another()}><b>Somebody else</b></Btn></div>;
+  if (c.foe) return <div className="search"><small>Your opponent</small><b>{c.foe.name} <Rank n={read(c.foe.look).level} /></b><HowTo game={game} /><PlayBtn game={game} c={c} /><Btn onClick={() => game.another()}><b>Somebody else</b></Btn></div>;
   return <div className="search"><i className="juggle"><Ball /></i><b>Looking for somebody…</b>{long ? <><p>Nobody else is looking right now. You can keep waiting, or play with friends.</p><Btn onClick={() => game.enterLobby()}><b>Open a lobby</b></Btn></> : <p>Keep this page open.</p>}</div>;
 }
 
@@ -66,7 +68,7 @@ function News({ game, c }: P & { c: ClubView }) {
   const next = <p className={`next ${(c.foe ? c.foe.name : a.name + b.name).length > (c.foe ? 11 : 16) ? 'long' : ''}`}><i>Next</i>{nameOf(c, a)} <small>against</small> {c.foe && b.id === c.you ? 'you' : b.name}</p>; if (!l) return <div className="news">{next}</div>;
   const you = l.won === c.you, in2 = you || l.lost === c.you, run = r.streak.id === l.won ? r.streak.n : 1;
   return <div className="news" key={l.n}><h3 className={!you && l.names[0].length > 9 ? 'long' : ''}><Crown />{you ? 'You won!' : `${l.names[0]} won`}</h3><div className="tally"><Flip n={l.score[0]} /><Flip n={l.score[1]} /><small>against {l.lost === c.you ? 'you' : l.names[1]}{run > 1 && <><br />{run} in a row</>}</small></div>
-    {in2 && mine?.mode === 'friend' && <p className="mine">{mine.perfect} of {mine.hits} perfect · {mine.fastest} km/h{trip > 0 && ` · ${trip} ms ${way}`}</p>}{next}</div>;
+    {in2 && mine?.mode === 'friend' && <p className="mine">{mine.haul && `+${mine.haul.xp} XP${mine.haul.style ? `, +${mine.haul.style} style` : ''}${mine.haul.to.n > mine.haul.from.n ? `, level ${mine.haul.to.n}!` : ''} · `}{mine.perfect} of {mine.hits} perfect{trip > 0 && ` · ${trip} ms ${way}`}</p>}{next}</div>;
 }
 
 /** The two on the court behind the lobby are the ones who play next: their names are above their heads. */
@@ -91,7 +93,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
     <div className="open" />
     {r && !c.gap && <News game={game} c={c} />}
     <ol className="line" data-scroll>{people.map((p, i) => <li key={p.id} className={`${i < 2 && !alone ? 'plays' : ''} ${p.here && !p.apart ? '' : 'away'} ${p.id === c.you ? 'me' : ''}`}>
-      <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>{p.id === c.you ? <b><Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} /></b> : <b>{p.name}</b>}
+      <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>{p.id === c.you ? <b><Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} /></b> : <b>{p.name}</b>}{p.id === c.you ? <button type="button" className="dress" aria-label="My player: change clothes" onClick={() => game.locker()}><Shirt /></button> : <Rank n={read(p.look).level} />}
       <span>{!p.here ? 'no connection' : p.apart ? 'in another app' : r!.started && i < 2 ? <em>{r!.score[i]}</em> : i < 2 && !alone ? (p.ready ? 'ready' : '') : i === 2 ? 'after that' : ''}</span>
       {!alone && <span className={`wins ${p.wins > 0 && p.wins === most ? 'top' : ''}`} aria-label={`${p.wins} wins`}><Crown />{p.wins}</span>}</li>)}
       {alone && <li className="free"><i /><b>{c.state === 'connecting' ? 'Connecting…' : 'Waiting for friends'}</b></li>}</ol>
@@ -183,7 +185,8 @@ export function OnlineResult({ game, r, who }: P & { r: Result; who: Rival }) {
     <div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{me && me.wins > 0 && <span className="wins"><Crown />{me.wins}{run > 1 && <small>{run} in a row</small>}</span>}</div>
     <div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}</b>{c?.state === 'left' ? 'Had to go. Good game!' : foe && c?.wants ? 'Again!' : 'Good game!'}</blockquote></div>
     <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    {r.haul && <Earned game={game} h={r.haul} />}
     <div className="row"><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn>
-      {foe ? <Btn kind="main" onClick={() => void game.play('friend', true)}><b>Rematch</b></Btn> : <Btn kind="main" onClick={() => game.another()}><b>Find another</b></Btn>}
+      {foe ? <Btn kind="main" onClick={() => void game.play('friend')}><b>Rematch</b></Btn> : <Btn kind="main" onClick={() => game.another()}><b>Find another</b></Btn>}
     </div></div></div>;
 }

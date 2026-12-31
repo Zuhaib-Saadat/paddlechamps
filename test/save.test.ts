@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULTS, load, store } from '../src/app/save.ts';
+import { DEFAULTS, elsewhere, load, store } from '../src/app/save.ts';
+import { newMe, standing } from '../src/profile.ts';
+import { PLAIN, idOf, put, read as wear, write } from '../src/wardrobe.ts';
 
 const disk = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) }, configurable: true });
-const read = (v: unknown) => { disk.set('pongerchamps', typeof v === 'string' ? v : JSON.stringify(v)); return load(); };
+const read = (v: unknown) => { disk.clear(); disk.set('pongerchamps', typeof v === 'string' ? v : JSON.stringify(v)); return load(); };
 
 test('progress and settings survive closing the game', () => {
   disk.clear(); const s = load(); assert.deepEqual(s.settings, DEFAULTS); assert.equal(s.learned, false);
-  s.stars['gramps'] = 3; s.best = 41; s.lag = 0.08; s.racket = 'gramps'; s.learned = true; s.settings.level = 'pro'; s.settings.music = 0; store(s);
+  s.stars['gramps'] = 3; s.best = 41; s.lag = 0.08; s.racket = 'gramps'; s.learned = true; s.settings.level = 'pro'; s.settings.music = 0; s.me.xp = 777; s.me.style = 60; s.me.own.push('cap'); s.outfit = write(put(put(PLAIN, 'racket', 'gramps'), 'head', 'cap')); store(s);
   assert.deepEqual(load(), s);
 });
 test('records of the endless rally survive, one set per difficulty, and junk in them does not', () => {
@@ -25,7 +27,22 @@ test('a broken, old or tampered file never stops the game', () => {
   assert.deepEqual(s.settings, { ...DEFAULTS, sound: 1, music: 0, calm: true }); assert.deepEqual(s.stars, { polly: 3, chip: 0 }); assert.equal(s.best, 1e6); assert.equal(s.lag, 0.14);
 });
 test('a file from an older version keeps what it has and gets the rest from the defaults', () => {
-  const s = read({ settings: { hand: 'left' }, stars: { gramps: 1 } }); assert.deepEqual(s.settings, { ...DEFAULTS, hand: 'left' }); assert.equal(s.stars['gramps'], 1); assert.equal(s.racket, 'hero');
+  const s = read({ settings: { hand: 'left' }, stars: { gramps: 1 } }); assert.deepEqual(s.settings, { ...DEFAULTS, hand: 'left' }); assert.equal(s.stars['gramps'], 1); assert.equal(s.racket, 'hero'); assert.equal(s.outfit, write(PLAIN)); assert.equal(s.me.xp, 30);
   assert.deepEqual(s.pins, [100, 101, 103, 105]); assert.deepEqual(read({ pins: [0, 91, 100, 5] }).pins, [0, 91, 100, 5]); for (const pins of [[0, 0, 1, 2], [1, 2, 3], [20, 1, 2, 3], ['x', 1, 2, 3], 'x', [777, 1, 2, 3]]) assert.deepEqual(read({ pins }).pins, [100, 101, 103, 105], 'junk, or a phrase, which has no picture');
   assert.equal(s.settings.chat, true, 'emotes are on for everybody who has played before'); assert.equal(read({ settings: { chat: false } }).settings.chat, false); assert.equal(read({ settings: { chat: 'no' } }).settings.chat, true);
+});
+test('whoever played before there was a locker keeps their racket and starts higher, but only once', () => {
+  const s = read({ racket: 'polly', stars: { gramps: 3, polly: 2 }, learned: true, played: 12 }); assert.equal(idOf(wear(s.outfit).outfit, 'racket'), 'polly'); assert.equal(s.me.xp, 60 + 5 * 30 + 12 * 12); assert.equal(standing(s.me.xp).n, 2); assert.equal(s.me.style, 40);
+  s.stars['chip'] = 3; store(s); assert.equal(load().me.xp, s.me.xp); assert.deepEqual(read({}).me, newMe()); assert.equal(read({ outfit: 'junk', racket: 'polly' }).outfit, write(PLAIN)); assert.equal(read({ outfit: 7, racket: 'nobody' }).outfit, write(PLAIN)); assert.deepEqual(read({ me: 'x' }).me, newMe());
+});
+test('several tabs: what another one has saved is noticed, and neither an older nor a newer game destroys anything', () => {
+  disk.clear(); const s = load(); assert.ok(!elsewhere(), 'nothing there yet'); s.me.xp = 900; s.me.style = 55; s.me.own.push('comet'); s.outfit = write(put(PLAIN, 'trail', 'comet')); store(s); assert.ok(!elsewhere(), 'that was this one');
+  // Another tab of this version.
+  const other = JSON.parse(disk.get('pongerchamps')!); other.me.xp = 1000; disk.set('pongerchamps', JSON.stringify(other)); assert.ok(elsewhere()); assert.equal(load().me.xp, 1000); assert.ok(!elsewhere());
+  // A tab from before there was a locker writes only what it knows.
+  store({ ...s, me: { ...s.me, xp: 1000 } }); const { me: _, outfit: __, ...old } = JSON.parse(disk.get('pongerchamps')!); disk.set('pongerchamps', JSON.stringify({ ...old, best: 77 })); assert.ok(elsewhere()); const back = load(); assert.deepEqual([back.best, back.me.xp, back.me.style, back.me.own, back.outfit], [77, 1000, 55, ['comet'], s.outfit]);
+  // A newer game has put something in there: it stays.
+  disk.set('pongerchamps', JSON.stringify({ ...back, pets: ['cat'] })); const l = load(); assert.ok(!('pets' in l)); l.best = 78; store(l); assert.deepEqual(JSON.parse(disk.get('pongerchamps')!).pets, ['cat']); assert.equal(load().best, 78);
+  // Somebody has cleared the storage while the game is open: what it remembers is not thrown away.
+  disk.clear(); assert.ok(!elsewhere());
 });

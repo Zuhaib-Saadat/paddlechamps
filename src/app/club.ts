@@ -58,7 +58,7 @@ export class Club {
   }
   private dial(make: boolean): Meeting {
     // Somebody who opened the lobby may open it again if the place has forgotten it in the meantime.
-    const l = new Meeting(() => (this.kind === 'random' && !this.code ? `${MEET}/queue/anybody${VERSION}?key=${key()}` : `${MEET}/${this.kind}/${this.code}?key=${key()}${make || this.kind === 'random' ? '&make=1' : ''}${this.kind === 'lobby' ? `&name=${encodeURIComponent(this.view.name)}` : ''}`));
+    const l = new Meeting(() => (this.kind === 'random' && !this.code ? `${MEET}/queue/anybody${VERSION}?key=${key()}` : `${MEET}/${this.kind}/${this.code}?key=${key()}${make || this.kind === 'random' ? '&make=1' : ''}${this.kind === 'lobby' ? `&name=${encodeURIComponent(this.view.name)}` : ''}&look=${this.me().look}&hand=${this.me().hand}`));
     l.onRoom = m => { if (l === this.line) this.told(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
   }
 
@@ -132,6 +132,9 @@ export class Club {
   chat(text: string) { if (this.unsaid.length < 6) this.unsaid.push(text); this.utter(); }
   private unsaid: string[] = []; private spokeAt = -9999;
   private utter() { const t = performance.now(); if (!this.unsaid.length || !this.line.up || this.view.state !== 'open' || t - this.spokeAt < 800) return; this.spokeAt = t; this.line.send({ to: 'chat', text: this.unsaid.shift()! }); }
+  /** Another outfit, the other hand or a new level. */
+  wears() { const me = this.me(), is = me.look + me.hand; if (is === this.worn) return; this.worn = is; this.line.send({ to: 'wear', ...me }); this.duel?.dressed(me); }
+  private worn = '';
   rename(name: string) { this.view.name = name || nick(key()); this.line.send({ to: 'name', name: this.view.name }); this.host.news(); }
 
   /** Once per picture. */

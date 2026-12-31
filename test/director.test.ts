@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { NONE, worth } from '../src/app/ads.ts';
 import { Journal, read, sum, type Entry } from '../src/app/journal.ts';
@@ -60,6 +60,8 @@ test('it stays within its limits, only turns the opponents, and the same dice gi
 test('whoever sells the rescue must not set the trap: the difficulty knows nothing about adverts, and adverts nothing about the difficulty', () => {
   const uses = (f: string) => [...readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').matchAll(/from '(.*?)'/g)].map(m => m[1]!);
   assert.ok(!uses('director.ts').some(u => /ads|app\/|net\//.test(u)), String(uses('director.ts'))); assert.ok(!uses('road.ts').some(u => /ads/.test(u))); assert.deepEqual(uses('app/ads.ts'), []);
+  // Nor does anything that decides a rally know what somebody has bought, or how far they are.
+  const core = readdirSync(new URL('../src/core/', import.meta.url)).map(f => `core/${f}`); assert.ok(core.length > 6); for (const f of [...core, 'director.ts', 'road.ts', 'roster.ts']) assert.ok(!uses(f).some(u => /profile|wardrobe/.test(u)), f); assert.ok(!uses('profile.ts').some(u => !/^\.\/core\//.test(u)), 'the profile only listens');
   assert.equal(NONE.ready(), false); assert.ok(!worth(100, 10000, 0) && worth(6000, 10000, 1) && worth(100, 0, 3));
 });
 test('one more ball: once, only after the end, and score and multiplier stay', () => {

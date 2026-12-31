@@ -1,5 +1,7 @@
 // What the phone remembers: settings, progress on the tour, and how late this player's swipes arrive.
 import { EMOTES, PINS } from '../emotes.ts';
+import { headStart, newMe, readMe, type Me } from '../profile.ts';
+import { PLAIN, put, read, write } from '../wardrobe.ts';
 export interface Settings {
   tilt: 'low' | 'mid' | 'high';
   /** Turn = place (like leaning) or turn = speed (like steering a car). */
@@ -31,14 +33,23 @@ export interface Saved {
   /** Records, one set per difficulty: a relaxed run should not make a normal one look small. */
   runs: Partial<Record<Level, Best>>; played: number;
   learned: boolean; /** How often a tip has been shown, so that it stops one day. */ seen: { high: number; short: number; zone: number; trick: number; turn: number; snake: number }; lag: number; racket: string; /** The stickers next to the button of the tray. */ pins: number[]; /** What friends see in a lobby. Empty until the player has chosen one. */ name: string;
+  /** Experience, style points, what was bought, and the goals of the day. */
+  me: Me;
+  /** What this player wears, as the code of wardrobe.ts. `racket` says the same about the racket to older games. */
+  outfit: string;
 }
-const KEY = 'pongerchamps';
-const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }, learned: false, lag: 0.055, racket: 'hero', pins: [...PINS], name: '' });
+export const KEY = 'pongerchamps';
+const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }, learned: false, lag: 0.055, racket: 'hero', pins: [...PINS], name: '', me: newMe(), outfit: write(PLAIN) });
 
-export function load(): Saved {
+/** The level and the locker once more. A tab with a game from before there was a locker may still be open somewhere, and it drops what it does not know. */
+const SPARE = `${KEY}.me`;
+const inside = (raw: string | null): Record<string, unknown> => { try { const o: unknown = JSON.parse(raw ?? '{}'); return typeof o === 'object' && o !== null && !Array.isArray(o) ? (o as Record<string, unknown>) : {}; } catch { return {}; } };
+
+/** Makes a whole saved game from whatever was found. */
+export function parse(raw: string | null, spare: string | null = null): Saved {
   const base = fresh();
   try {
-    const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>, s = { ...base.settings } as Record<string, unknown>;
+    const o = inside(raw) as Partial<Saved>, two = inside(spare) as Partial<Saved>, s = { ...base.settings } as Record<string, unknown>;
     // Only accept what has the right kind: a broken or old file must never stop the game.
     const num = (v: unknown, d: number, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
     for (const [k, v] of Object.entries(o.settings ?? {})) {
@@ -48,8 +59,20 @@ export function load(): Saved {
     const stars: Record<string, number> = {}; for (const [k, v] of Object.entries(o.stars ?? {})) if (typeof v === 'number') stars[k] = Math.min(3, Math.max(0, Math.round(v)));
     const runs: Saved['runs'] = {}, old = (o.runs ?? {}) as Record<string, Partial<Best> | null>;
     for (const l of LEVELS) { const r = Object.hasOwn(old, l) ? old[l] : null; if (r && typeof r === 'object') runs[l] = { score: Math.round(num(r.score, 0, 0, 1e9)), returns: Math.round(num(r.returns, 0, 0, 1e6)), streak: Math.round(num(r.streak, 0, 0, 1e6)), mult: Math.round(num(r.mult, 1, 1, 99)), beaten: Math.round(num(r.beaten, 0, 0, 1e5)) }; }
-    const seen = (o.seen && typeof o.seen === 'object' ? o.seen : {}) as Partial<Saved['seen']>;
-    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played: Math.round(num(o.played, 0, 0, 1e6)), seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned: o.learned === true, lag: num(o.lag, base.lag, -0.04, 0.14), racket: typeof o.racket === 'string' ? o.racket : base.racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '' };
+    const seen = (o.seen && typeof o.seen === 'object' ? o.seen : {}) as Partial<Saved['seen']>, played = Math.round(num(o.played, 0, 0, 1e6)), learned = o.learned === true, racket = typeof o.racket === 'string' ? o.racket : base.racket;
+    // From before there was a locker: the racket that was won on the tour stays in the hand, and what was reached counts for the level.
+    const code = o.outfit ?? two.outfit, outfit = typeof code === 'string' ? read(code).outfit : put(PLAIN, 'racket', racket), me = readMe(o.me) ?? readMe(two.me) ?? headStart({ learned, played, stars: Object.values(stars).reduce((a, b) => a + b, 0) });
+    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played, seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned, lag: num(o.lag, base.lag, -0.04, 0.14), racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '', me, outfit: write(outfit) };
   } catch { return base; }
 }
-export function store(s: Saved) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: it just will not be remembered */ } }
+
+/** What this tab has read or written last, and what a newer game has saved that this one knows nothing about: that stays. */
+let known: string | null = null, rest: Record<string, unknown> = {};
+export function load(): Saved {
+  try { const raw = localStorage.getItem(KEY), s = parse(raw, localStorage.getItem(SPARE)); known = raw; rest = Object.fromEntries(Object.entries(inside(raw)).filter(([k]) => !Object.hasOwn(s, k))); return s; } catch { return fresh(); }
+}
+export function store(s: Saved) {
+  try { const raw = JSON.stringify({ ...rest, ...s }); localStorage.setItem(KEY, raw); known = raw; localStorage.setItem(SPARE, JSON.stringify({ me: s.me, outfit: s.outfit })); } catch { /* private mode: it just will not be remembered */ }
+}
+/** Whether another tab has saved something since. An invitation often opens a second one. */
+export function elsewhere(): boolean { try { const raw = localStorage.getItem(KEY); return raw !== null && raw !== known; } catch { return false; } }

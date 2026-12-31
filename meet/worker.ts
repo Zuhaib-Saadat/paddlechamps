@@ -58,7 +58,7 @@ export class Rooms {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url), kind = url.pathname.split('/')[1] as Kind, q = url.searchParams, now = Date.now() / 1000, pair = new WebSocketPair(), ws = pair[1];
     if (!this.known) { this.room = new Room(kind); this.known = true; }
-    const p = this.room.join(q.get('key')!, cleanName(q.get('name') ?? ''), q.get('make') === '1', now); this.ctx.acceptWebSocket(ws);
+    const p = this.room.join(q.get('key')!, cleanName(q.get('name') ?? ''), q.get('make') === '1', now, { look: q.get('look'), hand: q.get('hand') }); this.ctx.acceptWebSocket(ws);
     if (typeof p === 'string') { say(ws, { room: 'sorry', why: p }); ws.close(4000, p); return switching(pair[0]); }
     // The same phone again: the old line is dead or belongs to a forgotten tab.
     for (const w of this.ctx.getWebSockets()) if (w !== ws && this.who(w) === p.id) { this.tag(w, null); try { w.close(4001, 'elsewhere'); } catch { /* was closed already */ } }
@@ -94,6 +94,7 @@ export class Rooms {
       case 'emote': if (now - (this.felt.get(id) ?? 0) < 0.4) return; this.felt.set(id, now); return this.all({ room: 'emote', from: id, what: num(m.what) });
       case 'house': if (this.room.furnish(id, m)) return this.tell(now); return;
       case 'name': { const p = this.room.find(id); if (!p) return; p.name = cleanName(String(m.name ?? '')); return this.tell(now); }
+      case 'wear': if (this.room.wear(id, m)) return this.tell(now); return;
       case 'score': if (this.room.scored(id, pair, num(m.me), num(m.you))) this.all({ room: 'score', pair, score: this.room.d.score }); return;
       case 'ready': this.room.ready(id, pair, m.on !== false, now); return this.tell(now);
       case 'start': this.room.started(id, pair, m); return this.tell(now);

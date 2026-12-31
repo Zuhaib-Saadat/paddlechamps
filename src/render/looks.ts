@@ -1,7 +1,11 @@
 // What a character looks like, as plain data.
 export type HairStyle = 'short' | 'quiff' | 'bob' | 'pony' | 'spiky' | 'afro' | 'bun' | 'buns' | 'ring' | 'curly' | 'long' | 'tuft' | 'none';
-export type Extra = 'headband' | 'knot' | 'cap' | 'beanie' | 'hardhat' | 'headphones' | 'aviator' | 'laurel' | 'glasses' | 'shades' | 'moustache' | 'beard' | 'cape' | 'scarf' | 'bowtie' | 'bag' | 'wristband' | 'medal';
+export type Extra = 'headband' | 'knot' | 'cap' | 'beanie' | 'hardhat' | 'headphones' | 'aviator' | 'laurel' | 'party' | 'crown' | 'glasses' | 'shades' | 'moustache' | 'beard' | 'cape' | 'scarf' | 'bowtie' | 'bag' | 'wristband' | 'medal';
 export type Pattern = 'plain' | 'stripes' | 'plaid' | 'vest' | 'band' | 'split' | 'hoops';
+/** Pictures on both sides of a racket, what it leaves in the air, and how somebody celebrates. All of it is only for the eye. */
+export type Design = 'checkers' | 'melon' | 'pizza' | 'vinyl' | 'galaxy' | 'smile' | 'golden';
+export type Trail = 'sparks' | 'bubbles' | 'petals' | 'comet' | 'flames' | 'lightning' | 'rainbow' | 'stars' | 'gold' | 'aurora';
+export type Dance = 'hop' | 'guitar' | 'robot' | 'disco' | 'spin';
 
 export interface Look {
   skin: string;
@@ -11,7 +15,8 @@ export interface Look {
   lashes?: boolean; freckles?: boolean;
   shirt: string; shirt2: string; pattern: Pattern;
   shorts: string; long?: boolean; socks: string; shoes: string;
-  racket: { front: string; back: string; wood: string };
+  racket: { front: string; back: string; wood: string; design?: Design };
+  trail?: Trail; dance?: Dance;
   extras: Partial<Record<Extra, string>>;
   /** 1 is average. */
   tall: number; wide: number; belly: number;

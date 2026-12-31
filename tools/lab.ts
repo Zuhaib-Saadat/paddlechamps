@@ -11,7 +11,7 @@ import { makeArena, type ArenaName } from '../src/render/arenas.ts';
 import { PLACES, type PlaceId } from '../src/render/places.ts';
 import { BallView } from '../src/render/ballview.ts';
 import { Cue } from '../src/render/cue.ts';
-import { flourish, type Style } from '../src/core/shots.ts';
+import { flourish, swipe, type ShotKind, type Style } from '../src/core/shots.ts';
 
 const q = new URLSearchParams(location.search), view = q.get('view') ?? 'cast';
 const stage = new Stage(document.querySelector('canvas')!);
@@ -56,6 +56,28 @@ if (view === 'style') {
 }
 // ?view=stickers&who=0&bg=1f6fd0: every sticker and every move as they are shown in the tray.
 if (view === 'stickers') { const { Studio } = await import('../src/render/studio.ts'), { EMOTES } = await import('../src/emotes.ts'), st = new Studio(stage.gl, () => stage.scene.environment), who = Number(q.get('who') ?? 0), box = document.createElement('div'); box.style.cssText = `position:fixed;inset:0;z-index:9;background:#${q.get('bg') ?? '1f6fd0'};display:grid;grid-template-columns:repeat(6,1fr);gap:4px;font:700 14px Nunito;color:#fff;text-align:center`; const t = performance.now(); for (const e of EMOTES.values()) if (e.pose) box.insertAdjacentHTML('beforeend', `<div><img src="${st.draw(looks[who]!, String(who), e.pose)}" width=${q.get('px') ?? 150}><br>${e.text}</div>`); console.info('stickers in', Math.round(performance.now() - t), 'ms'); document.body.append(box); }
+// ?view=trails&shot=drive: every trail from the locker (0 is the plain streak). ?view=hats, ?view=rackets: the rest of it.
+if (view === 'trails' || view === 'rackets' || view === 'hats') {
+  const { PARTS, PLAIN, look, put: wear } = await import('../src/wardrobe.ts'), part = view === 'trails' ? 'trail' : view === 'rackets' ? 'racket' : 'head', ids = q.get('part') ? PARTS[q.get('part') as 'neck'] : view === 'rackets' ? PARTS.racket.slice(9) : PARTS[part];
+  const { Effects } = await import('../src/render/effects.ts'), fx = new Effects(); stage.scene.add(fx.root); stage.update(0.01, 0, 1.95, 0, 0); const wide = view === 'trails' ? 1.5 : 0.85, back = view === 'trails' || q.get('back');
+  const kind = (q.get('shot') ?? 'power') as ShotKind, style = kind === 'turnaround' || kind === 'snake', ball = { x: 0.34, y: kind === 'snake' ? 0.6 : 1.02, z: -0.42 }, crew = ids.map((id, i) => {
+    const per = Math.ceil(ids.length / Number(q.get('rows') ?? 1)), row = Math.floor(i / per), x = ((i % per) - (per - 1) / 2) * wide, z = -row * 2.6, l = look(wear({ ...PLAIN, hair: Number(q.get('hair') ?? 0) }, (q.get('part') ?? part) as 'head', id));
+    return { p: put(l, x, z, back ? 0 : Math.PI), s: all[all.length - 1]!.s, l, x, z, at: { x: 0, y: 0, z: 0, way: -1 } };
+  });
+  if (view === 'trails') for (let t = 0; t < Number(q.get('to') ?? 0.7); t += 1 / 60) {
+    for (const { p, s, l, x, z, at } of crew) {
+      if (!t) { s.ball = ball; s.inc = { t: 0.62, x: ball.x, y: ball.y, z: ball.z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: 0, bounceX: 0, bounceZ: 0, low: kind === 'snake', deep: null }; }
+      s.t = t; const k = Math.min(1, Math.max(0, (t - 0.1) / 0.45)); s.twirl = style && t < 0.52 ? (kind === 'snake' ? 0.3 * Math.sin(k * Math.PI * 2) : k) : 0;
+      if (t >= 0.52 && !s.swing) s.swing = { at: 0.55, contact: 0.62, until: 1.04, stroke: style ? flourish(kind as Style, 1) : swipe({ aim: 0.5, charge: 0.8 }), w: { perfect: 0.05, good: 0.1, ok: 0.17 }, e: 0, shot: kind, done: false, miss: null, from: null, meet: null, hitAt: 0 };
+      if (s.swing && t >= 0.62 && !s.swing.done) { s.swing.done = true; s.swing.from = { ...ball, vx: 0, vy: 0, vz: 0, top: 0, side: 0 }; s.inc = null; }
+      p.update(1 / 60, s); const h = p.shed; if (!h.on || !l.trail) { at.way = -1; continue; }
+      const X = x + h.x, Z = z + h.z, d = Math.hypot(X - at.x, h.y - at.y, Z - at.z); if (at.way < 0) at.way = 0; else { at.way += d; for (let i = 0; at.way > 0.1 && i < 6; i++) { at.way -= 0.1; const u = 1 - at.way / d; fx.shed(l.trail, at.x + (X - at.x) * u, at.y + (h.y - at.y) * u, at.z + (Z - at.z) * u); } } at.x = X; at.y = h.y; at.z = Z;
+    }
+    fx.update(1 / 60, stage.camera);
+  }
+  frozen = view === 'trails'; tick.push(dt => { if (!frozen) fx.update(dt, stage.camera); }); fx.update(0.01, stage.camera);
+  if (view === 'trails') cam(0, Number(q.get('up') ?? 3.4), Number(q.get('back') ?? 7.4), 0, 0.55, -1.2, Number(q.get('fov') ?? 46)); else cam(0, 1.6, Number(q.get('far') ?? 6), 0, Number(q.get('at') ?? 0.75), 0, Number(q.get('fov') ?? 24));
+}
 if (view === 'back') { looks.forEach((l, i) => put(l, (i - 4) * 0.86, 0, 0)); cam(0, 5.2, 5.6, 0, 0.6, 0, 22); }
 if (view === 'table') { const t = new Table({ top: '#1f6fd0', line: '#ffffff', frame: '#184f9a', leg: '#3a4256', net: '#ffffff' }); stage.scene.add(t.root); put(looks[0]!, Number(q.get('x') ?? 0), Number(q.get('z') ?? 1.95), 0); put(looks[Number(q.get('who') ?? 1)]!, 0, -1.95, Math.PI); }
 

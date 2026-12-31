@@ -1,10 +1,12 @@
 // Stickers: a character with a big expression, cut out with a white edge. Drawn by the game itself, so everybody has their own.
 import * as THREE from 'three';
+import { Effects } from './effects.ts';
 import type { Mood } from './face.ts';
 import type { Look } from './looks.ts';
 import { Ponger, type Act, type Scene } from './ponger.ts';
+import { Shadow } from './shadow.ts';
 
-export interface Pose { mood: Mood; /** Drawn around the character. */ with?: Prop; act?: Act; /** Seconds into the move. */ at?: number; /** The whole body instead of head and shoulders. */ body?: boolean; shades?: boolean; tilt?: number }
+export interface Pose { mood: Mood; /** Drawn around the character. */ with?: Prop; act?: Act; /** Seconds into the move. */ at?: number; /** The whole body instead of head and shoulders. */ body?: boolean; shades?: boolean; tilt?: number; /** The upper body, for clothes. */ chest?: boolean; /** In the middle of a turnaround, with the trail around them and without the white edge. */ swing?: boolean }
 export type Prop = 'joy' | 'tears' | 'hearts' | 'flames' | 'steam' | 'sweat' | 'zzz' | 'ask' | 'shock' | 'stars' | 'party' | 'notes';
 const SIZE = 192, INNER = 184;
 const still = (): Scene => ({ t: 0, x: 0, z: 1.95, vx: 0, vz: 0, ball: null, inc: null, swing: null, charge: 0, winding: false, over: 0, twirl: 0, serve: null });
@@ -26,15 +28,27 @@ export class Studio {
   private later() { clearTimeout(this.away); this.away = setTimeout(() => this.rest(), 4000); }
   /** One sticker as a picture for the page. It never touches the game's own picture. */
   draw(look: Look, key: string, o: Pose): string {
-    const p = this.model(o.shades ? { ...look, extras: { ...look.extras, shades: look.extras.shades ?? '#20222b' } } : look, key + (o.shades ? '+' : '')), s = still(), gl = this.gl;
+    const p = this.model(o.shades ? { ...look, extras: { ...look.extras, shades: look.extras.shades ?? '#20222b' } } : look, key + (o.shades ? '+' : '')), s = still();
     for (let i = 0; i < 24; i++) p.update(1 / 30, s); if (o.act) { p.play(o.act, 9); for (let t = 0; t < (o.at ?? 0.4); t += 1 / 60) p.update(1 / 60, s); } p.face.show(o.mood);
+    if (o.swing) return this.streak(p, look, s);
     // Tilted around the neck, not around the feet.
     const y = look.tall, tilt = o.tilt ?? 0; p.root.rotation.z = tilt; p.root.position.x -= Math.sin(tilt) * 1.05 * y; p.unarmed(!o.body && !o.act); this.scene.environment = this.env();
-    if (o.body) { const up = o.act === 'trick'; this.cam.fov = up ? 31 : 28; this.cam.position.set(0, y * 1.1, 5); this.cam.lookAt(0, y * (up ? 1.2 : 0.92), 0); } else { this.cam.fov = o.act ? 36 : 32; this.cam.position.set(0, y * 1.2, 3.4); this.cam.lookAt(0, y * (o.act ? 1.28 : 1.13), 0); } this.cam.updateProjectionMatrix();
-    const to = this.target(), was = gl.getRenderTarget(), back = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha(), px = new Uint8Array(INNER * INNER * 4);
-    gl.setRenderTarget(to); gl.setClearColor(0x000000, 0); gl.clear(); gl.render(this.scene, this.cam); gl.readRenderTargetPixels(to, 0, 0, INNER, INNER, px); gl.setRenderTarget(was); gl.setClearColor(back, alpha);
-    p.root.rotation.z = 0; p.root.position.x = 0; p.play('none', 0); this.later();
+    if (o.chest) { this.cam.fov = 27; this.cam.position.set(0, y * 0.98, 3.4); this.cam.lookAt(0, y * 0.75, 0); }
+    else if (o.body) { const up = o.act === 'trick'; this.cam.fov = up ? 31 : 28; this.cam.position.set(0, y * 1.1, 5); this.cam.lookAt(0, y * (up ? 1.2 : 0.92), 0); } else { this.cam.fov = o.act ? 36 : 32; this.cam.position.set(0, y * 1.2, 3.4); this.cam.lookAt(0, y * (o.act ? 1.28 : 1.13), 0); } this.cam.updateProjectionMatrix();
+    const px = this.shoot(); p.root.rotation.z = 0; p.root.position.x = 0; p.play('none', 0); this.later();
     return cut(px, o);
+  }
+  private shoot() {
+    const gl = this.gl, to = this.target(), was = gl.getRenderTarget(), back = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha(), px = new Uint8Array(INNER * INNER * 4);
+    gl.setRenderTarget(to); gl.setClearColor(0x000000, 0); gl.clear(); gl.render(this.scene, this.cam); gl.readRenderTargetPixels(to, 0, 0, INNER, INNER, px); gl.setRenderTarget(was); gl.setClearColor(back, alpha); return px;
+  }
+  private fx: Effects | null = null;
+  /** The trail of a racket: a turnaround, seen a little from above, a moment before the ball is hit. */
+  private streak(p: Ponger, look: Look, s: Scene): string {
+    const fx = this.fx ??= new Effects(), swing = new Shadow([['turnaround', 1]]), trail = look.trail; this.scene.add(fx.root); fx.amount = 1; this.scene.environment = this.env(); p.unarmed(false); p.root.rotation.y = 0;
+    this.cam.fov = 25; this.cam.position.set(0, 2.5, 3.6); this.cam.lookAt(0, 0.86, 0); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); s.x = s.z = 0; let way = 0, x = 0, y = 0, z = 0;
+    for (let t = 0; t < 0.6; t += 1 / 60) { swing.step(1 / 60, s, 1); p.update(1 / 60, s); const h = p.shed; if (h.on && trail) { way += Math.hypot(h.x - x, h.y - y, h.z - z); x = h.x; y = h.y; z = h.z; if (way > 0.12) { way = 0; fx.shed(trail, x, y, z); } } fx.update(1 / 60, this.cam); }
+    const px = this.shoot(); this.scene.remove(fx.root); p.root.rotation.y = Math.PI + 0.1; fx.update(9, this.cam); this.later(); return cut(px, { mood: 'calm', body: true, swing: true });
   }
   private model(look: Look, key: string): Ponger { if (this.who?.key !== key) { this.rest(); const p = new Ponger(look); p.root.rotation.y = Math.PI + 0.1; this.scene.add(p.root); this.who = { key, p }; } return this.who!.p; }
   /** Nobody is needed for a while. */
@@ -51,6 +65,7 @@ function cut(px: Uint8Array, o: Pose): string {
   const [all, g] = sheet(SIZE), m = (SIZE - INNER) / 2; if (o.with) PROPS[o.with]?.(g, false); g.drawImage(fig, m, m); if (o.with) PROPS[o.with]?.(g, true);
   // Head and shoulders end in a soft round shape at the bottom, not in a straight cut.
   if (!o.body) { g.globalCompositeOperation = 'destination-in'; g.beginPath(); g.moveTo(0, 0); g.lineTo(SIZE, 0); g.lineTo(SIZE, 128); g.bezierCurveTo(SIZE - 6, 176, 142, SIZE - 8, SIZE / 2, SIZE - 8); g.bezierCurveTo(50, SIZE - 8, 6, 176, 0, 128); g.fill(); g.globalCompositeOperation = 'source-over'; }
+  if (o.swing) return all.toDataURL('image/webp', 0.9);
   const [white, w] = sheet(SIZE); for (let i = 0; i < 20; i++) w.drawImage(all, Math.cos(i * Math.PI / 10) * 5.4, Math.sin(i * Math.PI / 10) * 5.4); w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fff'; w.fillRect(0, 0, SIZE, SIZE); w.globalCompositeOperation = 'source-over'; w.drawImage(all, 0, 0);
   return white.toDataURL('image/webp', 0.9);
 }

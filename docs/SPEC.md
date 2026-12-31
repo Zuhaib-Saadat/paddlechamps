@@ -10,9 +10,10 @@ A 3D arcade table tennis game for phones, held upright and played with one hand:
 | Camera | Bird's eye, slightly angled | 56 degrees down, behind your player. The table is long, and so is the screen. The camera runs along a little, so that everything can be drawn larger |
 | Orientation | Upright | Easy to play with one hand. The court fills the upper two thirds; the lower third is only floor, so the thumb never covers the ball, the ring or your player. Menus have their buttons at the bottom. Computers show a wide picture (44 degrees). The first version was landscape; the owner changed that on 2026-12-30 |
 | Controls | Motion and touch | Turn = left/right, tip = forward/back, thumb = shots, hold = power |
-| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so another phone can take the other side (section 10) |
+| Opponent | Both | The computer now. The match rules treat both sides alike and report events, so another phone can take the other side (section 11) |
 | Main attraction | Endless rally | Since 2026-12-30: first on the title screen, built around chasing your own record. Whoever you beat is replaced by the next one while the ball stays in the air. The tour and the lessons come second |
 | Physics | Hybrid | Real flight, spin, bounce and net, with lighter gravity and an aim solver: a well-timed ball always lands where it was aimed |
+| Progress | A player of one's own | Since 2026-12-31: matches, daily goals and shots for show bring levels and points for clothes, trails and dances. It has to take days and weeks, not minutes (section 9) |
 | Platform | Mobile browser | No app store, no install. Android Chrome first, iPhone Safari second |
 | Tools | TypeScript, three.js, React, Vite | Own ball physics instead of Rapier: one ball, one table and one net do not need a physics engine, spin needs special rules anyway, and it stays small and exactly repeatable |
 
@@ -188,9 +189,40 @@ All of it are numbers in one table (`RULES`) with a name. Every run is written i
 
 On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 
-**What keeps people playing is the game.** No waiting, no lives to buy, no daily duties, no reminders, no loss that could not have been avoided. After a run: what was reached, what was new, what was missing, and one button to go again.
+**What keeps people playing is the game.** No waiting, no lives to buy, no reminders, no loss that could not have been avoided. The goals of the day are an offer: a day without playing costs nothing. After a run: what was reached, what was new, what was missing, what it has brought, and one button to go again.
 
-## 9. Look, sound, feel
+## 9. My player: levels, goals, the locker
+
+A badge on the title page leads to it. What counts is in `src/profile.ts`, what there is to wear in `src/wardrobe.ts`; both know no browser. It counts in the endless rally, on the tour and against friends, not in the lessons.
+
+| | XP (level) | Style points (locker) |
+|---|---|---|
+| Ball that lands | 1 | |
+| Point won, opponent beaten | 5 | |
+| Match finished / won | 8 / 15 more | |
+| Turnaround / snake that lands | 5 / 8 | 10 / 15, and 5 more if it does not come back |
+| Goal of the day: easy / medium / hard | 40 / 70 / 100 | 20 / 35 / 50 |
+| New level | | 40 |
+
+- **Shots for show wear out.** Each of the two pays in full five times a day, then half ten times, then a fifth. The very same trick twice in a row pays half; the other direction is another trick.
+- **Levels.** The first takes 200 XP, each further one 40 more, from level 50 on every one the same. Ten things come only with a level (3, 5, 8, 12, 16, 20, 25, 30, 40, 50).
+- **Three goals a day**, one of each kind, new at midnight and the same for everybody. All of them can be reached alone. One a day may be swapped. Never two of the same sort on one day.
+- **The locker** has 16 parts from the hair to the dance after a win. Whatever is free or owned is worn with a tap; everything else can be tried on first. All of it together costs 18,700. Skin, hair, eyes and the usual colours are free, rackets won on the tour stay the player's own. Friends see the outfit and the level in the lobby and in the match, and the stickers wear it too.
+- **Told at the right moment.** Style points stand at the shot itself ("+10 style"). Goals and levels wait until the ball rests; in the endless rally, where it never does, they take the line of the record. The card at the end adds everything up.
+- **Fair.** Nothing in the locker makes anybody play better, and nothing hides anything: the ball keeps the colour of its spin. No real money, no countdowns, no streaks of days that can be lost, no reminders.
+- **Where it is kept:** on the phone, like everything else. The browser is asked not to throw it away, and a backup code in the settings takes it to another phone. Whoever played before there were levels began with a head start, at most level 5.
+
+How long it takes, with 20 minutes a day (`npm run balance:xp`, simulated people who land 3 to 13 turnarounds and 1 to 6 snakes a day):
+
+| | Level after a day / week / month / two months | Style points after a week / month / two months |
+|---|---|---|
+| First day | 3 / 13 / 30 / 43 | 1,300 / 4,700 / 8,500 |
+| Warmed up | 4 / 14 / 32 / 46 | 2,000 / 7,800 / 14,400 |
+| Good | 4 / 16 / 37 / 54 | 2,400 / 9,200 / 17,800 |
+
+Four times as many shots for show bring about one and a half times the points. XP per minute is about the same in the endless rally and on the tour, so nobody has to play what they like less.
+
+## 10. Look, sound, feel
 
 - Rounded, soft, bright; no dark outlines (that is Whabbam!'s look). The sport's own things are the design: table blue with white lines, orange ball, red and black rubber, and the umpire's flip-card scoreboard for all numbers.
 - Characters with big heads, bendy arms and faces that react. They get ready, wind up, stretch, celebrate and sulk. The racket leaves a streak in the colour of the spin. Shots on the run become a lunge; a late dash or a ball far away becomes a dive with a landing. That is only for the eye: reach and timing come from the rules. Arms may stretch, legs never do.
@@ -201,7 +233,7 @@ On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 - Sound and music are made in code. The music gains instruments as the rally gets longer and the multiplier higher.
 - 60 pictures a second on a mid-range phone; the resolution adapts by itself.
 
-## 10. How it is built
+## 11. How it is built
 
 ```
 src/core    the rules: ball, shots, timing, match, computer opponent. No screen, no browser. 120 steps a second, repeatable
@@ -210,6 +242,7 @@ src/render  three.js: arenas, characters, ball, effects, camera
 src/audio   sounds and music, made in code
 src/app     React: menus, score, settings, tutorial. Never touches the 3D scene directly
 src/net     what two phones would tell each other, and a match that runs on it
+src/profile.ts, src/wardrobe.ts   levels, goals and points; what there is to wear, and an outfit as a short code
 ```
 
 `core` reports events (`hit`, `bounce`, `point`...). Graphics, sound, vibration, tutorial and network all listen to the same ones.
@@ -220,7 +253,7 @@ src/net     what two phones would tell each other, and a match that runs on it
 
 **Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. The host names the lobby and chooses the arena, which everybody sees behind it. After a match all are back in the lobby: who won, the wins of everybody, who plays next. Friends who wait sit in the stands behind the opponent on everybody's phone: they watch live, throw emojis that land beside the table, and what they write appears above their head. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. A short break of the line is not even noticed as long as one of the two ways works; if both are gone, the picture stops with a small note and goes on by itself. Phones that cannot reach each other use a relay nearby, and the number at the top says which way it is. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
 
-## 11. Order of work
+## 12. Order of work
 
 1. Ball, table, shots, timing, rules, computer opponent; tuned with simulated matches
 2. Tilt and thumb; tested with a simulated phone in every grip
@@ -229,9 +262,10 @@ src/net     what two phones would tell each other, and a match that runs on it
 5. Network layer
 6. **Play test on a real phone**, then tune from what it feels like
 7. Online: lobby and random opponent (built and first played between real phones on 2026-12-30), with stands for those who wait
-8. Later, if wanted: two against two, clothes and rackets, more arenas, comparing records
+8. Shots for show, levels, goals of the day and the locker (2026-12-31)
+9. Later, if wanted: two against two, more arenas, comparing records, opponents who show off as well, goals of the week
 
-## 12. How it is tested
+## 13. How it is tested
 
 - `npm test`: physics, aim, timing, rules, gestures, tilt, network, lessons, saving, web server; and that every opponent plays in character, gets harder one after the other, and never reacts to a swipe before the ball is hit.
 - `npm run balance`: thousands of points between simulated players of different skill and every opponent.

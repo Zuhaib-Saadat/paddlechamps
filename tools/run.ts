@@ -4,15 +4,15 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { Brain, type Player } from '../src/core/brain.ts';
 import { FEET, HELP, type Level } from '../src/core/help.ts';
-import { Match } from '../src/core/match.ts';
-import { Run } from '../src/core/run.ts';
+import { Match, type GameEvent } from '../src/core/match.ts';
+import { Run, type RunEvent } from '../src/core/run.ts';
 import { Director, RULES, type Mood, type Past, type Rules } from '../src/director.ts';
 import { Road } from '../src/road.ts';
 import { Human, PEOPLE, type Person } from './human.ts';
 import { at, average } from './sim.ts';
 
 export interface Trip { mood: Mood; goal: number; pushes: number[]; score: number; beaten: number; returns: number; streak: number; mult: number; secs: number; ended: boolean; faced: number[]; fell: number[]; when: number[]; balls: number }
-export function trip(person: number, level: Level, seed: number, most = 1800, past: Past[] = [], goal = 0, rules: Rules = RULES, who: Person = PEOPLE[person]!): Trip {
+export function trip(person: number, level: Level, seed: number, most = 1800, past: Past[] = [], goal = 0, rules: Rules = RULES, who: Person = PEOPLE[person]!, hear?: (e: GameEvent, news: RunEvent[]) => void): Trip {
   const h = HELP[level], road = new Road(seed), run = new Run(goal), boss = new Director(past, goal, seed, rules), m = new Match({ relay: true, server: 1, help: [{ feet: FEET.some, ease: h.ease, style: !!who.style }, {}] }), me = new Human(m, 0, who, seed + 2);
   const style = (n: number): Player => { const t = boss.style(road.stop(n), run); return { ...t, skill: { ...t.skill, tempo: t.skill.tempo * h.tempo } }; };
   const meet = (n: number) => { m.players[0].help.ease = h.ease * boss.ease(n); o.pushes.push(boss.push(n, run)); return new Brain(m, 1, style(n), seed + n); };
@@ -20,7 +20,7 @@ export function trip(person: number, level: Level, seed: number, most = 1800, pa
   let them = meet(1);
   while (!run.over && m.t < most) {
     them.step(); me.step(); m.step();
-    for (const e of m.drain()) { if (e.type === 'enter') them = meet(run.beaten + 1); for (const r of run.on(e)) { if (r.type === 'beaten') { boss.won(); o.faced.push(run.beaten); o.when.push(m.t); } if (r.type === 'lost') { boss.lost(); them.tune(style(run.beaten + 1)); o.fell.push(run.beaten + 1); } if (r.type === 'near') them.tune(style(run.beaten + 1)); if (r.type === 'ball') o.balls++; } }
+    for (const e of m.drain()) { if (e.type === 'enter') them = meet(run.beaten + 1); const news = run.on(e); hear?.(e, news); for (const r of news) { if (r.type === 'beaten') { boss.won(); o.faced.push(run.beaten); o.when.push(m.t); } if (r.type === 'lost') { boss.lost(); them.tune(style(run.beaten + 1)); o.fell.push(run.beaten + 1); } if (r.type === 'near') them.tune(style(run.beaten + 1)); if (r.type === 'ball') o.balls++; } }
   }
   return Object.assign(o, { score: run.score, beaten: run.beaten, returns: run.returns, streak: run.longest, mult: run.best, secs: m.t, ended: run.over });
 }

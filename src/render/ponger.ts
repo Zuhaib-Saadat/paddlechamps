@@ -6,13 +6,14 @@ import { clamp, lerp, smooth, span } from '../core/math.ts';
 import type { Incoming, Swing } from '../core/match.ts';
 import { TOSS } from '../core/match.ts';
 import { isStyle } from '../core/shots.ts';
+import { design } from './design.ts';
 import { Face, type Mood } from './face.ts';
 import { Footwork } from './footwork.ts';
 import { HEAD_R, SQUASH, buildHead } from './head.ts';
 import { Limbs } from './limbs.ts';
 import type { Look } from './looks.ts';
 import { SPIN } from './ballview.ts';
-import { ball, box, cone, paint, pill, ring, tint, toy, tube, turned, vinyl, type V3 } from './shape.ts';
+import { ball, box, cone, merge, paint, pill, ring, tint, toy, tube, turned, vinyl, type V3 } from './shape.ts';
 import { Swoosh } from './swoosh.ts';
 
 const V = THREE.Vector3;
@@ -117,7 +118,11 @@ export class Ponger {
   private head = new THREE.Group();
   private limbs: Limbs;
   private racket = new THREE.Group();
-  private swoosh = new Swoosh();
+  private swoosh: Swoosh;
+  /** Where the blade is while it leaves a streak, in this player's own frame: whatever flies off it begins there. */
+  readonly shed = { on: false, x: 0, y: 0, z: 0 };
+  /** Turned on the spot, in radians: only in the locker, to be looked at from all sides. */
+  turned = 0;
   /** Seen from above and behind, a smaller head leaves the view free to body and racket. */
   headSize = 1;
   /** 1 in menus and portraits, smaller at the table (see SMALL). The racket still meets the ball: only the body around it changes. */
@@ -136,8 +141,8 @@ export class Ponger {
   private capeRest: Float32Array | null = null;
   private mats: THREE.Material[] = [];
   private maps: THREE.Texture[] = [];
-  private rubber: THREE.MeshStandardMaterial;
-  private hand: 1 | -1;
+  private rubber: THREE.MeshStandardMaterial; private cover: THREE.MeshStandardMaterial | null = null;
+  readonly hand: 1 | -1;
 
   private now = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
   private from = copy(READY, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], [0, 0, 0], 0, 0));
@@ -166,7 +171,7 @@ export class Ponger {
   private moodFor = 0;
 
   constructor(look: Look, hand: 1 | -1 = 1) {
-    this.look = look; this.hand = hand;
+    this.look = look; this.hand = hand; this.swoosh = new Swoosh(look.trail);
     const skin = this.keep(vinyl({ roughness: 0.62 })), cloth = this.keep(vinyl({ roughness: 0.78, rim: 0.26 }));
     const t = look.tall, w = look.wide;
 
@@ -212,6 +217,10 @@ export class Ponger {
     const r = look.racket, blade = (z: number, color: string) => paint(tube(0.117, 0.117, 0.007, 34), color, [0, 0, z], [1, 1, 1.07], [Math.PI / 2, 0, 0]);
     this.rubber = this.keep(vinyl({ roughness: 0.5, rim: 0.2, emissive: new THREE.Color('#ffb02e'), emissiveIntensity: 0 }));
     this.racket.add(toy([blade(-0.0085, r.front), blade(0.0085, r.back), paint(tube(0.123, 0.123, 0.011, 34), r.wood, [0, 0, 0], [1, 1, 1.07], [Math.PI / 2, 0, 0]), paint(box(0.062, 0.05, 0.016, 0.008), r.wood, [0, -0.122, 0]), paint(box(0.03, 0.125, 0.027, 0.012), r.wood, [0, -0.19, 0]), paint(box(0.032, 0.014, 0.029, 0.004), '#b9793b', [0, -0.246, 0])], this.rubber));
+    if (r.design) { // a picture on both sides
+      const m = this.cover = this.keep(vinyl({ map: design(r.design), vertexColors: false, roughness: r.design === 'golden' ? 0.28 : 0.5, metalness: r.design === 'golden' ? 0.55 : 0, rim: 0.2, emissive: new THREE.Color('#ffb02e'), emissiveIntensity: 0 })), side = (z: number, turn: number) => new THREE.CircleGeometry(0.1165, 34).scale(1, 1.07, 1).rotateY(turn).translate(0, 0, z);
+      const pic = new THREE.Mesh(merge([side(0.0124, 0), side(-0.0124, Math.PI)]), m); pic.receiveShadow = true; this.racket.add(pic);
+    }
     this.root.add(this.racket, this.swoosh.mesh);
     this.root.scale.setScalar(t);
   }
@@ -237,7 +246,7 @@ export class Ponger {
   update(dt: number, s: Scene) {
     this.time += dt;
     const scale = this.scale, h = this.hand;
-    this.root.position.set(s.x, 0, s.z); this.root.scale.setScalar(scale * this.here); this.turn(dt, s); const angle = this.spin - this.whirl.k * Math.PI * 2; if (angle || this.spun) { this.root.rotation.y = angle; this.spun = angle !== 0; }
+    this.root.position.set(s.x, 0, s.z); this.root.scale.setScalar(scale * this.here); this.turn(dt, s); const angle = this.spin - this.whirl.k * Math.PI * 2 + this.turned; if (angle || this.spun) { this.root.rotation.y = angle; this.spun = angle !== 0; }
     this.flow.x += (s.vx - this.flow.x) * Math.min(1, dt * 12); this.flow.z += (s.vz - this.flow.z) * Math.min(1, dt * 12);
     const wild = this.move(dt, s, h, scale), legs = this.legs; legs.update(dt, s, scale); this.free = s.swing && s.t < s.swing.contact ? 0 : this.free + dt;
     const over = Math.min(1, legs.tilt * 1.6), axis = AXIS.set(legs.dz, 0, -legs.dx); if (angle) axis.applyAxisAngle(UP, -angle); TILT.setFromAxisAngle(axis, legs.tilt);
@@ -278,7 +287,7 @@ export class Ponger {
     this.racket.position.copy(BL); this.racket.quaternion.setFromRotationMatrix(MT.makeBasis(X, Y, Z));
     if (this.toss.y > 0) { this.racket.position.y += this.toss.y; this.racket.quaternion.multiply(TURN.setFromAxisAngle(SIDEWAYS, this.toss.a)); }
     // The streak hangs in the air, whatever the body does: it is kept as if nobody turned.
-    const sw = s.swing, seen = (sw && this.swingAt === sw.at && s.t < sw.contact + (sw.shot === 'snake' ? 0.33 : 0.19)) || this.whirl.drawn; if (angle) { BL.applyAxisAngle(UP, angle); Y.applyAxisAngle(UP, angle); } this.swoosh.mesh.rotation.y = -angle; this.swoosh.update(dt, seen ? BL : null, Y);
+    const sw = s.swing, seen = (sw && this.swingAt === sw.at && s.t < sw.contact + (sw.shot === 'snake' ? 0.33 : 0.19)) || this.whirl.drawn; if (angle) { BL.applyAxisAngle(UP, angle); Y.applyAxisAngle(UP, angle); } this.swoosh.mesh.rotation.y = -angle; this.swoosh.update(dt, seen ? BL : null, Y); const D = this.shed; if ((D.on = !!seen && !!this.look.trail)) { D.x = s.x + BL.x * scale; D.y = BL.y * scale; D.z = s.z + BL.z * scale; }
 
     // --- legs ---
     for (const i of [0, 1] as const) {
@@ -299,7 +308,7 @@ export class Ponger {
     this.blink -= dt; if (this.blink < -0.11) this.blink = 1.6 + Math.random() * 3;
     if (this.moodFor > 0) this.moodFor -= dt; else this.mood = s.inc || s.winding ? 'focus' : 'calm';
     this.face.show(this.blink < 0 && (this.mood === 'calm' || this.mood === 'focus') ? 'blink' : this.mood);
-    this.rubber.emissiveIntensity += ((s.winding ? 0.15 + s.charge * 0.95 : 0) - this.rubber.emissiveIntensity) * Math.min(1, dt * 18);
+    this.rubber.emissiveIntensity += ((s.winding ? 0.15 + s.charge * 0.95 : 0) - this.rubber.emissiveIntensity) * Math.min(1, dt * 18); if (this.cover) this.cover.emissiveIntensity = this.rubber.emissiveIntensity * 0.7;
   }
 
   /** Turning around: the body follows the thumb, is all the way round when the racket meets the ball, and goes a little past it. */
@@ -336,7 +345,8 @@ export class Ponger {
     if (asked === 'trick' && a0 > FLY.from && a0 < FLY.to) { const k = (a0 - FLY.from) / (FLY.to - FLY.from); this.toss.y = 4 * k * (1 - k) * FLY.high; this.toss.a = k * FLY.turns * Math.PI * 2; } else { this.toss.y = Math.max(0, this.toss.y - dt * 9); if (!this.toss.y) this.toss.a = 0; }
     const beat = a0 * STEPS * Math.PI, dance = asked === 'disco' || asked === 'twist', on = dance ? Math.min(1, (this.act.len - a0) / 0.25) : 0;
     this.sway += ((dance ? Math.sin(beat) * 0.07 * on : 0) - this.sway) * ease; for (const i of [0, 1] as const) this.feet[i] += ((dance ? Math.max(0, Math.sin(beat + (i ? 0 : Math.PI))) * 0.09 * on : 0) - this.feet[i]) * ease;
-    const goal = asked === 'disco' ? smooth(span(a0, 0.95, 1.6)) * Math.PI * 2 * h : asked === 'spin' ? smooth(span(a0, 0.18, 1.15)) * Math.PI * 4 * h : 0; if (goal) this.spin = Math.abs(goal) >= Math.PI * (asked === 'spin' ? 4 : 2) - 1e-6 ? 0 : goal; else this.spin -= this.spin * ease;
+    // Whoever celebrates for long turns around again and again.
+    const lap = this.act.len < 4 ? a0 : a0 % (asked === 'spin' ? 2.3 : 3.6), goal = asked === 'disco' ? smooth(span(lap, 0.95, 1.6)) * Math.PI * 2 * h : asked === 'spin' ? smooth(span(lap, 0.18, 1.15)) * Math.PI * 4 * h : 0; if (goal) this.spin = Math.abs(goal) >= Math.PI * (asked === 'spin' ? 4 : 2) - 1e-6 ? 0 : goal; else this.spin -= this.spin * ease;
     // A hop on one foot while the body goes round.
     const turned = Math.abs(this.whirl.k), hop = turned > 0.02 && turned < 1 ? Math.sin(turned * Math.PI) : 0, right = this.whirl.k > 0; if (hop) this.feet[right ? 0 : 1] = Math.max(this.feet[right ? 0 : 1], 0.13 * hop);
 
@@ -391,7 +401,7 @@ export class Ponger {
       else if (this.act.kind === 'bow') { mirror(BOW, h, W); const k = smooth(clamp(a / 0.3)) * smooth(clamp((this.act.len - a) / 0.35)); mirror(READY, h, SCRATCH); mix(SCRATCH, W, k, W); }
       else if (this.act.kind === 'guitar') { mirror(GUITAR, h, W); const k = Math.sin(a * STEPS * Math.PI * 2); W.off.y += k * 0.13; W.lean += 0.09 * Math.sin(a * STEPS * Math.PI); W.roll = h * 0.09 * Math.sin(a * STEPS * Math.PI); W.low = 0.05 + 0.04 * Math.abs(k); }
       else if (this.act.kind === 'robot') { const k = a * STEPS * 0.95, i = Math.floor(k); mirror(i % 2 ? ROBOT.b : ROBOT.a, h, W); W.roll = (i % 4 < 2 ? 1 : -1) * 0.07; }
-      else if (this.act.kind === 'spin') { mirror(SPIN_UP, h, W); jump = Math.sin(clamp((a - 0.18) / 0.95) * Math.PI) * 0.16; }
+      else if (this.act.kind === 'spin') { mirror(SPIN_UP, h, W); jump = Math.sin(clamp((lap - 0.18) / 0.95) * Math.PI) * 0.16; }
       else if (this.act.kind === 'hop') { mirror(READY, h, W); jump = Math.abs(Math.sin(a * 9)) * 0.1 * out; W.off.y += 0.1; }
       else { mirror(WAVE, h, W); W.off.x += Math.sin(a * 11) * 0.11; }
       rate = this.act.kind === 'robot' ? 26 : ASKED.has(this.act.kind) ? 15 : 11;

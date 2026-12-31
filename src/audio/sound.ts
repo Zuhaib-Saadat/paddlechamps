@@ -154,6 +154,10 @@ export class Sound {
     else if (kind === 'bow') { this.bell(7, 0.06, 0.1, 0.2); this.bell(0, 0.06, 0.3, 0.3); } else this.pop();
   }
   star(i: number) { this.bell(12 + i * 4, 0.16, 0, 0.6); }
+  /** A goal of the day is reached, a new level, something bought. */
+  goal() { [12, 16, 19].forEach((n, i) => this.bell(n, 0.13, i * 0.07, 0.35)); }
+  level() { ([[7, 0], [12, 0.1], [16, 0.2], [19, 0.3], [24, 0.42]] as const).forEach(([n, at]) => { this.bell(n, 0.15, at, 0.55); this.bell(n - 12, 0.07, at, 0.4); }); }
+  buy() { this.bell(19, 0.13, 0, 0.18); this.bell(24, 0.15, 0.09, 0.45); this.tone('triangle', 700, 1500, 0.12, 0.1, { at: 0.02 }); }
   spot() { this.bell(16, 0.12); this.bell(19, 0.1, 0.07); }
 }
 

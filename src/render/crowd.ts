@@ -17,16 +17,17 @@ export class Crowd {
   private t = 0;
 
   constructor(fans: Fan[], o: { colors: string[]; critters?: boolean }) {
-    const n = fans.length, mat = vinyl({ roughness: 0.75, rim: 0.22 });
+    // In a big crowd each one is only a few pixels high.
+    const n = fans.length, many = n > 80, mat = vinyl({ roughness: 0.75, rim: 0.22 });
     this.fans = fans.map((f, i) => ({ ...f, yaw: 0, own: 0, out: false, wild: 0.6 + 0.7 * Math.abs(Math.sin(i * 12.9)), lag: 5 + 6 * Math.abs(Math.sin(i * 7.7)) }));
     const body = paint(new THREE.LatheGeometry([[0.001, 0], [0.13, 0.01], [0.156, 0.09], [0.15, 0.19], [0.118, 0.28], [0.06, 0.34], [0.001, 0.35]].map(p => new THREE.Vector2(p[0], p[1])), 12), '#fff');
-    const eyes = [-1, 1].map(s => paint(ball(0.024, 6, 4), '#241a26', [s * 0.066, 0.02, -0.162], [0.8, 1.15, 0.6]));
+    const eyes = [-1, 1].map(s => paint(ball(0.024, many ? 5 : 6, many ? 3 : 4), '#241a26', [s * 0.066, 0.02, -0.162], [0.8, 1.15, 0.6]));
     const head = o.critters
       ? merge([paint(ball(0.17, 14, 10), '#fff', [0, 0, 0], [1.05, 0.92, 1]), paint(ball(0.075, 12, 8), '#ffffff', [0, -0.05, -0.145], [1, 0.75, 0.9]), paint(ball(0.026, 8, 6), '#241a26', [0, -0.025, -0.21]), ...eyes.map(e => e.translate(0, 0.03, 0.005))])
-      : merge([paint(ball(0.17, 12, 8), '#fff', [0, 0, 0], [1, 0.95, 0.96]), ...eyes]);
+      : merge([paint(ball(0.17, many ? 10 : 12, many ? 7 : 8), '#fff', [0, 0, 0], [1, 0.95, 0.96]), ...eyes]);
     const hair = o.critters
       ? merge([-1, 1].map(s => paint(cone(0.062, 0.13, 8), '#fff', [s * 0.1, 0.17, 0.01], [1, 1, 0.55], [0, 0, -s * 0.25])))
-      : merge([paint(new THREE.SphereGeometry(0.18, 12, 5, 0, Math.PI * 2, 0, 1.55).rotateX(0.55), '#fff'), ...([[-0.09, 0.13, -0.09, 0.06], [0.03, 0.155, -0.095, 0.068], [0.11, 0.12, -0.07, 0.055], [-0.02, 0.17, 0.02, 0.09], [0, 0.02, 0.15, 0.09], [-0.12, 0.04, 0.08, 0.075], [0.12, 0.04, 0.08, 0.075]] as const).map(([x, y, z, r]) => paint(ball(r, 7, 4), '#fff', [x, y, z]))]);
+      : merge([paint(new THREE.SphereGeometry(0.18, many ? 10 : 12, many ? 4 : 5, 0, Math.PI * 2, 0, 1.55).rotateX(0.55), '#fff'), ...([[-0.09, 0.13, -0.09, 0.06], [0.03, 0.155, -0.095, 0.068], [0.11, 0.12, -0.07, 0.055], [-0.02, 0.17, 0.02, 0.09], [0, 0.02, 0.15, 0.09], [-0.12, 0.04, 0.08, 0.075], [0.12, 0.04, 0.08, 0.075]] as const).map(([x, y, z, r]) => paint(ball(r, many ? 5 : 7, many ? 3 : 4), '#fff', [x, y, z]))]);
     const make = (g: THREE.BufferGeometry, k: number) => { const m = new THREE.InstancedMesh(g, mat, k); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.root.add(m); return m; };
     this.body = make(body, n); this.head = make(head, n); this.hair = make(hair, n); this.arms = make(paint(new THREE.CapsuleGeometry(0.036, 0.17, 2, 6), '#fff'), n * 2);
     fans.forEach((f, i) => {
