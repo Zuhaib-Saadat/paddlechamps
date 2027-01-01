@@ -275,7 +275,7 @@ export class Game {
     if (mode === 'match') this.brains = [new Brain(this.match, 1, suited(r.style, s.level), this.seed++)];
     else if (this.stop1) this.brains = [this.meet(this.stop1)];
     else { this.brains = []; this.lesson = this.flair ? new Lesson(FLAIR) : new Lesson(); }
-    this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.world.cast[1]!.play('none', 0); this.world.cast[0]!.play('none', 0);
+    this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.world.rest();
     this.ui.set({ screen: 'grip', centring: false, zone: null, mode, rival: r, score: [0, 0], server: this.match.server, rally: 0, run: this.run ? this.view() : null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null, quips: [null, null], quick: null, tray: false, earned: null }); this.idle.begin();
     this.grip(() => { if (this.lesson) this.stepIn(); });
   }
@@ -774,7 +774,7 @@ export class Game {
   private beginOnline() {
     const c = this.club; if (!c?.foe) return this.toLobby(); this.clear(); void stayAwake(true); this.world.stage.room(false); this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = this.nudged = 0; this.lesson = null; this.run = null; this.stop1 = null; this.brains = []; this.world.spot(null); this.world.fitting = null; this.spotX = 0; this.cut = true; this.me.begin(); this.news.length = this.titles.length = 0;
     this.hall(c.room); this.facing = [c.now.you, c.foe.id]; this.quiet(); this.world.wear(1); this.world.you = this.sound.you = 0; this.world.arena.score(0, 0); this.still = true; this.controls.playing = false; this.regrip = 0; this.why = null; this.haltedAt = -1;
-    this.match = new Match({ help: [this.even(), {}], hands: [this.hand, 1] }); this.dress(true); this.world.cast[0]!.play('none', 0);
+    this.match = new Match({ help: [this.even(), {}], hands: [this.hand, 1] }); this.dress(true); this.world.rest();
     this.ui.set({ screen: 'grip', centring: false, zone: null, mode: 'friend', score: [0, 0], server: null, rally: 0, run: null, point: null, panel: null, result: null, call: null, banner: null, hint: null, moves: this.controls.moves, lesson: null, wait: 'grip', note: null, trip: 0, quick: null, tray: false, quips: [null, null], earned: null }); this.idle.begin(); this.fans(); c.willing();
   }
   private hall(r: RoomView | null) { const at = r ? this.place(r) : 'hall'; this.world.go(at); this.sound.arena(PLACES[at].arena); }
@@ -856,7 +856,7 @@ export class Game {
   /** Their rackets are known as soon as they have begun to play. */
   private robe() {
     const [a, b] = this.club!.room!.people; if (!a || !b) return; const is = `${a.id}${a.look}${a.hand} ${b.id}${b.look}${b.hand}`; if (is === this.shown) return; this.shown = is;
-    const dark = later(a, b); this.world.setPlayer(0, look(read(a.look).outfit, a.id === dark), a.hand, petOf(read(a.look).outfit)); this.world.setPlayer(1, this.opponent(b.name, b.look, b.id === dark).look, b.hand, petOf(read(b.look).outfit)); for (const p of this.world.cast) p!.play('none', 0);
+    const dark = later(a, b); this.world.setPlayer(0, look(read(a.look).outfit, a.id === dark), a.hand, petOf(read(a.look).outfit)); this.world.setPlayer(1, this.opponent(b.name, b.look, b.id === dark).look, b.hand, petOf(read(b.look).outfit)); this.world.rest();
   }
   /** Once per picture: what the meeting place says about the match, and what to show while nothing happens. */
   private look() {

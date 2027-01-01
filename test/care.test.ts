@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { CARE, REST, newCare, readCare, rests, tend, turnOver } from '../src/care.ts';
 import { Profile, monday, newMe, upTo } from '../src/profile.ts';
 import { PET_NAME, parse } from '../src/app/save.ts';
-import { PETS, Pet } from '../src/render/pets.ts';
+import { TABLE } from '../src/core/constants.ts';
+import { PETS, Pet, around } from '../src/render/pets.ts';
 import { PARTS, PLAIN, idOf, look, put, read, write } from '../src/wardrobe.ts';
 
 const MIN = 60_000, day = (i: number) => new Date(Date.UTC(2027, 0, 4 + i)).toISOString().slice(0, 10), noon = (i: number) => Date.UTC(2027, 0, 4 + i, 12);
@@ -40,10 +41,15 @@ test('the crab and the frog are there, and every pet has a model', () => {
   assert.deepEqual([...PARTS.pet], [...PETS], 'the same list in the locker and in the 3D world'); assert.deepEqual(PARTS.pet.slice(0, 8), ['none', 'cat', 'dog', 'bunny', 'ferret', 'parrot', 'bee', 'hummingbird'], 'places in the list are in saved games');
   for (const id of PETS.slice(1) as import('../src/render/pets.ts').PetId[]) { const p = new Pet(id), n = p.mesh.geometry.index!.count / 3; assert.ok(n < 2600, `${id} has ${n} triangles`); p.dispose(); }
 });
-test('in the corner a pet stays where it is, quietly, and only leaves the ground to cheer', () => {
+test('beside the table a pet stays where it is, quietly, and only leaves the ground to cheer', () => {
   for (const id of PETS.slice(1) as import('../src/render/pets.ts').PetId[]) {
-    const p = new Pet(id); p.calm = true; p.size = 0.66; const run = (secs: number) => { let top = 0; for (let t = 0; t < secs; t += 1 / 60) { p.stay(1.2 + t * 0.2, 3); p.update(1 / 60, 1.2 + t * 0.2, 3, 0.75, null); top = Math.max(top, p.mesh.position.y); } return top; };
-    run(1.5); const quiet = run(2); assert.ok(quiet < 0.06, `${id} sits still (${quiet})`); assert.ok(Math.abs(p.root.rotation.y - 0.75) < 0.01, `${id} looks at the table`); p.play('joy', 1.5); assert.ok(run(1.4) > 0.12, `${id} jumps for a point`); run(2); assert.ok(run(1) < 0.06, `${id} sits down again`); p.dispose();
+    const p = new Pet(id); p.calm = true; p.size = 0.86; const run = (secs: number) => { let top = 0; for (let t = 0; t < secs; t += 1 / 60) { p.update(1 / 60, 1.56, -0.95, 2.8, null); top = Math.max(top, p.mesh.position.y); assert.ok(p.root.position.x === 1.56 && p.root.position.z === -0.95, `${id} does not move away`); } return top; };
+    run(1.5); const quiet = run(2); assert.ok(quiet < 0.06, `${id} sits still (${quiet})`); assert.ok(Math.abs(p.root.rotation.y - 2.8) < 0.01, `${id} looks at us`); p.play('joy', 1.5); assert.ok(run(1.4) > 0.12, `${id} jumps for a point`); run(2); assert.ok(run(1) < 0.06, `${id} sits down again`); p.dispose();
+  }
+});
+test('a pet walks around the table, never through it', () => {
+  for (const [ax, az, bx, bz] of [[1.56, -0.95, -0.5, 1.9], [-0.5, 1.9, 1.56, -0.95], [1.56, 0.95, -0.5, 1.95], [1.4, 1.8, 1.56, 0.95], [-0.56, 2.9, 1.56, -0.95], [0, 1.8, 1.56, -0.95]] as const) {
+    const p = new Pet('dog'); p.put(ax, az, 0); let t = 0; for (; t < 6 && Math.hypot(p.x - bx, p.z - bz) > 0.05; t += 1 / 60) { const to = around(p.x, p.z, bx, bz); p.update(1 / 60, to.x, to.z, 0, null); assert.ok(Math.abs(p.x) > TABLE.halfW + 0.15 || Math.abs(p.z) > TABLE.halfL + 0.15, `through the table at ${p.x.toFixed(2)} ${p.z.toFixed(2)}`); } assert.ok(t < 4, `from ${ax} ${az} it arrives (${t.toFixed(1)} s)`); p.dispose();
   }
 });
 test('names of pets are kept by kind, and junk is not', () => {

@@ -127,6 +127,16 @@ interface Joint { rx: number; ry: number; rz: number; sx: number; sy: number; sz
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), BACK = new THREE.Matrix4();
 const turnTo = (a: number, to: number, k: number) => a + Math.atan2(Math.sin(to - a), Math.cos(to - a)) * k;
 
+/** Beside the table a pet keeps this far from its middle, and behind it this far. */
+const LANE = 1.58, BEHIND = 1.72;
+/** The next place to walk to on the way from x, z to tx, tz: around the corners of the table, never through it. */
+export function around(x: number, z: number, tx: number, tz: number, out = { x: 0, z: 0 }) {
+  const beside = Math.abs(z) < BEHIND - 0.1, there = Math.abs(tz) < BEHIND - 0.1; out.x = tx; out.z = tz;
+  if (beside && !there) { out.x = (x < 0 ? -1 : 1) * LANE; out.z = Math.sign(tz) * (BEHIND + 0.1); }
+  else if (!beside && there && Math.abs(x - tx) > 0.2) out.z = Math.sign(z) * Math.max(BEHIND, Math.abs(z));
+  return out;
+}
+
 export class Pet {
   readonly id: PetId; readonly root = new THREE.Group(); readonly mesh: THREE.Mesh; readonly food: THREE.Mesh; private readonly tall: number;
   x = 0; z = 0; private yaw = 0; private y = 0; private speed = 0; private going = false; private step = 0; private time = Math.random() * 20; private blink = 2; private twitch = 3;
@@ -153,8 +163,6 @@ export class Pet {
   size = 1;
   /** It sits quietly: no flying and no looking around, until there is something to cheer about. */
   calm = false;
-  /** It stays exactly here, without a step, also when the picture moves along. */
-  stay(x: number, z: number) { this.x = x; this.z = z; this.speed = 0; this.going = false; this.placed = true; }
   /** It is simply there, without walking. */
   put(x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; this.speed = 0; this.going = false; this.placed = true; }
   forget() { this.placed = false; this.play('none', 0); }

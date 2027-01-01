@@ -10,7 +10,7 @@ import { BallView, SPIN, spinColor } from './ballview.ts';
 import { Cue, ESS, type CueState } from './cue.ts';
 import { Effects } from './effects.ts';
 import type { Look, Trail } from './looks.ts';
-import { Pet, type PetId } from './pets.ts';
+import { Pet, around, type PetId } from './pets.ts';
 import { Ponger, type Scene } from './ponger.ts';
 import type { Shadow } from './shadow.ts';
 import { Stage } from './stage.ts';
@@ -23,10 +23,11 @@ interface Place { x: number; z: number }
 const V = THREE.Vector3;
 
 /** How big the players are during play. The table is wider than a real one, and next to it people of the usual size look like giants. */
-/** How large the pets are: in the corner during a match, next to their player when the camera comes near, and in the locker. */
-const PET = { match: 0.66, near: 0.8, locker: 0.88 } as const;
-/** Where the pet of the one opposite sits, as they see it. */
-const THERE = { x: 1.45, z: 2.3 } as const;
+/** How large the pets are: beside the table during a match, next to their player when the camera comes near, and in the locker. */
+const PET = { match: 0.86, near: 0.8, locker: 0.88 } as const;
+/** Where the pets sit during a match: beside the table, between the net and its far end, mine on the right and the other one on the left.
+ *  Nobody runs there, no thumb covers it, and it stays in view wherever the camera leans. */
+const PERCH = { x: 1.56, z: -0.95, turn: 0.3 } as const, NEXT = { x: 0, z: 0 }, US = { x: 0, y: 4, z: 4 };
 const SMALL = clamp(Number(new URLSearchParams(location.search).get('size')) || 0.87, 0.6, 1.2);
 
 export class World {
@@ -100,10 +101,12 @@ export class World {
     const old = this.pets[side]; if ((old?.id ?? null) === id) return; if (old) { old.root.visible = false; old.forget(); } if (!id) { this.pets[side] = null; return; }
     let p = this.zoo.get(side + id); if (!p) { p = new Pet(id); this.zoo.set(side + id, p); this.seats[side].add(p.root); } p.root.visible = true; this.pets[side] = p;
   }
+  /** Whatever was celebrated is over. */
+  rest() { for (const p of this.cast) p?.play('none', 0); for (const p of this.pets) p?.play('none', 0); }
   /** In the locker: the pet steps forward, to be looked after. */
   tending = false;
-  /** In the bottom right corner of the picture, where it sits still and cheers when a point is over, so that nobody has to look at it while
-   *  the ball flies. The other one sits in the same corner of their own side. When the camera goes to a player, their pet comes along. */
+  /** During a match a pet has its place beside the table. It never leaves it, looks at us, and cheers or droops when a point is over, so that
+   *  nobody has to look at it while the ball flies. When the camera goes to a player, their pet walks around the table and joins them. */
   private heel(pet: Pet, side: Side, who: Ponger, s: Scene, d: number) {
     const near = clamp(this.stage.shot.k), free = -who.hand;
     pet.calm = !this.alone; pet.size = this.alone ? PET.locker : lerp(PET.match, PET.near, near);
@@ -111,11 +114,17 @@ export class World {
       const t = this.tending, eats = t && pet.acting === 'eat'; pet.update(d, s.x - free * (t ? 0.46 : 0.62), s.z + (t ? 0.4 : 0.12), Math.PI + (eats ? free * 1.05 : t ? free * 0.25 : 0), { x: s.x, y: 1.1, z: s.z + 3.4 });
       if (pet.acting === 'love' && (this.hearts -= d) < 0) { this.hearts = 0.16; this.fx.heart(pet.x + (Math.random() - 0.5) * 0.3, pet.high + (pet.flies ? 0.62 : 0), pet.z + 0.1); } return;
     }
-    if (near > 0.3) { const x = clamp(s.x + free * 0.56, -1.4, 1.4); pet.update(d, x, s.z + (Math.abs(x - s.x) < 0.4 ? 0.95 : -0.12), 0, s.ball); return; }
-    const at = side === 0 ? this.stage.corner : THERE, tells = pet.acting === 'joy' || pet.acting === 'sad'; if (Math.hypot(at.x - pet.x, at.z - pet.z) < 0.5) pet.stay(at.x, at.z);
-    pet.update(d, at.x, at.z, tells && side === 0 ? Math.PI - 0.45 : 0.75, null); // it looks at the table, and turns around to us for a point
+    const go = (x: number, z: number, yaw: number, look: { x: number; y: number; z: number } | null) => { const to = around(pet.x, pet.z, x, z, NEXT); pet.update(d, to.x, to.z, yaw, look); };
+    if (near > 0.3 && !this.leaving) { const x = clamp(s.x + free * 0.56, -1.4, 1.4); go(x, s.z + (Math.abs(x - s.x) < 0.4 ? 0.95 : -0.12), 0, s.ball); return; }
+    // The world turned around for the other side: both look at whoever holds this phone.
+    const f = side === 0 ? 1 : -1, yaw = side === 0 ? Math.PI - PERCH.turn : PERCH.turn; US.z = 4 * f;
+    if (this.turned && (near === 0 || !this.seen(side))) pet.put(PERCH.x, PERCH.z * f, yaw); // a new picture, or nobody saw where it was: it has been here all along
+    go(PERCH.x, PERCH.z * f, yaw, pet.acting === 'none' ? US : null);
   }
-  private hearts = 0;
+  /** The camera is on its way from a player back to the whole table. */
+  private leaving = false; private turned = false; private wasNear = 0; private hearts = 0;
+  /** Upright, cards and buttons cover the lower half whenever the camera is near. */
+  private seen(side: Side) { const at = this.petAt(side), g = this.stage; return !!at && at.x > 0 && at.x < g.width && at.y > 0 && at.y < g.height * (g.height > g.width ? 0.5 : 1); }
   /** Where the pet is on the screen. */
   petAt(side: Side) { const p = this.pets[side], f = facing(side); return p && this.stage.screen(p.x * f, p.high * 0.6 + (p.flies ? 0.6 : 0), p.z * f); }
   petPicture(id: PetId): string { const key = 'pet ' + id; let u = this.made.get(key); if (!u) this.made.set(key, u = this.atelier().pet(id)); return u; }
@@ -196,6 +205,7 @@ export class World {
     const d = o.paused ? 0 : dt * (o.slow ?? 1), t = m.t - (1 - k) * STEP, b = m.ball, f = this.from;
     const held = m.phase === 'serve'; let bx = lerp(f.ball.x, b.x, k), by = lerp(f.ball.y, b.y, k), bz = lerp(f.ball.z, b.z, k);
     this.beat = o.beat ?? this.beat + dt * this.tempo; if (this.mark.visible) (this.mark.material as THREE.ShaderMaterial).uniforms.t!.value += dt;
+    const near = this.stage.shot.k, off = near < this.wasNear - 1e-5 || (this.leaving && near > 0 && near <= this.wasNear); this.turned = off && !this.leaving; this.leaving = off; this.wasNear = near;
     for (const side of [0, 1] as const) {
       const who = this.cast[side]; if (!who) continue;
       if (side === 1) this.leave(who, m, t);

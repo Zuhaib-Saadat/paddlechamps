@@ -15,8 +15,6 @@ const WIDE: Frame = { pitch: 44, fov: 44, top: 0.985, low: -0.985, side: 2.05, f
 const TALL: Frame = { pitch: 56, fov: 58, top: 0.76, low: -0.42, side: 1.56, follow: 0.38 };
 /** In the lessons a card is at the top, about this many hundredths of the picture's width high with its margin. */
 const CARD: Frame = { ...TALL, low: -0.62 }, CARD_HIGH = 55;
-/** Where the feet of the pet are, 1 being the edges of the picture: above everything that is written at the bottom. */
-const CORNER = { x: 0.74, y: -0.64, card: -0.86, wideX: 0.8, wideY: -0.7 } as const, F = new THREE.Vector3(), R = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0);
 /** From the stands: no thumb needs the lower part, so there is more room at the top for the friends and what they say. */
 const SEATS: Frame = { ...TALL, top: 0.68, low: -0.5, follow: 0 };
 /** What has to be on the picture: the opponent's head at the top, you down to the hips, the way to the sides. */
@@ -93,8 +91,6 @@ export class Stage {
   }
   private inset = 0;
   room(card: 'card' | 'seats' | false) { if (card === this.card) return; this.card = card; this.size(this.width, this.height); }
-  /** Where whoever cheers in the bottom right corner stands. */
-  readonly corner = { x: 1.2, z: 3.2 };
   get quality() { return this.scale; }
 
   private place(dist: number, z: number, pos = this.at, look = this.look) {
@@ -139,9 +135,6 @@ export class Stage {
     let dist = home.dist + (back.dist - home.dist) * w.back, z = home.z + (back.z - home.z) * w.back; if (tall) z += 0.6 * w.low; else { dist += (far.dist - dist) * w.low; z += (far.z - z) * w.low; }
     this.place(dist * (1 - 0.045 * w.zoom), z);
     this.at.x += this.sway.x; this.look.x += this.sway.x * 0.75;
-    // The bottom right corner of the picture, on the floor, without the shaking.
-    F.copy(this.look).sub(this.at).normalize(); R.crossVectors(F, UPWARD).normalize(); P.crossVectors(R, F); const tan = Math.tan(this.frame.fov * Math.PI / 360), aspect = this.width / this.height, [cx, cy] = tall ? [CORNER.x, this.card === 'card' ? CORNER.card : CORNER.y] : [CORNER.wideX, CORNER.wideY];
-    F.addScaledVector(R, cx * tan * aspect).addScaledVector(P, cy * tan); this.corner.x = this.at.x - F.x / F.y * this.at.y; this.corner.z = this.at.z - F.z / F.y * this.at.y;
     if (this.jolt > 0.001) {
       this.joltT += dt; const f = this.jolt * Math.exp(-this.joltT * 11);
       this.at.y -= f * 0.16 * Math.cos(this.joltT * 46); this.at.x += f * 0.05 * Math.sin(this.joltT * 61); this.look.z += f * 0.05 * Math.sin(this.joltT * 52);
