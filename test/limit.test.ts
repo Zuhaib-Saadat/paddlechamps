@@ -13,7 +13,7 @@ test('a match never reaches the limit, a flood does', () => {
 test('a flood of names changes the lobby twice a second at most', () => { const b = new Bucket(CHANGES.most, CHANGES.perSecond); let n = 0; for (let t = 0; t < 60; t += 0.01) if (b.take(t)) n++; assert.ok(n <= 30 + 121, String(n)); });
 test('a clock that jumps back gives nobody anything', () => { const b = new Bucket(2, 1); assert.ok(b.take(100)); assert.ok(b.take(50)); assert.equal(b.take(50), false); assert.ok(b.take(51.1)); });
 test('the first tries to get back are quick, and a place that is down is not overrun', () => {
-  for (let i = 0; i < 8; i++) assert.ok(patience(i) <= 900, 'three seconds are bridged without stopping the match, so nobody may wait longer than one'); let hour = 0, n = 0; while (hour < 3600e3) hour += patience(n++); assert.ok(n < 140, `${n} tries an hour`);
+  for (let i = 0; i < 8; i++) assert.ok(patience(i) <= 900, 'three seconds are bridged without stopping the match, so nobody may wait longer than one'); for (const luck of [0, 0.5, 1]) { let hour = 0, n = 0; while (hour < 3600e3) hour += patience(n++, () => luck); assert.ok(n < 190, `${n} tries an hour`); }
 });
 
 /** One end with a direct way that says whatever `heard` says. */

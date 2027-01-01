@@ -16,7 +16,7 @@ const WAY = /^(stun|turns?):[a-z0-9.-]{1,80}(:\d{1,5})?(\?transport=(udp|tcp))?$
 
 const PULSE = '.', EVERY = 2000;
 /** How long to wait before the next try, in milliseconds: quick at first, because a match may be waiting, and slower if nobody answers for a minute. If the place is down, not every phone has to knock all the time. */
-export const patience = (tries: number) => (tries < 8 ? Math.min(900, 300 * 2 ** tries) : (tries < 20 ? 4000 : 30000) * (0.75 + Math.random() * 0.5));
+export const patience = (tries: number, random = Math.random) => (tries < 8 ? Math.min(900, 300 * 2 ** tries) : (tries < 20 ? 4000 : 30000) * (0.75 + random() * 0.5));
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null, str = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : ''), int = (x: unknown) => (Number.isInteger(x) && Math.abs(x as number) < 1e9 ? (x as number) : 0);
 const two = (x: unknown): [number, number] => (Array.isArray(x) ? [int(x[0]), int(x[1])] : [0, 0]);
 
