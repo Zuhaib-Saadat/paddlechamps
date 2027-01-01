@@ -83,15 +83,15 @@ export const codeFrom = (search: string) => {
 };
 
 export interface Host extends Omit<Hooks, 'news'> {
-  /** Something to show has changed. */ news(): void /** Somebody else is opposite now, or nobody. */;
+  /** Something to show has changed. */ news(): void;
+  /** Somebody else is opposite now, or nobody. */
   swapped(foe: PersonView | null, was: string | null): void;
-  /** Somebody has just written something. */ said(line: Talk): void /** Somebody in the stands has thrown an emoji. */;
+  /** Somebody has just written something. */ said(line: Talk): void;
+  /** Somebody in the stands has thrown an emoji. */
   thrown(from: string, what: number): void;
   /** A friendship could not be written down. */ nofriend(): void;
-  /** Somebody says something with a face, a phrase or a move. */ emoted(
-    from: string,
-    what: number,
-  ): void /** For those who watch: what one of the two players has told the other one. */;
+  /** Somebody says something with a face, a phrase or a move. */ emoted(from: string, what: number): void;
+  /** For those who watch: what one of the two players has told the other one. */
   seen(by: Side, m: unknown): void;
 }
 

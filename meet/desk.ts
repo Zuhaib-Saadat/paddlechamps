@@ -21,13 +21,15 @@ export interface Best {
 export const LEVELS = ['easy', 'normal', 'pro'] as const;
 /** What friends get to see. */
 export interface Card {
-  name: string /** Clothes and level, as a code that only the game understands. */;
+  name: string;
+  /** Clothes and level, as a code that only the game understands. */
   look: string;
   best: Partial<Record<(typeof LEVELS)[number], Best>>;
 }
 export interface Ask {
   from: string;
-  name: string /** The lobby. */;
+  name: string;
+  /** The lobby. */
   code: string;
   till: number;
 }

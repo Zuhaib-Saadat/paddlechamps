@@ -98,7 +98,8 @@ export function hearDesk(m: unknown): FromDesk | null {
 
 export interface PalsHost {
   card(): Card;
-  news(): void /** The last friend is gone: the desk is closed. */;
+  news(): void;
+  /** The last friend is gone: the desk is closed. */
   alone(): void;
 }
 

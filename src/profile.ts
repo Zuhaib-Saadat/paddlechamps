@@ -108,7 +108,8 @@ export interface Goal {
   tier: Tier;
   text: string;
   of: Count;
-  need: number /** Offered from this level on, and up to that one. */;
+  need: number;
+  /** Offered from this level on, and up to that one. */
   from: number;
   till: number;
 }
@@ -268,18 +269,23 @@ export function goalsOf(date: string, level: number, last: readonly string[] = [
 export interface Day {
   date: string;
   goals: string[];
-  done: string[] /** So many of them have been exchanged for others. */;
-  swapped: number /** All of them were reached, and that was paid for. */;
+  done: string[];
+  /** So many of them have been exchanged for others. */
+  swapped: number;
+  /** All of them were reached, and that was paid for. */
   all: boolean;
   n: Partial<Record<Count, number>>;
 }
 export interface Me {
   xp: number;
   coins: number;
-  style: number /** What was bought in the locker. */;
+  style: number;
+  /** What was bought in the locker. */
   own: string[];
-  day: Day /** Up to which level the player has seen what it brought. */;
-  seen: number /** Everything that is counted for ever, for the titles. */;
+  day: Day;
+  /** Up to which level the player has seen what it brought. */
+  seen: number;
+  /** Everything that is counted for ever, for the titles. */
   life: Partial<Record<Life, number>>;
 }
 /** What is counted for ever. hard: style shots against a serve, a fast ball or a smash. five: those worth 5. row: the most returns in a row. sweep: matches won without losing a point. Only add at the end. */
@@ -344,12 +350,16 @@ export function readMe(x: unknown, points?: unknown, life?: unknown): Me | null 
 
 export type Gain =
   | {
-      type: 'style' /** Style points that this shot has brought, with everything that now counts more. */;
+      type: 'style';
+      /** Style points that this shot has brought, with everything that now counts more. */
       n: number;
-      shot: Style /** The ball it has answered. */;
-      off: Answered /** The how manieth style shot of this match, and how many times they count. */;
+      shot: Style;
+      /** The ball it has answered. */
+      off: Answered;
+      /** The how manieth style shot of this match, and how many times they count. */
       shots: number;
-      times: number /** They count more from this one on. */;
+      times: number;
+      /** They count more from this one on. */
       up: boolean;
     }
   | { type: 'goal'; goal: Goal /** It was the last one of today: so many coins on top. */; all: number }
@@ -361,7 +371,8 @@ export interface Haul {
   to: Standing;
   xp: number;
   coins: number;
-  style: number /** Style shots that have landed, what they are worth by themselves, and how many times they count. */;
+  style: number;
+  /** Style shots that have landed, what they are worth by themselves, and how many times they count. */
   shots: number;
   raw: number;
   times: number;

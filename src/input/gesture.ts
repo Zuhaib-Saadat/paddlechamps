@@ -34,8 +34,10 @@ interface Finger {
   held: boolean;
   swung: boolean;
   up: boolean;
-  swungAt: number /** The whole drawing, and null once it is known what it is. */;
-  drawn: Path | null /** Where the drawing thumb was last seen moving. */;
+  swungAt: number;
+  /** The whole drawing, and null once it is known what it is. */
+  drawn: Path | null;
+  /** Where the drawing thumb was last seen moving. */
   still: Point;
 }
 

@@ -7,7 +7,8 @@ import { clamp, lerp, smooth, span } from '../core/math.ts';
 export interface Foot {
   x: number;
   z: number;
-  y: number /** Going on: where from, and how far (1: standing). */;
+  y: number;
+  /** Going on: where from, and how far (1: standing). */
   fx: number;
   fz: number;
   k: number;
@@ -16,7 +17,8 @@ export interface Body {
   x: number;
   z: number;
   vx: number;
-  vz: number /** 0 upright, 1 leaning in over the table as far as it goes. */;
+  vz: number;
+  /** 0 upright, 1 leaning in over the table as far as it goes. */
   over?: number;
 }
 

@@ -4,12 +4,16 @@ import { monday } from './profile.ts';
 export type Tending = 'pat' | 'feed';
 export interface Care {
   /** When it was petted and fed last, in milliseconds. */ pat: number;
-  feed: number /** How often today. */;
+  feed: number;
+  /** How often today. */
   day: string;
-  n: number /** The week, by its Monday, and the days of it on which the goal was met. */;
+  n: number;
+  /** The week, by its Monday, and the days of it on which the goal was met. */
   week: string;
-  days: number /** So many times a day. It grows with every week that was managed. */;
-  goal: number /** This week is done. */;
+  days: number;
+  /** So many times a day. It grows with every week that was managed. */
+  goal: number;
+  /** This week is done. */
   met: boolean;
 }
 export const REST = 15 * 60_000;

@@ -20,10 +20,13 @@ export const finish = async () => {
 export interface Options {
   size?: [number, number];
   saved?: object;
-  query?: string /** The same phone as another page. */;
-  on?: BrowserContext /** Time only goes on when told to. */;
+  query?: string;
+  /** The same phone as another page. */
+  on?: BrowserContext;
+  /** Time only goes on when told to. */
   clock?: boolean;
-  before?: (p: Page) => Promise<unknown> /** The game is not expected to start. */;
+  before?: (p: Page) => Promise<unknown>;
+  /** The game is not expected to start. */
   fails?: boolean;
 }
 

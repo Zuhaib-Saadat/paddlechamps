@@ -3,8 +3,10 @@
 
 export interface Slip {
   /** Seconds since 1970, of the last time. */ at: number;
-  text: string /** What was on the screen. */;
-  on: string /** How often in a row. */;
+  text: string;
+  /** What was on the screen. */
+  on: string;
+  /** How often in a row. */
   n: number;
 }
 export const SLIPS = 'pongerchamps-errors',

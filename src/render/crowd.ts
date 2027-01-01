@@ -10,7 +10,8 @@ export interface Fan {
   size?: number;
   shirt?: string;
   skin?: string;
-  hair?: string /** Watches, but never jumps: the umpire. */;
+  hair?: string;
+  /** Watches, but never jumps: the umpire. */
   calm?: boolean;
 }
 const SKINS = ['#f3c6a5', '#e5a97c', '#c98a5e', '#9a6138', '#6f4326', '#fbd3b6'],

@@ -476,7 +476,8 @@ function Till({
   idle,
 }: P & {
   tried: { part: Part; id: string } | null;
-  done: () => void /** Instead of the hint, when nothing is being tried on. */;
+  done: () => void;
+  /** Instead of the hint, when nothing is being tried on. */
   idle: ReactNode;
 }) {
   const l = tried && lock(tried.part, tried.id, game.mine),

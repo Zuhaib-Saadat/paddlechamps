@@ -65,11 +65,14 @@ export interface Saved {
   /** Records, one set per difficulty: a relaxed run should not make a normal one look small. */
   runs: Partial<Record<Level, Best>>;
   played: number;
-  learned: boolean /** How often a tip has been shown, so that it stops one day. */;
+  learned: boolean;
+  /** How often a tip has been shown, so that it stops one day. */
   seen: { high: number; short: number; zone: number; trick: number; turn: number; snake: number };
   lag: number;
-  racket: string /** The stickers next to the button of the tray. */;
-  pins: number[] /** What friends see in a lobby. Empty until the player has chosen one. */;
+  racket: string;
+  /** The stickers next to the button of the tray. */
+  pins: number[];
+  /** What friends see in a lobby. Empty until the player has chosen one. */
   name: string;
   /** Experience, coins and style points, what was bought, and the goals of the day. */
   me: Me;

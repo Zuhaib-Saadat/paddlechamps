@@ -33,11 +33,14 @@ interface Space {
 interface Env {
   ROOMS: Space;
   QUEUE: Space;
-  DESKS: Space /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */;
-  ORIGINS?: string /** So many new lines a minute from one address, see wrangler.jsonc. */;
+  DESKS: Space;
+  /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */
+  ORIGINS?: string;
+  /** So many new lines a minute from one address, see wrangler.jsonc. */
   VISITS?: {
     limit(o: { key: string }): Promise<{ success: boolean }>;
-  } /** The key for the relay, see pass.ts. Secrets: they are never written anywhere. */;
+  };
+  /** The key for the relay, see pass.ts. Secrets: they are never written anywhere. */
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
 }

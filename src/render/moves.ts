@@ -79,7 +79,8 @@ export interface More {
   jump?: number;
   lift?: number;
   wing?: number;
-  n?: V3 /** The racket on its own: middle of the blade, and the way from the handle to it. */;
+  n?: V3;
+  /** The racket on its own: middle of the blade, and the way from the handle to it. */
   racket?: [V3, V3];
 }
 

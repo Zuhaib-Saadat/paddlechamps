@@ -138,3 +138,23 @@ test('two hundred taps anywhere: no error, no empty page, and the way back to th
     await p.close();
   }
 });
+test('quiet menus and the pause draw less, a match and a moving finger get everything', async () => {
+  const p = await open({ clock: true, saved: KNOWN });
+  await p.do('window.n = 0; const old = g.world.draw.bind(g.world); g.world.draw = (...a) => { window.n++; return old(...a); }');
+  const rate = async (before = 2000) => {
+    await p.run(before);
+    await p.do('window.n = 0');
+    await p.run(1000);
+    return p.do<number>('return window.n');
+  };
+  assert.ok((await rate(7000)) <= 34, 'title');
+  await p.page.mouse.move(100, 100);
+  assert.ok((await rate(0)) >= 55, 'a finger');
+  await begin(p, 'rally');
+  assert.ok((await rate()) >= 55, 'a run');
+  await p.do('g.pause()');
+  assert.ok((await rate()) <= 14, 'pause');
+  await p.do('g.resume()');
+  assert.ok((await rate()) >= 55, 'after the pause');
+  await p.close();
+});

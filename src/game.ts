@@ -21,6 +21,7 @@ import { Pals, type AskView, type Card } from './app/friends.ts';
 import { Journal, type Entry } from './app/journal.ts';
 import { Lag } from './app/lag.ts';
 import { Meter, READY, heavy } from './app/meter.ts';
+import { due, restful } from './app/rate.ts';
 import { KEY, LEVELS, PET_NAME, elsewhere, load, store, wipe, type Best, type Level, type Settings } from './app/save.ts';
 import { Store, UI, type Result, type RunResult, type RunView, type Tone, type Ui, type Wait } from './app/store.ts';
 import { Sound } from './audio/sound.ts';
@@ -279,6 +280,8 @@ export class Game {
     });
     this.world.stage.onLost = lost => this.dark(lost);
     addEventListener('pagehide', () => this.bank());
+    for (const what of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
+      addEventListener(what, () => (this.lively = performance.now()), { capture: true, passive: true });
     addEventListener('storage', e => {
       if (e.key === KEY) this.sync();
     });
@@ -1627,6 +1630,14 @@ export class Game {
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
+    const u = this.ui.get();
+    if (u.screen !== this.viewed.screen || u.panel !== this.viewed.panel) {
+      this.viewed = u;
+      this.lively = now;
+    }
+    const least = restful(u, this.still, (now - this.lively) / 1000, this.t);
+    if (!due(now - this.last, least)) return;
+    this.thrifty = least > 0;
     // One bad picture is no reason to stop. If all of them fail, the player has to know.
     try {
       this.turn(now);
@@ -1637,6 +1648,10 @@ export class Game {
     }
   };
   private stumbles = 0;
+  /** When somebody last touched the screen or another one opened, and what was open then. Menus draw less while nothing happens (rate.ts). */
+  private lively = 0;
+  private viewed: Pick<Ui, 'screen' | 'panel'> = { screen: 'boot', panel: null };
+  private thrifty = false;
   /** Without graphics nobody can play on. Mostly they come back within a second. */
   private dark(lost: boolean) {
     clearTimeout(this.darkFor);
@@ -1670,7 +1685,7 @@ export class Game {
     this.t += dt;
     this.advance(dt, now / 1000);
     // Another size empties the picture, so that comes before it is drawn.
-    if (dt > 0 && dt < 0.1) this.pace(dt);
+    if (dt > 0 && dt < 0.1 && !this.thrifty) this.pace(dt);
     if (!this.blind) this.paint(dt, now);
     const m = this.meter;
     if (m.on) {

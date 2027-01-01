@@ -6,12 +6,15 @@ import type { Link } from './link.ts';
 export interface PersonView {
   id: string;
   name: string;
-  here: boolean /** Is on the line, but looks at another app. */;
+  here: boolean;
+  /** Is on the line, but looks at another app. */
   apart: boolean;
   ready: boolean;
-  wins: number /** What they wear and their level, as the code of wardrobe.ts, and their hand. */;
+  wins: number;
+  /** What they wear and their level, as the code of wardrobe.ts, and their hand. */
   look: string;
-  hand: 1 | -1 /** What friends know them by. Empty: they have no friends yet. */;
+  hand: 1 | -1;
+  /** What friends know them by. Empty: they have no friends yet. */
   desk: string;
 }
 /** The last match that was played to its end. n counts them. names: winner, loser. */
@@ -30,23 +33,29 @@ export interface RoomView {
   rest: boolean;
   started: boolean;
   streak: { id: string; n: number };
-  score: [number, number] /** Who served first in the running match. */;
-  first: 0 | 1 /** Goes up whenever play begins or goes on after a stop. */;
-  go: number /** Who may choose the lobby's name and its arena. */;
+  score: [number, number];
+  /** Who served first in the running match. */
+  first: 0 | 1;
+  /** Goes up whenever play begins or goes on after a stop. */
+  go: number;
+  /** Who may choose the lobby's name and its arena. */
   host: string;
   title: string;
   arena: string;
-  last: LastView | null /** Who asks you to be friends, whom you have asked, and who has become your friend in this lobby. */;
+  last: LastView | null;
+  /** Who asks you to be friends, whom you have asked, and who has become your friend in this lobby. */
   asks: string[];
   asked: string[];
-  pals: string[] /** Somebody sits in the stands and watches. */;
+  pals: string[];
+  /** Somebody sits in the stands and watches. */
   eyes: boolean;
   people: PersonView[];
 }
 export interface Talk {
   from: string;
   name: string;
-  text: string /** The number of the phrase or sticker, if it was not typed. */;
+  text: string;
+  /** The number of the phrase or sticker, if it was not typed. */
   say?: number;
 }
 /** So many messages stay, to scroll back to. */

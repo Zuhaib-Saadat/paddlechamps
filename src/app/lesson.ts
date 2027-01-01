@@ -33,8 +33,10 @@ export interface Step {
   low?: boolean;
   /** A style shot: tips for when it does not work yet, by what went wrong. */
   flair?: {
-    /** Something else came of it. */ plain: string /** Only for balls that bounce high enough to jump for. */;
-    top?: boolean /** Hit in the usual place instead of the purple one. */;
+    /** Something else came of it. */ plain: string;
+    /** Only for balls that bounce high enough to jump for. */
+    top?: boolean;
+    /** Hit in the usual place instead of the purple one. */
     high?: string;
     early: string;
     late: string;

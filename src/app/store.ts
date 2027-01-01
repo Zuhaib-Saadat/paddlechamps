@@ -27,7 +27,8 @@ export interface Banner {
   text: string;
   sub?: string;
   tone: Tone;
-  big?: boolean /** The next opponent of the endless rally introduces themself. */;
+  big?: boolean;
+  /** The next opponent of the endless rally introduces themself. */
   who?: Rival;
 }
 /** who: somebody in the stands, or the side of a player. */
@@ -41,8 +42,10 @@ export interface Bubble {
 /** What one of the two players says with a tap or a swipe, above their head. */
 export interface Quip {
   id: number;
-  text: string /** An emoji is shown big. */;
-  big: boolean /** The picture of a sticker. */;
+  text: string;
+  /** An emoji is shown big. */
+  big: boolean;
+  /** The picture of a sticker. */
   img?: string;
 }
 export interface LessonView {
@@ -101,10 +104,12 @@ export interface RunResult {
   news: { returns: boolean; streak: boolean; mult: boolean; beaten: boolean };
 }
 export interface Result {
-  run: RunResult | null /** What it has brought: experience, style points, goals. */;
+  run: RunResult | null;
+  /** What it has brought: experience, style points, goals. */
   haul: Haul | null;
   won: boolean;
-  mode: 'match' | 'rally' | 'lesson' | 'friend' /** The lessons about the style shots, not the basics. */;
+  mode: 'match' | 'rally' | 'lesson' | 'friend';
+  /** The lessons about the style shots, not the basics. */
   flair: boolean;
   score: [number, number];
   stars: number;
@@ -116,7 +121,8 @@ export interface Result {
   longest: number;
   smashes: number;
   fastest: number;
-  timing: number /** Titles that can be had since this match. */;
+  timing: number;
+  /** Titles that can be had since this match. */
   titles: string[];
 }
 /** What a match against somebody else is waiting for. */
@@ -141,7 +147,8 @@ export interface Ui {
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
   /** The phone does not let the game save anything, and the player has not been told yet. */ unkept: boolean;
   /** From the stands: who plays. */
-  pair: [string, string] /** Online: why nothing is happening right now. */;
+  pair: [string, string];
+  /** Online: why nothing is happening right now. */
   note: string | null;
   /** Something that a friend has just written. */
   bubble: Bubble | null;
@@ -149,17 +156,23 @@ export interface Ui {
   quips: [Quip | null, Quip | null];
   quick: {
     words: readonly number[];
-    trick: boolean /** The ball lies in this player's hand: up is a serve now. */;
+    trick: boolean;
+    /** The ball lies in this player's hand: up is a serve now. */
     serve?: boolean;
-  } | null /** The tray with everything there is to say. */;
+  } | null;
+  /** The tray with everything there is to say. */
   tray: boolean;
   /** Playing online: the lobby, and while a match is held up, why. */
   club: ClubView | null;
-  wait: Wait | null /** Milliseconds to the other phone and back. */;
-  trip: number /** How the phones reach each other. */;
+  wait: Wait | null;
+  /** Milliseconds to the other phone and back. */
+  trip: number;
+  /** How the phones reach each other. */
   way: Way;
-  rival: Rival | null /** Against people: the level of the other one. 0: not known. */;
-  rank: number /** And the plate under their name. */;
+  rival: Rival | null;
+  /** Against people: the level of the other one. 0: not known. */
+  rank: number;
+  /** And the plate under their name. */
   plate: string;
   score: [number, number];
   server: Side | null;
@@ -169,15 +182,18 @@ export interface Ui {
   /** A goal of the day or a new level, told while the ball rests. */ earned: { id: number; text: string; sub: string; tone: Tone } | null;
   call: Call | null;
   banner: Banner | null;
-  hint: string | null /** The middle of the tilt is being set because the player asked for it. */;
-  centring: boolean /** The place for the thumb is marked. nudge: because it was somewhere else. */;
+  hint: string | null;
+  /** The middle of the tilt is being set because the player asked for it. */
+  centring: boolean;
+  /** The place for the thumb is marked. nudge: because it was somewhere else. */
   zone: 'show' | 'nudge' | null;
   lesson: LessonView | null;
   result: Result | null;
   moves: Moves;
   muted: boolean;
   saved: number;
-  /** Friends, and who of them asks to play. */ pals: PalsView /** In the lobby: what has become of a friendship or an invitation. */;
+  /** Friends, and who of them asks to play. */ pals: PalsView;
+  /** In the lobby: what has become of a friendship or an invitation. */
   met: { text: string; ok: boolean } | null;
 }
 export const UI: Ui = {

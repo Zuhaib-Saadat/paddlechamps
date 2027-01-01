@@ -15,7 +15,8 @@ import { tuned, warm, type Stop } from './road.ts';
 export type Mood = 'open' | 'even' | 'stiff';
 /** What it needs to know about a run that has been played. */
 export interface Past {
-  score: number /** The record at the time, 0 if there was none. */;
+  score: number;
+  /** The record at the time, 0 if there was none. */
   goal: number;
   beaten: number;
   mood: Mood;

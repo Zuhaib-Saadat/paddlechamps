@@ -53,7 +53,8 @@ export interface Swing {
   /** The ball at contact, kept so that the rest of the swipe can still correct the shot. */
   from: Ball | null;
   meet: Meeting | null;
-  hitAt: number /** What this side had already made of height and spin before this shot. */;
+  hitAt: number;
+  /** What this side had already made of height and spin before this shot. */
   used?: Readonly<Used>;
 }
 
@@ -93,15 +94,21 @@ export interface Incoming {
   speed: number;
   stretch: number;
   reach: boolean;
-  high: boolean /** A high ball: there is time to walk under it. */;
-  tall: boolean /** Bounces up out of reach first: it is hit on its way down. */;
+  high: boolean;
+  /** A high ball: there is time to walk under it. */
+  tall: boolean;
+  /** Bounces up out of reach first: it is hit on its way down. */
   falls: boolean;
   bounceT: number;
   bounceX: number;
-  bounceZ: number /** It is met late, below the edge of the table. */;
-  low: boolean /** Where and when that would be possible, as long as it still can be chosen. stand: how far from the net to be for it. */;
-  deep: { x: number; z: number; t: number; stand: number } | null /** The top of the bounce, if that is high enough for a jump smash. */;
-  top: { x: number; y: number; z: number; t: number } | null /** It is met there. */;
+  bounceZ: number;
+  /** It is met late, below the edge of the table. */
+  low: boolean;
+  /** Where and when that would be possible, as long as it still can be chosen. stand: how far from the net to be for it. */
+  deep: { x: number; z: number; t: number; stand: number } | null;
+  /** The top of the bounce, if that is high enough for a jump smash. */
+  top: { x: number; y: number; z: number; t: number } | null;
+  /** It is met there. */
   leap: boolean;
 }
 
@@ -177,7 +184,8 @@ export interface MatchOptions {
   to?: number;
   help?: [Partial<Help>, Partial<Help>];
   hands?: [1 | -1, 1 | -1];
-  endless?: boolean /** For lessons: always the same side serves. */;
+  endless?: boolean;
+  /** For lessons: always the same side serves. */
   server?: Side;
 }
 

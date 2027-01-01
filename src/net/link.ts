@@ -8,13 +8,15 @@ export interface Link {
 /** Two ends in one program, for tests. Messages take `delay` seconds, more or less `jitter`, but never overtake each other. */
 export function loop(o: {
   delay: number;
-  jitter?: number /** Part of the packets that get lost. They are sent again, and everything behind them waits. */;
+  jitter?: number;
+  /** Part of the packets that get lost. They are sent again, and everything behind them waits. */
   loss?: number;
   random?: () => number;
 }): {
   a: Link;
   b: Link;
-  tick(t: number): void /** The line breaks: whatever is on its way is lost, and whatever is said until it is mended. */;
+  tick(t: number): void;
+  /** The line breaks: whatever is on its way is lost, and whatever is said until it is mended. */
   cut(): void;
   mend(): void;
 } {

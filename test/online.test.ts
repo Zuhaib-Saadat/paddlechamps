@@ -146,7 +146,8 @@ interface Trouble {
   cuts?: number;
   gaps?: [number, number][];
   most?: number;
-  air?: Air /** Both play style shots whenever they can. */;
+  air?: Air;
+  /** Both play style shots whenever they can. */
   show?: boolean;
   rash?: number;
   until?: (a: Phone, b: Phone, t: number) => boolean;

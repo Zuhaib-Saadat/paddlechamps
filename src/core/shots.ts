@@ -225,7 +225,8 @@ const FEELS: Record<ShotKind, [number, number, number]> = {
 
 export interface Struck {
   grade: Grade;
-  plan: Plan /** How high it will go. */;
+  plan: Plan;
+  /** How high it will go. */
   peak: number;
   vx: number;
   vy: number;

@@ -27,11 +27,15 @@ const PARENT: Partial<Record<Bone, Bone>> = {
 };
 interface Plan {
   parts: [Bone, THREE.BufferGeometry[]][];
-  at: Partial<Record<Bone, V3>> /** Height it flies at. 0: it walks. */;
-  fly: number /** Beats of the wings in a second. */;
-  beat: number /** It hops instead of running. */;
+  at: Partial<Record<Bone, V3>>;
+  /** Height it flies at. 0: it walks. */
+  fly: number;
+  /** Beats of the wings in a second. */
+  beat: number;
+  /** It hops instead of running. */
   hops?: boolean;
-  size: number /** How high those who fly are while they eat. */;
+  size: number;
+  /** How high those who fly are while they eat. */
   dine?: number;
   food: THREE.BufferGeometry[];
   high: number;

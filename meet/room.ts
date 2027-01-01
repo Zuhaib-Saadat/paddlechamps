@@ -2,49 +2,66 @@
 // Knows no network and no clock of its own, so that it can be tested; worker.ts gives it both.
 
 export interface Person {
-  id: string /** Only this person's phone knows it: with it they get their place back. */;
+  id: string;
+  /** Only this person's phone knows it: with it they get their place back. */
   key: string;
   name: string;
-  here: boolean /** Is here, but looks at another app right now. */;
-  apart?: boolean /** Has tapped "Play". */;
+  here: boolean;
+  /** Is here, but looks at another app right now. */
+  apart?: boolean;
+  /** Has tapped "Play". */
   ready: boolean;
-  wins: number /** Since when they are away or apart, or in the pair. */;
-  since: number /** What they wear and their level, as a code that only the game understands, and their hand. */;
+  wins: number;
+  /** Since when they are away or apart, or in the pair. */
+  since: number;
+  /** What they wear and their level, as a code that only the game understands, and their hand. */
   look: string;
-  hand: 1 | -1 /** What friends know this player by, see desk.ts. Nothing that helps anybody else. */;
+  hand: 1 | -1;
+  /** What friends know this player by, see desk.ts. Nothing that helps anybody else. */
   desk?: string;
 }
 export type Kind = 'lobby' | 'random';
 export interface Data {
   kind: Kind;
-  people: Person[] /** Changes with every new pair of players. */;
-  pair: number /** Changes whenever both players are newly on the line. */;
-  meet: number /** The match is over and the next one has not begun. */;
+  people: Person[];
+  /** Changes with every new pair of players. */
+  pair: number;
+  /** Changes whenever both players are newly on the line. */
+  meet: number;
+  /** The match is over and the next one has not begun. */
   rest: boolean;
-  started: boolean /** The number of the last match of this pair that is over. After a break of the line a phone may still report that it is on. */;
-  done?: number /** Matches in a row won by the first one. */;
+  started: boolean;
+  /** The number of the last match of this pair that is over. After a break of the line a phone may still report that it is on. */
+  done?: number;
+  /** Matches in a row won by the first one. */
   streak: { id: string; n: number };
   score: [number, number];
   ids: number;
-  empty: number /** Who served first in the running match, as a place in the line. */;
-  first: 0 | 1 /** Goes up whenever play begins or goes on after a stop. */;
+  empty: number;
+  /** Who served first in the running match, as a place in the line. */
+  first: 0 | 1;
+  /** Goes up whenever play begins or goes on after a stop. */
   go: number;
-  /** Who has opened the lobby and says how it looks. */ host: string /** Empty: named after the host. */;
-  title: string /** A place of the game, or 'mix' for another one every time. */;
+  /** Who has opened the lobby and says how it looks. */ host: string;
+  /** Empty: named after the host. */
+  title: string;
+  /** A place of the game, or 'mix' for another one every time. */
   arena: string;
   last: Last | null;
   /** Who would like to be friends with whom. no: the other one would rather not, which is not told. */ asks?: {
     from: string;
     to: string;
     no?: boolean;
-  }[] /** Who became friends here. */;
+  }[];
+  /** Who became friends here. */
   pals?: [string, string][];
 }
 /** The last match that was played to its end. n counts them. */
 export interface Last {
   n: number;
   won: string;
-  lost: string /** Their names, because they may have left. */;
+  lost: string;
+  /** Their names, because they may have left. */
   names: [string, string];
   score: [number, number];
 }
@@ -64,7 +81,8 @@ export interface View {
   host: string;
   title: string;
   arena: string;
-  last: Last | null /** Who asks you to be friends, whom you have asked, and who has become your friend here. */;
+  last: Last | null;
+  /** Who asks you to be friends, whom you have asked, and who has become your friend here. */
   asks: string[];
   asked: string[];
   pals: string[];

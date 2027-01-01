@@ -12,11 +12,14 @@ import { VERSION } from './online.ts';
 
 /** A quick but careless way: packets get lost and overtake each other. */
 export interface Fast {
-  readonly open: boolean /** The phones cannot reach each other, so a relay nearby passes everything on. */;
+  readonly open: boolean;
+  /** The phones cannot reach each other, so a relay nearby passes everything on. */
   readonly relay: boolean;
-  send(text: string): void /** Something the other end needs to know to open the way. */;
+  send(text: string): void;
+  /** Something the other end needs to know to open the way. */
   signal(m: Record<string, unknown>): void;
-  tick(t: number): void /** Nothing is heard on it: open it anew, soon. */;
+  tick(t: number): void;
+  /** Nothing is heard on it: open it anew, soon. */
   again(): void;
   close(): void;
 }

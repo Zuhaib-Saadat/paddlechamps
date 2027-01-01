@@ -6,11 +6,14 @@ import type { Act } from './render/ponger.ts';
 import type { Pose } from './render/studio.ts';
 
 export interface Emote {
-  kind: 'sticker' | 'face' | 'word' | 'move' /** What is shown; the name of a sticker or a move. */;
+  kind: 'sticker' | 'face' | 'word' | 'move';
+  /** What is shown; the name of a sticker or a move. */
   text: string;
-  act?: Act /** Seconds. */;
+  act?: Act;
+  /** Seconds. */
   len?: number;
-  mood?: Mood /** How its picture is drawn. */;
+  mood?: Mood;
+  /** How its picture is drawn. */
   pose?: Pose;
 }
 const FACES: [string, Mood, Act?][] = [

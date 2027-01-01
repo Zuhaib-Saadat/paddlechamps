@@ -9,16 +9,23 @@ import { Ponger, type Act, type Scene } from './ponger.ts';
 import { Shadow } from './shadow.ts';
 
 export interface Pose {
-  mood: Mood /** Drawn around the character. */;
+  mood: Mood;
+  /** Drawn around the character. */
   with?: Prop;
-  act?: Act /** Seconds into the move. */;
-  at?: number /** The whole body instead of head and shoulders. */;
+  act?: Act;
+  /** Seconds into the move. */
+  at?: number;
+  /** The whole body instead of head and shoulders. */
   body?: boolean;
   shades?: boolean;
-  tilt?: number /** The upper body, for clothes. */;
-  chest?: boolean /** From behind: what is worn on the back. */;
-  behind?: boolean /** Only what is worn on the legs, or only the feet. */;
-  low?: 'legs' | 'feet' /** In the middle of a turnaround, with the trail around them and without the white edge. */;
+  tilt?: number;
+  /** The upper body, for clothes. */
+  chest?: boolean;
+  /** From behind: what is worn on the back. */
+  behind?: boolean;
+  /** Only what is worn on the legs, or only the feet. */
+  low?: 'legs' | 'feet';
+  /** In the middle of a turnaround, with the trail around them and without the white edge. */
   swing?: boolean;
 }
 export type Prop = 'joy' | 'tears' | 'hearts' | 'flames' | 'steam' | 'sweat' | 'zzz' | 'ask' | 'shock' | 'stars' | 'party' | 'notes';
