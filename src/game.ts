@@ -39,7 +39,7 @@ import { EMOTES, PHRASES, PINS, STICKERS, TRICK, answer, moveOf, type Moment } f
 import { MOST, PAY, Profile, dayOf, further, times, type Answered, type Gain, type Life } from './profile.ts';
 import { ROUND, Road, type Stop } from './road.ts';
 import { RIVALS, rival as findRival, type Rival } from './roster.ts';
-import { become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, put, read, write, type Outfit, type Part } from './wardrobe.ts';
+import { basic, become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, put, read, write, type Outfit, type Part } from './wardrobe.ts';
 
 type P3 = [number, number, number];
 interface Shot { k: number; pos: P3; look: P3; fov: number }
@@ -207,8 +207,11 @@ export class Game {
   /** My outfit with something else on. */
   private with(part: Part, id: string): Outfit { return part === 'body' ? become(this.outfit, id === 'girl' ? 'girl' : 'boy') : put(this.outfit, part, id); }
   /** Puts something on for good. */
-  wear(part: Part, id: string) {
-    const o = this.with(part, id), r = idOf(o, 'racket'); this.saved.outfit = write(o); this.saved.racket = RIVALS.some(x => x.id === r) ? r : 'hero'; this.save(); this.world.setPlayer(0, this.hero(), this.hand, this.pet); this.changed = true;
+  wear(part: Part, id: string) { this.change(this.with(part, id)); }
+  /** Back to the look everybody begins with, or to the one from before. Returns what was worn. */
+  plainLook(back: string | null = null): string { const was = this.saved.outfit; this.change(back === null ? basic(this.outfit) : read(back).outfit); this.sound.click('soft'); this.strike('body', this.hero()); return was; }
+  private change(o: Outfit) {
+    const r = idOf(o, 'racket'); this.saved.outfit = write(o); this.saved.racket = RIVALS.some(x => x.id === r) ? r : 'hero'; this.save(); this.world.setPlayer(0, this.hero(), this.hand, this.pet); this.changed = true;
     if (this.ui.get().screen !== 'locker') this.dressed();
   }
   private changed = false;
@@ -573,7 +576,7 @@ export class Game {
     w.cue.strength = !playing || over ? 0 : this.saved.settings.ring === 'off' ? 0 : this.saved.settings.ring === 'fade' ? clamp(1 - m.rally / 14, 0.25, 1) : 1;
     w.draw(m, dt, this.acc / STEP, { slow: this.still ? 1 : this.stop > 0 ? 0 : this.slow, paused: u.panel === 'pause', zoom: m.gamePoint !== null && playing ? 0.7 : m.heat, lag: p.help.lag, beat: this.sound.beat, bare: over || u.screen === 'versus' || u.screen === 'locker' });
     w.stage.render(); if (this.pins.size) this.follow();
-    const drive = this.run ? (this.run.mult - 1) / 9 : 0, tense = m.phase === 'rally' || m.phase === 'relay' ? 0.42 + 0.58 * Math.max(m.heat, drive) : 0.34 + 0.3 * drive; this.sound.update(dt, playing && !this.still ? (m.gamePoint !== null ? Math.max(0.62, tense) : tense) : 0.36, !playing || this.still, playing ? 0.5 + 0.5 * m.heat : 0.25);
+    const drive = this.run ? (this.run.mult - 1) / 9 : 0, tense = m.phase === 'rally' || m.phase === 'relay' ? 0.42 + 0.58 * Math.max(m.heat, drive) : 0.34 + 0.3 * drive; this.sound.update(dt, playing && !this.still ? (m.gamePoint !== null ? Math.max(0.62, tense) : tense) : 0.36, !playing || this.still);
     const hold = this.controls.thumb.holding; this.ink.slow = this.flourish.drawing; this.ink.draw(now, this.controls, hold && p.winding ? hold : null, p.charge);
   }
 

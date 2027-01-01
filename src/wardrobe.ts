@@ -96,6 +96,8 @@ export function read(code: string): { outfit: Outfit; level: number } {
   ORDER.forEach((p, i) => { const n = parseInt(m[1]![i] ?? '0', 36); if (n < PARTS[p].length) o[p] = n; }); return { outfit: o, level: m[2] ? parseInt(m[2], 36) : 0 };
 }
 export const idOf = (o: Outfit, part: Part): string => PARTS[part][o[part]]!;
+/** As everybody begins. Who somebody is stays: boy or girl, the title and the pet. */
+export const basic = (o: Outfit): Outfit => ({ ...become(PLAIN, idOf(o, 'body') === 'girl' ? 'girl' : 'boy'), plate: o.plate, pet: o.pet });
 export const put = (o: Outfit, part: Part, id: string): Outfit => { const n = (PARTS[part] as readonly string[]).indexOf(id); return n < 0 ? o : { ...o, [part]: n }; };
 
 // ---- putting it on ---------------------------------------------------------------------------------------------------

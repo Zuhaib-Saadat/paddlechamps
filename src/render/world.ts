@@ -25,9 +25,9 @@ const V = THREE.Vector3;
 /** How big the players are during play. The table is wider than a real one, and next to it people of the usual size look like giants. */
 /** How large the pets are: beside the table during a match, next to their player when the camera comes near, and in the locker. */
 const PET = { match: 0.86, near: 0.8, locker: 0.88 } as const;
-/** Where the pets sit during a match: beside the table, between the net and its far end, mine on the right and the other one on the left.
+/** Where a pet sits during a match, seen by its player: to the right of the table, on their own half, so that everybody sees whose it is.
  *  Nobody runs there, no thumb covers it, and it stays in view wherever the camera leans. */
-const PERCH = { x: 1.56, z: -0.95, turn: 0.3 } as const, NEXT = { x: 0, z: 0 }, US = { x: 0, y: 4, z: 4 };
+const PERCH = { x: 1.56, z: 0.55, turn: 0.3 } as const, NEXT = { x: 0, z: 0 }, US = { x: 0, y: 4, z: 4 };
 const SMALL = clamp(Number(new URLSearchParams(location.search).get('size')) || 0.87, 0.6, 1.2);
 
 export class World {
@@ -117,9 +117,9 @@ export class World {
     const go = (x: number, z: number, yaw: number, look: { x: number; y: number; z: number } | null) => { const to = around(pet.x, pet.z, x, z, NEXT); pet.update(d, to.x, to.z, yaw, look); };
     if (near > 0.3 && !this.leaving) { const x = clamp(s.x + free * 0.56, -1.4, 1.4); go(x, s.z + (Math.abs(x - s.x) < 0.4 ? 0.95 : -0.12), 0, s.ball); return; }
     // The world turned around for the other side: both look at whoever holds this phone.
-    const f = side === 0 ? 1 : -1, yaw = side === 0 ? Math.PI - PERCH.turn : PERCH.turn; US.z = 4 * f;
-    if (this.turned && (near === 0 || !this.seen(side))) pet.put(PERCH.x, PERCH.z * f, yaw); // a new picture, or nobody saw where it was: it has been here all along
-    go(PERCH.x, PERCH.z * f, yaw, pet.acting === 'none' ? US : null);
+    const yaw = side === 0 ? Math.PI - PERCH.turn : PERCH.turn; US.z = side === 0 ? 4 : -4;
+    if (this.turned && (near === 0 || !this.seen(side))) pet.put(PERCH.x, PERCH.z, yaw); // a new picture, or nobody saw where it was: it has been here all along
+    go(PERCH.x, PERCH.z, yaw, pet.acting === 'none' ? US : null);
   }
   /** The camera is on its way from a player back to the whole table. */
   private leaving = false; private turned = false; private wasNear = 0; private hearts = 0;

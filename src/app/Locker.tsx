@@ -7,7 +7,7 @@ import { ITEMS, PARTS, giftsAt, idOf, lock, nameOf, write, type Lock as Locked, 
 import { Btn, type P } from './App.tsx';
 import * as backup from './backup.ts';
 import { Edit } from './fields.tsx';
-import { Back, Ball, Check, Coin, Lock, Paw, Spark, Swap } from './icons.tsx';
+import { Back, Ball, Check, Coin, Head, Lock, Paw, Spark, Swap } from './icons.tsx';
 import { Plate, fit } from './plates.tsx';
 import { PET_NAME } from './save.ts';
 import { useUi } from './store.ts';
@@ -56,7 +56,9 @@ export function Locker({ game }: P) {
   const foe = useUi(game.ui, u => (u.club?.foe && (u.club.wants || u.club.foe.ready) ? u.club.foe.name : null)), lobby = useUi(game.ui, u => u.club !== null);
   const shelves = PAGES[page]![1], what = tab === 'wear' ? shelves[0]![0] : tab === 'pet' ? 'pet' : null, news = useMemo(() => fresh(game), [game]);
   useEffect(() => { attempt(null); game.undress(what); }, [game, what]);
-  const pick = (part: Part, id: string) => { game.tryOn(part, id); attempt(lock(part, id, game.mine) ? { part, id } : null); };
+  // The outfit from before, for as long as this page is open and nothing else was chosen.
+  const [before, mark] = useState<string | null>(null); useEffect(() => mark(null), [what]);
+  const pick = (part: Part, id: string) => { mark(null); game.tryOn(part, id); attempt(lock(part, id, game.mine) ? { part, id } : null); };
   const care = (by: Tending) => { const r = game.lookAfter(by); if (r) tell(r.title ? <><b>{r.title}</b> is now one of your titles</> : r.level ? <><b>Level {r.level}!</b></> : r.won ? <><b>That makes five days!</b> <Coins n={r.coins} plus /> +{r.xp} XP</> : null); };
   return <div className="screen locker">
     <header><Btn kind="round" label={lobby ? 'Back to the lobby' : 'Back'} onClick={() => game.back()}><Back /></Btn><div className="pick" role="tablist">{([['wear', 'Locker'], ['pet', 'Pet'], ['goals', 'Goals']] as const).map(([v, name]) => <button type="button" role="tab" key={v} aria-pressed={v === tab} aria-selected={v === tab} onClick={() => { game.sound.click('soft'); lastTab = v; tell(null); go(v); }}>{name}{v === 'pet' && !game.pet && tab !== 'pet' && <i className="fresh" />}</button>)}</div><Purse game={game} /></header>
@@ -66,7 +68,7 @@ export function Locker({ game }: P) {
     <section className="shelf">{tab === 'goals' ? <Goals game={game} /> : tab === 'pet' ? <Pets game={game} care={care} told={told} /> : <>
       <nav className="pages">{PAGES.map(([name, l], i) => <button type="button" key={name} aria-pressed={i === page} onClick={() => { game.sound.click('soft'); lastPage = i; turn(i); }}>{name}{news.some(n => n.part === l[0]![0]) && <i className="fresh" />}</button>)}</nav>
       <div className="rack" data-scroll key={page}>{shelves.map(([part, name]) => <Row key={part} game={game} part={part} name={name} tried={tried?.part === part ? tried.id : null} pick={pick} news={news.map(n => n.id)} />)}</div>
-      <Till game={game} tried={tried} done={() => attempt(null)} /></>}</section>
+      <Till game={game} tried={tried} done={() => attempt(null)} idle={what === 'body' ? <Btn onClick={() => { const was = game.plainLook(before); mark(before === null ? was : null); }}><b>{before === null ? 'Default look' : 'Undo'}</b><small>{before === null ? 'You keep everything you own' : 'Puts your outfit back on'}</small></Btn> : null} /></>}</section>
   </div>;
 }
 
@@ -77,17 +79,17 @@ function Row({ game, part, name, tried, pick, news }: P & { part: Part; name: st
     : <Thing key={id} game={game} part={part} id={id} base={base} on={id === on} tried={id === tried} late={i} fresh={news.includes(id)} onClick={() => pick(part, id)} />)}</div></>;
 }
 function Thing({ game, part, id, base, on, tried, late, fresh, onClick }: P & { part: Part; id: string; base: string; on: boolean; tried: boolean; late: number; fresh: boolean; onClick: () => void }) {
-  const plate = part === 'plate', [url, set] = useState(''), l = lock(part, id, game.mine);
+  const plate = part === 'plate', drawn = plate || part === 'body', [url, set] = useState(''), l = lock(part, id, game.mine);
   // One after the other, so that the player above does not stand still.
-  useEffect(() => { if (plate) return; let live = true; const t = setTimeout(() => void game.studio().then(() => { if (live) set(game.thing(part, id)); }), 20 + late * 45); return () => { live = false; clearTimeout(t); }; }, [game, part, id, base, late, plate]);
-  return <button type="button" className={`thing ${part} ${l ? 'shut' : ''} ${tried ? 'tried' : ''}`} aria-pressed={on} onClick={onClick}>{plate ? <Plate id={id} /> : <><span className="pic">{url ? <img src={url} alt="" draggable={false} /> : part === 'pet' && id === 'none' && <Paw />}</span><b>{nameOf(part, id).replace(/ (racket|Ponger|wreath)$/, '')}</b></>}{l ? <Tag l={l} me={game.saved.me} /> : on ? <small className="on"><Check /></small> : fresh ? <small className="new">New</small> : null}</button>;
+  useEffect(() => { if (drawn) return; let live = true; const t = setTimeout(() => void game.studio().then(() => { if (live) set(game.thing(part, id)); }), 20 + late * 45); return () => { live = false; clearTimeout(t); }; }, [game, part, id, base, late, drawn]);
+  return <button type="button" className={`thing ${part} ${l ? 'shut' : ''} ${tried ? 'tried' : ''}`} aria-pressed={on} onClick={onClick}>{plate ? <Plate id={id} /> : <><span className="pic">{part === 'body' ? <Head girl={id === 'girl'} /> : url ? <img src={url} alt="" draggable={false} /> : part === 'pet' && id === 'none' && <Paw />}</span><b>{nameOf(part, id).replace(/ (racket|Ponger|wreath)$/, '')}</b></>}{l ? <Tag l={l} me={game.saved.me} /> : on ? <small className="on"><Check /></small> : fresh ? <small className="new">New</small> : null}</button>;
 }
 const Tag = ({ l, me }: { l: NonNullable<Locked>; me: { coins: number; style: number } }) => ('style' in l ? l.coins ? <small className={`price ${me.coins >= l.coins || me.style >= l.style ? 'rich' : ''}`}><Coin />{points(l.coins)}</small> : <small className={`price ${me.style >= l.style ? 'rich' : ''}`}><Spark />{points(l.style)}</small> : <small><Lock />{'level' in l ? `Level ${l.level}` : 'deed' in l ? `${points(l.n)} of ${points(l.deed.need)}` : 'Tour'}</small>);
 
 /** What to do about something that is only being tried on. */
-function Till({ game, tried, done }: P & { tried: { part: Part; id: string } | null; done: () => void }) {
+function Till({ game, tried, done, idle }: P & { tried: { part: Part; id: string } | null; done: () => void; /** Instead of the hint, when nothing is being tried on. */ idle: ReactNode }) {
   const l = tried && lock(tried.part, tried.id, game.mine), name = tried ? nameOf(tried.part, tried.id) : '', { coins, style } = game.saved.me, buy = (by: 'coins' | 'style') => { if (game.buy(tried!.part, tried!.id, by)) done(); };
-  let is: ReactNode = <p>Tap something to put it on. Swipe your player to see the back</p>;
+  let is: ReactNode = idle ?? <p>Tap something to put it on. Swipe your player to see the back</p>;
   if (l && 'style' in l) {
     const short = (l.coins === null || coins < l.coins) && style < l.style; // neither the one nor the other
     is = <><p><b>{name}</b>{short ? l.coins === null ? <>This one costs style points. You need <Style n={l.style - style} /> more</> : <>You need <Coins n={l.coins - coins} /> or <Style n={l.style - style} /> more</> : l.coins === null ? 'This one costs style points' : 'Pay with coins or with style points'}</p>

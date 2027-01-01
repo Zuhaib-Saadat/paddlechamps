@@ -43,12 +43,12 @@ test('the crab and the frog are there, and every pet has a model', () => {
 });
 test('beside the table a pet stays where it is, quietly, and only leaves the ground to cheer', () => {
   for (const id of PETS.slice(1) as import('../src/render/pets.ts').PetId[]) {
-    const p = new Pet(id); p.calm = true; p.size = 0.86; const run = (secs: number) => { let top = 0; for (let t = 0; t < secs; t += 1 / 60) { p.update(1 / 60, 1.56, -0.95, 2.8, null); top = Math.max(top, p.mesh.position.y); assert.ok(p.root.position.x === 1.56 && p.root.position.z === -0.95, `${id} does not move away`); } return top; };
+    const p = new Pet(id); p.calm = true; p.size = 0.86; const run = (secs: number) => { let top = 0; for (let t = 0; t < secs; t += 1 / 60) { p.update(1 / 60, 1.56, 0.55, 2.8, null); top = Math.max(top, p.mesh.position.y); assert.ok(p.root.position.x === 1.56 && p.root.position.z === 0.55, `${id} does not move away`); } return top; };
     run(1.5); const quiet = run(2); assert.ok(quiet < 0.06, `${id} sits still (${quiet})`); assert.ok(Math.abs(p.root.rotation.y - 2.8) < 0.01, `${id} looks at us`); p.play('joy', 1.5); assert.ok(run(1.4) > 0.12, `${id} jumps for a point`); run(2); assert.ok(run(1) < 0.06, `${id} sits down again`); p.dispose();
   }
 });
 test('a pet walks around the table, never through it', () => {
-  for (const [ax, az, bx, bz] of [[1.56, -0.95, -0.5, 1.9], [-0.5, 1.9, 1.56, -0.95], [1.56, 0.95, -0.5, 1.95], [1.4, 1.8, 1.56, 0.95], [-0.56, 2.9, 1.56, -0.95], [0, 1.8, 1.56, -0.95]] as const) {
+  for (const [ax, az, bx, bz] of [[1.56, 0.55, -0.5, 1.9], [-0.5, 1.9, 1.56, 0.55], [1.56, 0.95, -0.5, 1.95], [1.4, 1.8, 1.56, 0.95], [-0.56, 2.9, 1.56, 0.55], [0, 1.8, 1.56, 0.55]] as const) {
     const p = new Pet('dog'); p.put(ax, az, 0); let t = 0; for (; t < 6 && Math.hypot(p.x - bx, p.z - bz) > 0.05; t += 1 / 60) { const to = around(p.x, p.z, bx, bz); p.update(1 / 60, to.x, to.z, 0, null); assert.ok(Math.abs(p.x) > TABLE.halfW + 0.15 || Math.abs(p.z) > TABLE.halfL + 0.15, `through the table at ${p.x.toFixed(2)} ${p.z.toFixed(2)}`); } assert.ok(t < 4, `from ${ax} ${az} it arrives (${t.toFixed(1)} s)`); p.dispose();
   }
 });

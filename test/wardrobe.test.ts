@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Rng } from '../src/core/math.ts';
 import { FRIEND, HERO } from '../src/render/looks.ts';
 import { RIVALS } from '../src/roster.ts';
-import { ITEMS, ORDER, PARTS, PLAIN, become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, nameOf, put, read, write, type Outfit, type Part } from '../src/wardrobe.ts';
+import { ITEMS, ORDER, PARTS, PLAIN, become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, nameOf, put, read, write, type Outfit, type Part, basic } from '../src/wardrobe.ts';
 
 const rng = new Rng(7), any = (): Outfit => Object.fromEntries(ORDER.map(p => [p, Math.floor(rng.next() * PARTS[p].length)])) as Outfit;
 
@@ -44,4 +44,8 @@ test('what can be worn: free things, what was bought, what the level brings and 
   const air = itemOf('plate', 'airtime')!.after!; assert.deepEqual(lock('plate', 'airtime', me), { deed: air, n: 19, then: 600 }); assert.deepEqual(lock('plate', 'airtime', { ...me, life: { jump: 20 } }), { coins: null, style: 600 }); assert.equal(lock('plate', 'airtime', { ...me, own: ['airtime'] }), null, 'bought is bought');
   assert.deepEqual(lock('plate', 'giantslayer', me), { deed: itemOf('plate', 'giantslayer')!.after!, n: 2, then: null }); assert.equal(lock('plate', 'giantslayer', { ...me, stars: { grand: 3 } }), null); assert.deepEqual(earnedBy('jump', 19, 20).map(i => i.id), ['airtime']); assert.deepEqual(earnedBy('jump', 20, 21), []);
   assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length, 'what was bought is kept by its id alone'); assert.ok(PARTS.plate.length <= 36); assert.equal(look(put(PLAIN, 'plate', 'dragonlord')), look(PLAIN), 'a title changes nobody');
+});
+test('the default look takes everything off, but not who somebody is', () => {
+  for (const body of ['boy', 'girl']) { let o = put(put(PLAIN, 'body', body), 'hair', 'mohawk'); for (const [p, id] of [['racket', 'pizza'], ['trail', 'gold'], ['dance', 'robot'], ['head', 'crown'], ['plate', 'century'], ['pet', 'frog']] as const) o = put(o, p, id);
+    const b = basic(o); assert.deepEqual([idOf(b, 'body'), idOf(b, 'plate'), idOf(b, 'pet')], [body, 'century', 'frog']); assert.deepEqual([idOf(b, 'racket'), idOf(b, 'trail'), idOf(b, 'dance'), idOf(b, 'head')], ['hero', 'plain', 'cheer', idOf(PLAIN, 'head')]); assert.notEqual(idOf(b, 'hair'), 'mohawk'); assert.deepEqual(read(write(o)).outfit, o, 'and back again'); }
 });

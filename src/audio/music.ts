@@ -1,5 +1,6 @@
 // Six little tunes, one per arena. Each is a loop of four bars with layers that join in as the rally gets longer.
 import type { ArenaName } from '../render/arenas.ts';
+import { Voices } from './voices.ts';
 
 /** 16 steps per bar. Drums: x hit, o soft. Bass, arp: digits pick chord notes (0 the root, 3 the root an octave up). Tune: 1-7 notes of the scale, a-g an octave higher, - holds. */
 interface Style {
@@ -26,7 +27,7 @@ const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 const JOIN = { chord: 0, bass: 0.12, hat: 0.24, extra: 0.4, kick: 0.32, snare: 0.44, arp: 0.6, tune: 0.0 } as const;
 
 export class Music {
-  private c: AudioContext; private out: AudioNode; private noise: AudioBuffer;
+  private c: AudioContext; private out: AudioNode; private noise: AudioBuffer; private voices: Voices;
   private style: Style | null = null; private name: ArenaName | null = null;
   private step = 0; private at = 0; private start = 0;
   /** 0..1: how much is going on. */
@@ -34,7 +35,7 @@ export class Music {
   /** The tune itself only in menus and in long rallies, or it would get on your nerves. */
   tune = true;
 
-  constructor(c: AudioContext, out: AudioNode, noise: AudioBuffer) { this.c = c; this.out = out; this.noise = noise; }
+  constructor(c: AudioContext, out: AudioNode, noise: AudioBuffer, voices = new Voices()) { this.c = c; this.out = out; this.noise = noise; this.voices = voices; }
   play(name: ArenaName) { if (this.name === name) return; this.name = name; this.style = STYLES[name]; this.step = 0; this.at = this.start = this.c.currentTime + 0.12; }
   stop() { this.style = null; this.name = null; }
   get bpm() { return this.style?.bpm ?? 114; }
@@ -68,7 +69,7 @@ export class Music {
 
   // ---- instruments -------------------------------------------------------------------------------------------------
 
-  private env(t: number, a: number, d: number, v: number) { const g = this.c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(this.out); return g; }
+  private env(t: number, a: number, d: number, v: number) { const g = this.c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); this.voices.add(this.c.currentTime, g, v, t + a + d, [this.out]); return g; }
   private osc(type: OscillatorType, f: number, t: number, end: number, to: AudioNode, detune = 0) { const o = this.c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune; o.connect(to); o.start(t); o.stop(end); return o; }
   private low(f0: number, f1: number, t: number, d: number, to: AudioNode, q = 1) { const l = this.c.createBiquadFilter(); l.type = 'lowpass'; l.Q.value = q; l.frequency.setValueAtTime(f0, t); l.frequency.exponentialRampToValueAtTime(f1, t + d); l.connect(to); return l; }
   private voice(k: Voice, n: number, t: number, d: number, v: number) {

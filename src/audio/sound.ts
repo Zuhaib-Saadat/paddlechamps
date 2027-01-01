@@ -7,13 +7,15 @@ import { isStyle, smashes } from '../core/shots.ts';
 import type { ArenaName } from '../render/arenas.ts';
 import type { PetId } from '../render/pets.ts';
 import { Music } from './music.ts';
+import { Voices } from './voices.ts';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
 export class Sound {
   music: Music | null = null;
   private c: AudioContext | null = null;
-  private fx!: GainNode; private tunes!: GainNode; private hum!: GainNode; private room!: ConvolverNode; private noise!: AudioBuffer; private claps!: AudioBuffer;
+  private fx!: GainNode; private tunes!: GainNode; private room!: ConvolverNode; private noise!: AudioBuffer; private claps!: AudioBuffer;
+  private live = new Voices();
   private vol = { fx: 0.8, music: 0.5 };
   private wantTune: ArenaName | null = null;
   private windup: { o: OscillatorNode; g: GainNode } | null = null;
@@ -23,35 +25,45 @@ export class Sound {
 
   /** From a tap: browsers keep quiet until then. */
   start() {
-    if (this.c) { if (this.c.state === 'suspended') void this.c.resume(); return; }
+    if (this.c) return this.wake();
+    if (!this.listens) { this.listens = true; addEventListener('pointerup', () => this.wake()); }
     const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!A) return;
     try { this.c = new A({ latencyHint: 'interactive' }); } catch { return; }
     const c = this.c, master = c.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 5; master.attack.value = 0.002; master.release.value = 0.16;
     // A net under the loudest moments: bends peaks over instead of cutting them off.
     const pre = c.createGain(), soft = c.createWaveShaper(), bend = new Float32Array(1025); pre.gain.value = 0.66; for (let i = 0; i < bend.length; i++) { const x = (i / 512 - 1) / 0.66, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.22 * Math.tanh((a - 0.75) / 0.22)); } soft.curve = bend; master.connect(pre).connect(soft).connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.fx = c.createGain(); this.fx.connect(master); this.tunes = c.createGain(); this.tunes.connect(master); this.hum = c.createGain(); this.hum.gain.value = 0; this.hum.connect(this.fx);
+    this.fx = c.createGain(); this.fx.connect(master); this.tunes = c.createGain(); this.tunes.connect(master);
     // A small hall: a second of fading noise.
     const len = Math.floor(c.sampleRate * 0.9), ir = c.createBuffer(2, len, c.sampleRate); for (const ch of [0, 1]) { const x = ir.getChannelData(ch); for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
     this.room = c.createConvolver(); this.room.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.16; this.room.connect(wet).connect(this.fx);
     this.claps = applause(c);
-    // The murmur of the audience.
-    const m = c.createBufferSource(), f = c.createBiquadFilter(); m.buffer = this.noise; m.loop = true; m.playbackRate.value = 0.5; f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6; m.connect(f).connect(this.hum); m.start();
-    this.music = new Music(c, this.tunes, this.noise); this.volumes(this.vol.fx, this.vol.music); if (this.wantTune) this.music.play(this.wantTune);
+    this.live = new Voices(); this.windup = null; this.music = new Music(c, this.tunes, this.noise, this.live); this.volumes(this.vol.fx, this.vol.music); if (this.wantTune) this.music.play(this.wantTune);
     void c.resume();
   }
   volumes(fx: number, music: number) { this.vol = { fx, music }; if (!this.c) return; const t = this.c.currentTime; this.fx.gain.setTargetAtTime(fx * 0.95, t, 0.03); this.tunes.gain.setTargetAtTime(music * 0.62, t, 0.05); }
   arena(name: ArenaName) { this.wantTune = name; this.music?.play(name); }
-  sleep(on: boolean) { if (!this.c) return; if (on) void this.c.suspend(); else void this.c.resume(); }
+  sleep(on: boolean) { this.asleep = on; if (!this.c) return; if (on) void this.c.suspend(); else this.wake(); }
+  private asleep = false; private listens = false;
+  /** Since when a tap has asked for sound in vain, and since when the clock of the sound has stood still. In milliseconds, 0: all is well. */
+  private asked = 0; private stuck = 0; private clock = -1; private looked = 0;
+  /** A call or another app may have taken the sound away. */
+  private wake() { const c = this.c; if (!c || this.asleep || c.state === 'running') return; this.asked ||= performance.now(); if (c.state !== 'closed') void c.resume().catch(() => {}); }
+  /** Once a second: does it still sound? If asking again does not help, everything is set up anew. */
+  private guard() {
+    const c = this.c!, t = performance.now(); if (this.asleep || t - this.looked < 1000) return; this.looked = t;
+    if (c.state === 'running') { this.asked = 0; if (c.currentTime > this.clock) this.stuck = 0; else this.stuck ||= t; this.clock = c.currentTime; } else if (c.state !== 'closed') void c.resume().catch(() => {});
+    if ((this.asked && t - this.asked > 2500) || (this.stuck && t - this.stuck > 2500)) { this.asked = this.stuck = 0; this.clock = -1; this.c = null; this.music = null; void c.close().catch(() => {}); this.start(); }
+  }
   get beat() { return this.c?.state === 'running' ? this.music?.beat ?? null : null; }
-  update(dt: number, level: number, tune: boolean, crowd: number) { const m = this.music; if (!m || !this.c) return; m.level = level; m.tune = tune; m.update(dt); this.hum.gain.setTargetAtTime(crowd * 0.05, this.c.currentTime, 0.4); }
+  update(dt: number, level: number, tune: boolean) { if (!this.c) return; this.guard(); const m = this.music; if (!m) return; this.live.sweep(this.c.currentTime); m.level = level; m.tune = tune; m.update(dt); }
 
   // ---- building blocks ---------------------------------------------------------------------------------------------
 
   private out(v: number, a: number, d: number, pan = 0, wet = false, at = 0) {
     const c = this.c!, t = c.currentTime + at, g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
     let end: AudioNode = g; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -0.8, 0.8); g.connect(p); end = p; }
-    end.connect(this.fx); if (wet) end.connect(this.room);
+    this.live.add(c.currentTime, g, v, t + a + d, wet ? [this.fx, this.room] : [this.fx], end);
     return g;
   }
   private tone(type: OscillatorType, f0: number, f1: number, d: number, v: number, o: { a?: number; pan?: number; wet?: boolean; at?: number; low?: number } = {}) {
@@ -75,7 +87,7 @@ export class Sound {
   cheer(k: number) {
     if (!this.c) return;
     this.hiss('bandpass', 900, 1500, 0.5, 0.7 + 1.0 * k, 0.1 + 0.16 * k, { a: 0.12, wet: true }); this.voices(300, 360, 0.55 + 0.6 * k, 0.1 + 0.2 * k, [760, 1250], 11);
-    const s = this.c.createBufferSource(), g = this.c.createGain(), t = this.c.currentTime + 0.1; s.buffer = this.claps; s.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.setValueAtTime(0.1 + 0.3 * k, t); g.gain.setTargetAtTime(0, t + 0.35 + 1.1 * k, 0.28 + 0.3 * k); s.connect(g).connect(this.fx); s.start(t, Math.random() * 0.4); s.stop(t + 2.4);
+    const s = this.c.createBufferSource(), g = this.c.createGain(), t = this.c.currentTime + 0.1; s.buffer = this.claps; s.playbackRate.value = 0.94 + Math.random() * 0.12; g.gain.setValueAtTime(0.1 + 0.3 * k, t); g.gain.setTargetAtTime(0, t + 0.35 + 1.1 * k, 0.28 + 0.3 * k); s.connect(g); this.live.add(this.c.currentTime, g, 0.1 + 0.3 * k, t + 2.4, [this.fx]); s.start(t, Math.random() * 0.4); s.stop(t + 2.4);
   }
   aww() { this.voices(300, 205, 0.8, 0.62, [560, 900], 10); }
   ooh(k: number) { this.voices(250 + 60 * k, 330 + 110 * k, 0.6, 0.26 + 0.4 * k, [460, 860], 9); }
@@ -148,7 +160,7 @@ export class Sound {
   /** The rising tone while a power shot is wound up. */
   wind(on: boolean) {
     if (!this.c) return; const t = this.c.currentTime;
-    if (!on) { if (this.windup) { const { o, g } = this.windup; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.02); o.stop(t + 0.12); this.windup = null; } return; }
+    if (!on) { if (this.windup) { const { o, g } = this.windup; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.02); o.stop(t + 0.12); setTimeout(() => g.disconnect(), 250); this.windup = null; } return; }
     if (this.windup) return; const o = this.c.createOscillator(), g = this.c.createGain(), f = this.c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(440, t + 0.62); f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2200, t + 0.62); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.3); o.connect(f).connect(g).connect(this.fx); o.start(t); this.windup = { o, g };
   }
   full() { this.bell(24, 0.07); }
