@@ -173,13 +173,13 @@ export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
 /** After a match against somebody unknown. In a lobby everybody goes back to the lobby instead. */
 export function OnlineResult({ game, r, who }: P & { r: Result; who: Rival }) {
   const c = useUi(game.ui, u => u.club), trip = useUi(game.ui, u => u.trip), foe = c?.foe, facts: [string, string][] = [['Perfect hits', `${r.perfect} of ${r.hits}`], ['Longest rally', String(r.longest)], ['Fastest shot', `${r.fastest} km/h`], ['Delay', trip ? `${trip} ms` : '-']], me = c?.room?.people.find(p => p.id === c.you), run = c?.room?.streak.id === c?.you ? c?.room?.streak.n ?? 0 : 0;
-  return <div className="screen result"><div className="side">
+  return <div className="screen result"><div className="side"><div className="body" data-scroll>
     <h2>{r.won ? 'You win!' : `${who.short} wins`}</h2><Mine game={game} />
     <div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{me && me.wins > 0 && <span className="wins"><Crown />{me.wins}{run > 1 && <small>{run} in a row</small>}</span>}</div>
     <div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}</b>{c?.state === 'left' ? 'Had to go. Good game!' : foe && c?.wants ? 'Again!' : 'Good game!'}</blockquote></div>
     <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {r.haul && <Earned game={game} h={r.haul} />}
-    <div className="row"><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn>
+    </div><div className="row"><Btn kind="round" label="Leave" onClick={() => game.back()}><Back /></Btn>
       {foe ? <Btn kind="main" onClick={() => void game.play('friend')}><b>Rematch</b></Btn> : <Btn kind="main" onClick={() => game.another()}><b>Find another</b></Btn>}
     </div></div></div>;
 }
