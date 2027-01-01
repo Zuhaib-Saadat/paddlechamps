@@ -305,6 +305,7 @@ function GuidePanel({ game }: P) {
     {page === 'say' && <p>Use these between points. They stop on their own when the ball is back in play.</p>}
     <div className="shots" data-scroll key={page}>{list.map(([g, name, text, c]) => <div key={name}>{typeof g === 'string' ? <Move g={g as Gesture} keys={keys} /> : <span className="sign">{g}</span>}<span><b style={{ color: c }}>{name}</b>{text}</span></div>)}</div>
     {page === 'hit' && <p className="foot">The trail shows the spin. <b style={{ color: '#ff9a2e' }}>Orange is topspin</b>, <b style={{ color: '#36c5ff' }}>blue is backspin</b>, <b style={{ color: '#c77dff' }}>purple is sidespin</b>. Don't block a blue one, and don't chop an orange one.</p>}
+    {page === 'hit' && <p className="foot">Mix your shots. Lobs and spin shots get weaker when you repeat them in a rally.</p>}
   </Panel>;
 }
 

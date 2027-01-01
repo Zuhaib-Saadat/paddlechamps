@@ -84,6 +84,8 @@ Spin is the paper-scissors-stone of the game: a block fails against backspin, a 
 - What is drawn is judged by how its direction turns, not by its size or where it is (`src/input/shape.ts`). The body turns along with the thumb.
 - **The purple circle** shows itself for high balls and when somebody runs back by themselves, so the floor stays calm. Whoever wants to stand there has chosen the later moment, and the ring moves over there. As soon as the usual moment would be fixed, the choice is fixed as well.
 
+**No shot is a recipe.** In one rally height and spin are used up, on both sides in the same way and without any chance (`Used` and `LEFT` in `shots.ts`): the second lob of a player reaches 88% of the height of the first, then 78% and 70%. A curve, a snake or a shot around the world right after another one keeps 72% of its sidespin, then 54% and 42%, and comes down further in; any other shot in between brings it back. Opponents who see the same again set off sooner (`again` in `brain.ts`). The first of every kind is as it always was, and style points do not change. Before this, a row of lobs stayed above 2.2 m and every shot around the world had to be answered from outside the table. Now four lobs go 2.2, 2.0, 1.7 and 1.5 m, and the fourth shot around the world is answered 0.7 m beside the middle instead of 1.3 m (`npm run balance:repeat`). Dizzy, who bends nearly every ball, became easier by this and got a little steadier in return.
+
 ## 5. Timing
 
 | | Normal shot | Tap | Full power | What happens |

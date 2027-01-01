@@ -39,8 +39,9 @@ function freeStep(b: Ball) {
 /**
  * speed: how fast it leaves the racket along the ground. If at that speed it would not clear the net by `clear`,
  * it is hit more softly, and so higher, until it does. That is what a player with good timing does by themselves.
+ * It never rises above `ceiling`: then it is hit harder instead.
  */
-export function aimAt(from: Ball, spot: Spot, speed: number, top: number, side: number, clear: number): Launch {
+export function aimAt(from: Ball, spot: Spot, speed: number, top: number, side: number, clear: number, ceiling: number = CEILING): Launch {
   let s = speed, best: Launch | null = null;
   for (let tries = 0; tries < 16; tries++) {
     const hit = solve(from, spot, s, top, side);
@@ -49,7 +50,7 @@ export function aimAt(from: Ball, spot: Spot, speed: number, top: number, side: 
     s *= 0.93;
   }
   // Too slow means too high: a little faster, until it stays on the picture.
-  for (let tries = 0; tries < 14 && peak(from, best!) > CEILING; tries++) best = solve(from, spot, s *= 1.07, top, side);
+  for (let tries = 0; tries < 14 && peak(from, best!) > ceiling; tries++) best = solve(from, spot, s *= 1.07, top, side);
   return best!;
 }
 

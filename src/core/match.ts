@@ -5,7 +5,7 @@ import { BALL, BODY, COURT, LEAD, REFINE, STEP, TABLE, facing, other, type Side 
 import { flight, type Path, type Sample } from './flight.ts';
 import { sideways } from './help.ts';
 import { clamp, lerp, span } from './math.ts';
-import { HOLD, flourish, isStyle, planShot, strike, swipe, windows, type Grade, type Meeting, type ShotKind, type Stroke, type Style, type Windows } from './shots.ts';
+import { FRESH, HOLD, flourish, isStyle, planShot, strike, swipe, use, windows, type Grade, type Meeting, type ShotKind, type Stroke, type Style, type Used, type Windows } from './shots.ts';
 import { aimServe } from './solver.ts';
 
 /** What makes the game kinder for one side. */
@@ -28,7 +28,7 @@ export interface Swing {
   stroke: Stroke; w: Windows; e: number;
   shot: ShotKind; done: boolean; miss: 'early' | 'late' | 'reach' | null;
   /** The ball at contact, kept so that the rest of the swipe can still correct the shot. */
-  from: Ball | null; meet: Meeting | null; hitAt: number;
+  from: Ball | null; meet: Meeting | null; hitAt: number; /** What this side had already made of height and spin before this shot. */ used?: Readonly<Used>;
 }
 
 /** A player in their OWN frame: x to their right, z away from the net. */
@@ -138,6 +138,8 @@ export class Match {
   away = 1;
   /** Online: since when a ball that flew to the other phone is plainly dead, although their word on it is still on its way. -1: it lives. */
   goneT = -1;
+  /** What each side has already made of height and spin in this rally. */
+  used: [Readonly<Used>, Readonly<Used>] = [FRESH, FRESH];
   private hops = 0;
   private bounced = 0;
   /** Which point of the path has been fixed as the best one, or -1. */
@@ -370,7 +372,8 @@ export class Match {
 
   /** Launches from sw.from into `ball` (world frame). */
   private launch(ball: Ball, side: Side, sw: Swing) {
-    const f = facing(side), from = sw.from!, r = strike(from, sw.stroke, sw.meet!, sw.e, sw.w, this.players[side].help.tempo * (1 + 0.36 * this.heat));
+    const f = facing(side), from = sw.from!, r = strike(from, sw.stroke, sw.meet!, sw.e, sw.w, this.players[side].help.tempo * (1 + 0.36 * this.heat), sw.used ??= this.used[side]);
+    this.used[side] = use(sw.used, r.plan.kind, r.peak);
     ball.x = from.x * f; ball.y = from.y; ball.z = from.z * f;
     ball.vx = r.vx * f; ball.vy = r.vy; ball.vz = r.vz * f; ball.top = r.top; ball.side = r.side;
     return r;
@@ -623,7 +626,7 @@ export class Match {
     this.score[winner]++;
     this.emit({ type: 'point', winner, why, rally: this.rally, by: winner === this.hitter ? this.lastShot : null, score: [this.score[0], this.score[1]] });
     const a = this.score[winner], b = this.score[other(winner)];
-    if (this.relay && winner === 0) { this.phase = 'relay'; this.pass = null; }
+    if (this.relay && winner === 0) { this.phase = 'relay'; this.pass = null; this.used = [FRESH, FRESH]; }
     if (!this.endless && a >= this.to && a - b >= 2) { this.phase = 'over'; this.emit({ type: 'over', winner, score: [this.score[0], this.score[1]] }); }
   }
 
@@ -632,7 +635,7 @@ export class Match {
     const sum = this.score[0] + this.score[1], tight = !this.endless && Math.min(this.score[0], this.score[1]) >= this.to - 1;
     if (this.onlyServer !== null) this.server = this.onlyServer;
     else if (!this.replay && (tight || sum % 2 === 0)) this.server = other(this.server);
-    this.replay = false; this.phase = 'serve'; this.hitter = null; this.goneT = -1; this.tossT = null; this.queued = null; this.serving = false; this.rally = 0; this.readyT = this.t + 0.35;
+    this.replay = false; this.phase = 'serve'; this.used = [FRESH, FRESH]; this.hitter = null; this.goneT = -1; this.tossT = null; this.queued = null; this.serving = false; this.rally = 0; this.readyT = this.t + 0.35;
     for (const p of this.players) { p.swing = null; p.dizzy = p.leap = false; } this.head = null;
     this.holdBall();
     this.emit({ type: 'ready', server: this.server });

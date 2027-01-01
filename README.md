@@ -42,6 +42,7 @@ npm run balance:run -- normal 40   # the same people in the endless rally
 npm run balance:career             # the same people, run after run: how often a record falls or is just missed
 npm run balance:xp                 # how quickly they get levels, coins and style points with 20 minutes a day
 npm run balance:style              # how many of the shots for show come back
+npm run balance:repeat             # what the same shot is worth when somebody plays nothing else
 npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095
 ```

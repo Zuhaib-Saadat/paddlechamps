@@ -4,7 +4,7 @@
 // 3. strike: launches the ball, bent away from the plan by bad timing, stretching and the spin it came with.
 // Nothing here is random: the same stroke at the same moment always gives the same ball. That is what makes it learnable.
 import { type Ball } from './ball.ts';
-import { TABLE } from './constants.ts';
+import { BALL, CEILING, TABLE } from './constants.ts';
 import { clamp, lerp, span } from './math.ts';
 import { aimAt, type Spot } from './solver.ts';
 
@@ -53,6 +53,16 @@ export interface Meeting {
   /** +1 hit on the racket side, -1 across the body; tells which way a mistimed ball is pulled. */
   across: 1 | -1;
 }
+
+/** What one side has done in this rally so far. A ball has no endless supply of height and spin: whoever asks for the same again and again gets less every time.
+ *  lobs: how many, and how high the first one went. spin: shots with sidespin in a row; any other shot takes two of them away. */
+export interface Used { lobs: number; top: number; spin: number }
+export const FRESH: Readonly<Used> = { lobs: 0, top: 0, spin: 0 };
+export const bends = (kind: string | null) => kind === 'curve' || kind === 'turnaround' || kind === 'snake';
+/** How much of the first height, and of the sidespin, is left for the second, third ... one. */
+export const LEFT = { lob: [1, 0.88, 0.78, 0.7], lowest: 1.45, spin: [1, 0.72, 0.54, 0.42] } as const;
+const left = (l: readonly number[], n: number) => l[Math.min(n, l.length - 1)]!;
+export const use = (u: Readonly<Used>, kind: ShotKind, peak: number): Used => ({ lobs: u.lobs + (kind === 'lob' ? 1 : 0), top: kind === 'lob' && !u.lobs ? peak : u.top, spin: bends(kind) ? u.spin + 1 : Math.max(0, u.spin - 2) });
 
 export interface Plan { kind: ShotKind; speed: number; top: number; side: number; spot: Spot; clear: number }
 
@@ -133,10 +143,10 @@ const FEELS: Record<ShotKind, [number, number, number]> = {
   lob: [0.3, 0.3, 0.5], power: [0.2, 0.5, 0.5], smash: [0.1, 0.25, 0.3], serve: [0, 0, 0], turnaround: [0.25, 0.5, 0.6], snake: [0.15, 0.2, 0.4], jump: [0.1, 0.25, 0.3],
 };
 
-export interface Struck { grade: Grade; plan: Plan; vx: number; vy: number; vz: number; top: number; side: number }
+export interface Struck { grade: Grade; plan: Plan; /** How high it will go. */ peak: number; vx: number; vy: number; vz: number; top: number; side: number }
 
 /** Sends the ball away. `ball` and the result are in the hitter's own frame. */
-export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows, boost = 1): Struck {
+export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows, boost = 1, used: Readonly<Used> = FRESH): Struck {
   const grade = gradeOf(e, w), clean = grade === 'perfect', plan = planShot(s, m, ball.x);
   const [rise, sink, pull] = FEELS[plan.kind], tamed = clean ? 0.4 : 1;
   // Stretching for the ball costs control, though less so with perfect timing. Whoever turns around has to stand well.
@@ -151,7 +161,11 @@ export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows,
   plan.clear += 0.12 * float;
   plan.top *= 1 - 0.6 * float;
 
-  const L = aimAt(ball, plan.spot, plan.speed, plan.top, plan.side, plan.clear);
+  // The same once more: a lob stays lower, a bent ball bends less, comes further into the middle and jumps aside less.
+  const ceiling = plan.kind === 'lob' && used.lobs ? Math.max(LEFT.lowest, used.top * left(LEFT.lob, used.lobs)) : CEILING;
+  if (bends(plan.kind) && used.spin) { const k = left(LEFT.spin, used.spin); plan.side *= k; if (isStyle(plan.kind)) plan.spot.x *= lerp(0.4, 1, k); }
+
+  const L = aimAt(ball, plan.spot, plan.speed, plan.top, plan.side, plan.clear, ceiling);
   let { vx, vy, vz } = L;
   // Backspin makes it drop off the racket, unless the stroke lifts it. Sidespin pulls it off line.
   if (m.top < 0) vy += m.top * sink * 1.15 * tamed;
@@ -161,5 +175,5 @@ export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows,
   vy -= early * early * 0.55 / Math.max(0.55, L.time);
 
   const c = Math.cos(yaw), n = Math.sin(yaw);
-  return { grade, plan, vx: vx * c - vz * n, vy, vz: vx * n + vz * c, top: plan.top, side: plan.side };
+  return { grade, plan, peak: vy > 0 ? ball.y + vy * vy / (2 * BALL.g) : ball.y, vx: vx * c - vz * n, vy, vz: vx * n + vz * c, top: plan.top, side: plan.side };
 }

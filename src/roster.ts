@@ -41,7 +41,7 @@ export const RIVALS: Rival[] = [
   {
     id: 'dizzy', name: 'Dizzy Vinyl', short: 'Dizzy', job: 'DJ at the Rooftop Disco', arena: 'disco', color: '#b45cff', grit: 0.75,
     says: "You'll like this one. It goes round and round.", trick: 'Bends every ball', tip: 'When the trail is purple, the ball bends. Run to the ring, not to the ball.', won: 'One more time for the people at the back!', lost: 'You scratched my record!',
-    style: { skill: { react: 0.27, legs: 1.35, slip: 0.22, read: 0.7, place: 0.3, tempo: 0.88, power: 0.6, flair: 0.12 }, taste: taste({ curve: 7, drive: 1, chop: 0.8, smash: 0.8, block: 0.6 }), habit: { back: 0.4, serveChop: 0.05, serveCurve: 0.85 } },
+    style: { skill: { react: 0.27, legs: 1.35, slip: 0.19, read: 0.7, place: 0.34, tempo: 0.9, power: 0.6, flair: 0.12 }, taste: taste({ curve: 7, drive: 1, chop: 0.8, smash: 0.8, block: 0.6 }), habit: { back: 0.4, serveChop: 0.05, serveCurve: 0.85 } },
     look: { skin: '#7a4a2c', hair: { style: 'afro', color: '#2a1a35' }, eyes: 'oval', brows: { color: '#1d1220', thick: 1.1 }, shirt: '#b45cff', shirt2: '#25e6c8', pattern: 'stripes', shorts: '#1f1b3a', socks: '#25e6c8', shoes: '#ffffff', racket: { front: '#b45cff', back: '#25e6c8', wood: '#e9c98f' }, extras: { shades: '#1a1430', headphones: '#25e6c8' }, tall: 1.03, wide: 0.93, belly: 0 },
   },
   {

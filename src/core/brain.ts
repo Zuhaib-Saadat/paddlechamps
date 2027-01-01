@@ -4,7 +4,7 @@
 import { BODY, COURT, LEAD, STEP, TABLE, other, type Side } from './constants.ts';
 import { Rng, clamp, lerp, span } from './math.ts';
 import type { Incoming, Match } from './match.ts';
-import { flourish, leap, swipe, tap, windows, type Stroke, type Style } from './shots.ts';
+import { bends, flourish, leap, swipe, tap, windows, type Stroke, type Style } from './shots.ts';
 
 export interface Skill {
   /** Seconds before it starts to move after your hit. */
@@ -137,13 +137,16 @@ export class Brain {
   /** The opponent has just hit the ball. */
   private think() {
     const m = this.match, { skill } = this.who, fast = span(Math.sqrt(m.ball.vx ** 2 + m.ball.vz ** 2), 4.5, 9);
-    this.ready = this.braced; this.braced = false; this.goAt = m.t + skill.react * this.rng.range(0.85, 1.15) * (this.ready ? 0.45 : 1);
+    this.ready = this.braced; this.braced = false; this.goAt = m.t + skill.react * this.rng.range(0.85, 1.15) * (this.ready ? 0.45 : 1) * (1 - 0.14 * this.again());
     const bend = m.ball.side; // sees the curve only as well as it can read spin
     this.guess = (1 - skill.read) * (this.rng.bell() * 0.16 + bend * 0.4) + this.rng.bell() * 0.06 * fast;
     this.bounceSeen = false; this.stroke = null; this.goZ = -1; this.dash = null; this.show = skill.flair ? undefined : null; m.legsOf[this.side] = skill.legs;
     const t = this.who.taste; this.lofty = t.lob > 0 && this.rng.next() * (t.lob + t.drive + t.curve + t.chop + t.drop + t.block + t.hard) < t.lob * (1 + 0.5 * fast);
     if (m.path?.touches.length) { const land = m.path.touches.find(t => t.touch.kind === 'table'); if (land && land.touch.kind === 'table') { const x = land.touch.x * (this.side === 0 ? 1 : -1); this.lean += (clamp(x / TABLE.halfW, -1, 1) - this.lean) * 0.22; } }
   }
+
+  /** How often this trick has been seen in this rally already: 0 the first time, up to 3. Whoever knows what comes sets off sooner. */
+  private again(): number { const m = this.match, u = m.used[other(this.side)]; return m.rally < 2 ? 0 : clamp((m.lastShot === 'lob' ? u.lobs : bends(m.lastShot) ? u.spin : 1) - 1, 0, 3); }
 
   /** Can it get there at its normal speed? If not, it may go all out, if it has the breath. */
   private hurry(inc: Incoming, x: number, time: number): boolean {
