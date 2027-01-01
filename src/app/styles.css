@@ -280,3 +280,32 @@ dl { display: grid; grid-template-columns: 1fr 1fr; gap: calc(.9 * var(--u)) cal
 .wants { flex: none; display: flex; align-items: center; gap: calc(1.8 * var(--u)); padding: calc(1.4 * var(--u)) calc(1.8 * var(--u)) calc(1.4 * var(--u)) calc(3 * var(--u)); border-radius: calc(2.6 * var(--u)); background: rgb(6 18 56 / .7); } .wants p { flex: 1; min-width: 0; font-size: calc(4.1 * var(--u)); line-height: 1.2; } .meet > .wants + .chat { min-height: 0; }
 .invited { position: absolute; z-index: 30; left: 50%; top: calc(2.4 * var(--u) + var(--st)); transform: translateX(-50%); width: min(calc(94 * var(--u)), 94cqw); display: flex; align-items: center; gap: calc(1.8 * var(--u)); padding: calc(2 * var(--u)) calc(2.2 * var(--u)) calc(2.6 * var(--u)) calc(3 * var(--u)); border-radius: calc(3.4 * var(--u)); background: #fff; color: var(--night); box-shadow: 0 calc(1.2 * var(--u)) 0 #c3cfee, 0 calc(3 * var(--u)) calc(6 * var(--u)) rgb(4 12 44 / .5); pointer-events: auto; animation: in .2s; } .invited p { flex: 1; min-width: 0; font-size: calc(4.3 * var(--u)); line-height: 1.2; } .invited .btn { color: #fff; } .invited > svg { flex: none; width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
 :root[data-typing] .wants { display: none; } .panel .pals ul { max-height: 56cqh; }
+/* The speed test: small and at the bottom, so that the picture has to be drawn as in a match. */
+.speed {
+  position: absolute;
+  left: calc(5 * var(--u));
+  right: calc(5 * var(--u));
+  bottom: calc(5 * var(--u) + var(--sb));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  color: #fff;
+  font-size: calc(4.6 * var(--u));
+}
+.speed i {
+  align-self: flex-start;
+  height: calc(1.4 * var(--u));
+  min-width: calc(1.4 * var(--u));
+  border-radius: 9em;
+  background: #ffd23e;
+}
+#ui .numbers {
+  height: auto;
+  max-height: calc(70 * var(--u));
+  padding: calc(3 * var(--u));
+  font: 600 calc(3.3 * var(--u)) / 1.5 ui-monospace, monospace;
+  white-space: pre;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}

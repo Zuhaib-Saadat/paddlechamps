@@ -47,7 +47,7 @@ npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095
 ```
 
-`dist/` is a plain folder of files (about 350 kB to download) and runs from any web server or sub-folder. After a change, `npm run build` is enough: the server hands out the new files at once, and open pages get them with the next reload. Add `?all` to the address to unlock every opponent. `?size=0.8` draws the players smaller or larger during play (0.87 is normal, 1 the size in the menus). `?lab` shows the log of your endless rallies (what the difficulty did, and all numbers to copy), `?ads` does the same and also offers a pretend advert after every run; "See the ad" on the title shows it at once.
+`dist/` is a plain folder of files (about 350 kB to download) and runs from any web server or sub-folder. After a change, `npm run build` is enough: the server hands out the new files at once, and open pages get them with the next reload. Add `?all` to the address to unlock every opponent. `?size=0.8` draws the players smaller or larger during play (0.87 is normal, 1 the size in the menus). `?speed` measures for three minutes how fast a phone draws the game and shows the numbers to copy; nothing is sent. `?lab` shows the log of your endless rallies (what the difficulty did, and all numbers to copy), `?ads` does the same and also offers a pretend advert after every run; "See the ad" on the title shows it at once.
 
 Online matches need a small meeting place at Cloudflare (free): [docs/ONLINE.md](docs/ONLINE.md) says how to set it up.
 

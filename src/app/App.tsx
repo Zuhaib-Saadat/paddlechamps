@@ -9,6 +9,7 @@ import { BOW, DISCO, EMOTES, PAGES, TRICK, TWIST } from '../emotes.ts';
 import { Online, Lobby, OnlineResult, Quips, Speech, Stands, Waiting } from './Online.tsx';
 import { Badge, BackupPanel, Earned, Locker, Mine, Rank } from './Locker.tsx';
 import { Rules } from './Rules.tsx';
+import { SpeedTest } from './SpeedTest.tsx';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Smile, Star, Stars, Thumb, Trophy } from './icons.tsx';
 import { FriendList, Invitation, Scores } from './Friends.tsx';
 import type { Settings } from './save.ts';
@@ -34,6 +35,7 @@ export function App({ game }: P) {
     {screen === 'online' && <Online game={game} />}
     {screen === 'lobby' && <Lobby game={game} />}
     {screen === 'watch' && <Stands game={game} />}
+    {screen === 'speed' && <SpeedTest game={game} />}
     {screen === 'versus' && <Versus game={game} />}
     {(screen === 'play' || screen === 'grip') && <Hud game={game} />}
     {screen === 'grip' && !panel && <Grip game={game} />}
@@ -67,7 +69,7 @@ function Title({ game }: P) {
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten, {best.streak} in a row</small></span> : <small>How many opponents can you beat?</small>}</Btn>
         {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>{game.saved.pals ? 'Invite your friends' : 'Send a friend a link'}</small></Btn>}
         <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All 24 stars' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => game.panel('learn')}><b>Learn to play</b><small>{learned ? 'Lessons and rules' : 'Takes three minutes'}</small></Btn></div>
-        {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
+        {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn><Btn onClick={() => game.speedTest()}><b>Speed test</b></Btn></div>}
       </nav>
     </div>
     <Badge game={game} />
@@ -251,7 +253,7 @@ function ResultCard({ game }: P) {
 
 // ---- panels ----------------------------------------------------------------------------------------------------------
 
-function Panel({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {
+export function Panel({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {
   return <div className="veil"><section className={`panel ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}><header><h2>{title}</h2>{onClose && <Btn kind="round small" label="Close" onClick={onClose}>×</Btn>}</header>{children}</section></div>;
 }
 function PausePanel({ game }: P) {

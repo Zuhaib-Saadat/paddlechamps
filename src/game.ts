@@ -19,6 +19,7 @@ import { NONE, PRETEND, worth, type Ads } from './app/ads.ts';
 import { Pals, type AskView, type Card } from './app/friends.ts';
 import { Journal, type Entry } from './app/journal.ts';
 import { Lag } from './app/lag.ts';
+import { Meter, READY, heavy } from './app/meter.ts';
 import { KEY, LEVELS, PET_NAME, elsewhere, load, store, type Best, type Level, type Settings } from './app/save.ts';
 import { Store, UI, type Result, type RunResult, type RunView, type Tone, type Ui, type Wait } from './app/store.ts';
 import { Sound } from './audio/sound.ts';
@@ -115,6 +116,8 @@ export class Game {
   readonly ads: Ads = this.trying ? PRETEND : NONE;
   /** For whoever works on the difficulty: shows the journal (address with ?lab or ?ads). */
   readonly lab = this.trying || new URLSearchParams(location.search).has('lab');
+  /** Address with ?speed: the game opens with its speed test, see app/meter.ts. */
+  readonly speed = new URLSearchParams(location.search).has('speed'); readonly meter = new Meter();
   /** Closes an advert before its end. */
   private shut: () => void = () => {};
   /** The easiest difficulty this run was played on: that is where its record belongs. */
@@ -161,7 +164,7 @@ export class Game {
     if (!this.blind) this.paint(0, performance.now());
     this.last = performance.now(); requestAnimationFrame(this.frame);
     if (this.online) { this.ui.sub(() => this.pals.doing(!this.free)); if (this.saved.pals) this.pals.open(this.saved.desk); }
-    this.ui.set({ screen: 'title', saved: 1 }); const invited = this.online ? codeFrom(location.search) : null; if (invited) this.enterLobby(invited);
+    this.ui.set({ screen: this.speed ? 'speed' : 'title', saved: 1 }); performance.mark(READY); const invited = this.online ? codeFrom(location.search) : null; if (invited) this.enterLobby(invited);
     for (const id of Object.keys(PLACES) as PlaceId[]) this.chores.push(() => this.world.prepare(id));
     this.paintStickers();
     for (const r of RIVALS) this.chores.push(() => this.world.meet(r.look), () => { if (this.faces.has(r.id + true)) return false; this.face(r, true); return true; });
@@ -546,11 +549,25 @@ export class Game {
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
-    const dt = clamp((now - this.last) / 1000, 0, 0.1); this.last = now; this.t += dt;
+    const gap = now - this.last, begun = performance.now(), dt = clamp(gap / 1000, 0, 0.1); this.last = now; this.t += dt;
     this.advance(dt, now / 1000);
     // Another size empties the picture, so that comes before it is drawn.
     if (dt > 0 && dt < 0.1) this.pace(dt); if (!this.blind) this.paint(dt, now);
+    const m = this.meter; if (m.on) { const r = this.world.stage.gl.info.render; m.add(gap, performance.now() - begun, r.calls, r.triangles); } m.touch?.drawn(performance.now());
   };
+
+  speedTest() { this.sound.click(); this.deeper(); this.ui.set({ screen: 'speed' }); }
+  /** For the speed test: two computer players in the heaviest clothes, seen as in a match. */
+  showpiece(place: PlaceId) {
+    this.demo(); this.world.go(place); this.sound.arena(PLACES[place].arena); const [me, them] = heavy();
+    this.world.setPlayer(0, me!, 1, 'crab'); this.world.setPlayer(1, them!, 1, 'parrot'); void stayAwake(true);
+  }
+  /** Builds at once what is otherwise built bit by bit. Returns how many milliseconds the longest piece took. */
+  async buildAll(): Promise<number> {
+    let most = 0; const all = async () => { while (this.chores.length) { const t = performance.now(); this.chores.shift()!(); most = Math.max(most, performance.now() - t); await new Promise(next => setTimeout(next, 20)); } };
+    await all(); await this.studio(); await all(); // the stickers only join the list once they can be drawn
+    return most;
+  }
 
   advance(dt: number, now: number) {
     this.controls.update(dt, now); this.tidy(dt); this.hush(); this.announce(); if (this.club) { this.keepUp(dt); this.speak(dt); }
@@ -594,7 +611,7 @@ export class Game {
     const u = this.ui.get(), w = this.want, t = this.t;
     const to = (k: number, pos: P3, look: P3, fov: number) => { w.k = k; w.pos = pos; w.look = look; w.fov = fov; };
     // Upright: who it is about in the upper half, the buttons below, where the thumb is.
-    if (this.controls.tall && u.screen !== 'play' && u.screen !== 'grip' && u.screen !== 'watch') {
+    if (this.controls.tall && u.screen !== 'play' && u.screen !== 'grip' && u.screen !== 'watch' && u.screen !== 'speed') {
       if (u.screen === 'versus') to(1, [0.12, 1.55, 0.95], [0, 0.4, -1.95], 52);
       else if (u.screen === 'locker') this.mirror(to);
       else if (u.screen === 'result') { const s = u.result && !u.result.won ? 1 : 0, p = this.world.playerAt(s as Side), f = s ? -1 : 1; to(1, [p.x + 0.2 * f, 1.55, p.z - 2.9 * f], [p.x, 0.4, p.z], 52); }
