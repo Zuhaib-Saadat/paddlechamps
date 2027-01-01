@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/math.ts';
 import { ball, cone, merge, paint, ring, tube, vinyl, type V3 } from './shape.ts';
 
-export const PETS = ['none', 'cat', 'dog', 'bunny', 'ferret', 'parrot', 'bee', 'hummingbird'] as const;
+export const PETS = ['none', 'cat', 'dog', 'bunny', 'ferret', 'parrot', 'bee', 'hummingbird', 'crab', 'frog'] as const;
 export type PetId = Exclude<(typeof PETS)[number], 'none'>;
 export type PetAct = 'none' | 'joy' | 'sad' | 'love' | 'eat' | 'hop';
 
@@ -101,6 +101,26 @@ const PLANS: Record<PetId, () => Plan> = {
         ...([['fl', -1], ['fr', 1]] as const).map(([n, s]): [Bone, THREE.BufferGeometry[]] => [n, [b('#4a4450', [s * 0.025, 0.065, 0.01], [0.009, 0.02, 0.012], 5, 4)]])],
       food: flower('#ff5a4d', 0.66) };
   },
+  crab: () => {
+    const shell = '#f2553a', dark = '#c93a26', light = '#ffc9a3';
+    return { fly: 0, beat: 0, size: 1.2, high: 0.4, at: { body: [0, 0.13, 0], head: [0, 0.22, -0.06], eyes: [0, 0.345, -0.09], wl: [-0.16, 0.17, -0.06], wr: [0.16, 0.17, -0.06], fl: [-0.13, 0.12, -0.02], fr: [0.13, 0.12, -0.02], bl: [-0.13, 0.12, 0.06], br: [0.13, 0.12, 0.06] },
+      parts: [['body', [b(shell, [0, 0.165, 0], [0.19, 0.098, 0.135], 15, 9), b(light, [0, 0.132, -0.022], [0.165, 0.07, 0.122], 13, 7), ...([[-0.08, 0.245, 0.03], [0.07, 0.25, 0.045], [0, 0.262, -0.02]] as V3[]).map((at, i) => b(dark, at, [0.026 - i * 0.004, 0.009, 0.022], 7, 4)), ...cheeks(0.098, 0.172, -0.113, '#ff8f8f'), paint(ring(0.032, 0.0065, Math.PI * 0.8, 9), '#7c2018', [0, 0.198, -0.131], 1, [0.1, 0, -Math.PI * 0.9])]],
+        ['head', [-1, 1].flatMap(s => [rod(shell, 0.017, 0.075, [s * 0.058, 0.272, -0.07], [-0.12, 0, -s * 0.1], 6), b('#ffffff', [s * 0.064, 0.345, -0.08], [0.043, 0.045, 0.04], 9, 7)])],
+        ['eyes', eyes(0.064, 0.347, -0.108, 0.026)],
+        ...([['wl', -1], ['wr', 1]] as const).map(([n, s]): [Bone, THREE.BufferGeometry[]] => [n, [rod(shell, 0.024, 0.07, [s * 0.2, 0.18, -0.09], [0, s * 0.5, -s * 1.15], 6), b(shell, [s * 0.255, 0.235, -0.13], [0.058, 0.066, 0.042], 10, 7, [0, 0, -s * 0.3]), paint(cone(0.034, 0.1, 7), shell, [s * 0.285, 0.315, -0.13], [1, 1, 0.75], [0, 0, s * 0.28]), paint(cone(0.024, 0.075, 6), dark, [s * 0.235, 0.305, -0.13], [1, 1, 0.75], [0, 0, -s * 0.32])]]),
+        ...([['fl', -1, -0.03], ['fr', 1, -0.03], ['bl', -1, 0.065], ['br', 1, 0.065]] as const).map(([n, s, z]): [Bone, THREE.BufferGeometry[]] => [n, [0, 1].flatMap(i => [rod(shell, 0.017, 0.055, [s * 0.185, 0.105, z + i * 0.045], [0, 0, s * 1.0], 5), paint(cone(0.016, 0.09, 5), dark, [s * 0.235, 0.045, z + i * 0.05], 1, [Math.PI, 0, -s * 0.28])])])],
+      food: [-1, 0, 1].map(i => b(i ? '#3fa65a' : '#57c274', [i * 0.035, 0.055 + (i ? 0 : 0.014), i * 0.012], [0.019, 0.062, 0.01], 7, 6, [0.2 * i, 0, -i * 0.45])) };
+  },
+  frog: () => {
+    const green = '#63c145', deep = '#3f9a35', cream = '#f3f7c6';
+    return { fly: 0, beat: 0, size: 1.15, high: 0.44, hops: true, at: { body: [0, 0.08, 0.06], head: [0, 0.2, -0.02], eyes: [0, 0.37, -0.1], ...hinges(0.09, -0.07, 0.1, 0.11) },
+      parts: [['body', [b(green, [0, 0.145, 0.05], [0.135, 0.115, 0.145], 13, 9), b(cream, [0, 0.125, -0.035], [0.1, 0.09, 0.085], 10, 7), ...([[-0.05, 0.245, 0.09], [0.055, 0.235, 0.12], [0.01, 0.215, 0.165]] as V3[]).map(at => b(deep, at, [0.024, 0.012, 0.024], 7, 4))]],
+        ['head', [b(green, [0, 0.27, -0.055], [0.158, 0.098, 0.125], 15, 9), b(cream, [0, 0.236, -0.08], [0.137, 0.062, 0.108], 12, 7), ...[-1, 1].flatMap(s => [b(green, [s * 0.082, 0.35, -0.055], [0.055, 0.055, 0.05], 10, 7), b('#ffffff', [s * 0.083, 0.358, -0.085], [0.041, 0.042, 0.03], 9, 6), b('#2f5f28', [s * 0.016, 0.303, -0.172], [0.005, 0.004, 0.005], 5, 3)]), ...[-3, -2, -1, 0, 1, 2, 3].map(i => { const a = i * 0.3; return b('#2f5f28', [Math.sin(a) * 0.161, 0.262 + a * a * 0.018, -0.056 - Math.cos(a) * 0.128], [0.029, 0.0065, 0.007], 6, 4, [0, -a, i * 0.07]); }), ...cheeks(0.113, 0.283, -0.138)]],
+        ['eyes', eyes(0.083, 0.36, -0.109, 0.024, '#1f2a1c')],
+        ['fl', [b(green, [-0.1, 0.07, -0.07], [0.029, 0.066, 0.031], 7, 6), b(deep, [-0.105, 0.016, -0.095], [0.04, 0.015, 0.045], 8, 4)]], ['fr', [b(green, [0.1, 0.07, -0.07], [0.029, 0.066, 0.031], 7, 6), b(deep, [0.105, 0.016, -0.095], [0.04, 0.015, 0.045], 8, 4)]],
+        ...([['bl', -1], ['br', 1]] as const).map(([n, s]): [Bone, THREE.BufferGeometry[]] => [n, [b(green, [s * 0.14, 0.09, 0.09], [0.05, 0.072, 0.09], 9, 7, [-0.3, 0, 0]), b(deep, [s * 0.165, 0.018, 0.04], [0.045, 0.017, 0.088], 8, 5, [0, -s * 0.3, 0])]])],
+      food: [b('#3a3440', [0, 0.05, 0], [0.032, 0.026, 0.045], 8, 6), ...[-1, 1].flatMap(s => [b('#e23b3b', [s * 0.016, 0.06, -0.038], [0.014, 0.014, 0.012], 6, 5), b('#e8f4ff', [s * 0.045, 0.078, 0.022], [0.045, 0.006, 0.024], 7, 4, [0, s * 0.6, s * 0.35])])] };
+  },
 };
 
 interface Joint { rx: number; ry: number; rz: number; sx: number; sy: number; sz: number; y: number }
@@ -108,26 +128,33 @@ const E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
 const turnTo = (a: number, to: number, k: number) => a + Math.atan2(Math.sin(to - a), Math.cos(to - a)) * k;
 
 export class Pet {
-  readonly id: PetId; readonly root = new THREE.Group(); readonly mesh: THREE.Mesh; readonly food: THREE.Mesh; readonly high: number;
+  readonly id: PetId; readonly root = new THREE.Group(); readonly mesh: THREE.Mesh; readonly food: THREE.Mesh; private readonly tall: number;
   x = 0; z = 0; private yaw = 0; private y = 0; private speed = 0; private going = false; private step = 0; private time = Math.random() * 20; private blink = 2; private twitch = 3;
-  private act: { kind: PetAct; t: number; len: number } = { kind: 'none', t: 0, len: 0 }; private glance = { yaw: 0, pitch: 0 }; private placed = false;
+  private act: { kind: PetAct; t: number; len: number } = { kind: 'none', t: 0, len: 0 }; private glance = { yaw: 0, pitch: 0 }; private placed = false; private perch = 0;
   private plan: Plan; private mat = vinyl({ roughness: 0.66 }); private rest: Float32Array; private restN: Float32Array; private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute;
   /** Which points belong to which bone: they lie one after the other. */
   private spans: { bone: number; from: number; to: number }[] = [];
   private joints: Joint[] = BONES.map(() => ({ rx: 0, ry: 0, rz: 0, sx: 1, sy: 1, sz: 1, y: 0 })); private mats = BONES.map(() => new THREE.Matrix4());
 
   constructor(id: PetId) {
-    this.id = id; const plan = this.plan = PLANS[id](); plan.parts.sort((a, z) => Number(a[0] === 'eyes') - Number(z[0] === 'eyes')); const list: THREE.BufferGeometry[] = []; let at = 0; this.high = plan.high * plan.size;
+    this.id = id; const plan = this.plan = PLANS[id](); plan.parts.sort((a, z) => Number(a[0] === 'eyes') - Number(z[0] === 'eyes')); const list: THREE.BufferGeometry[] = []; let at = 0; this.tall = plan.high * plan.size;
     for (const [bone, l] of plan.parts) { const n = l.reduce((a, g) => a + g.attributes.position!.count, 0); this.spans.push({ bone: BONES.indexOf(bone), from: at, to: at + n }); at += n; list.push(...l); }
     const g = merge(list), solid = plan.parts.filter(p => p[0] !== 'eyes').reduce((a, p) => a + p[1].reduce((n, x) => n + x.index!.count, 0), 0); this.rest = (g.attributes.position!.array as Float32Array).slice(); this.restN = (g.attributes.normal!.array as Float32Array).slice();
     this.pos = (g.attributes.position as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage); this.nor = (g.attributes.normal as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.scale.setScalar(plan.size); this.mesh.onBeforeShadow = () => g.setDrawRange(0, solid); this.mesh.onAfterShadow = () => g.setDrawRange(0, Infinity);
     this.food = new THREE.Mesh(merge(plan.food), this.mat); this.food.castShadow = true; this.food.visible = false; this.root.add(this.mesh, this.food);
   }
+  get high() { return this.tall * this.size; }
   play(kind: PetAct, len: number) { this.act.kind = kind; this.act.t = 0; this.act.len = len; }
   get acting(): PetAct { return this.act.kind; }
   /** Whether it is at home in the air. */
   get flies() { return this.plan.fly > 0; }
+  /** How large it is drawn, 1 being the size it was modelled for. */
+  size = 1;
+  /** It sits quietly: no flying and no looking around, until there is something to cheer about. */
+  calm = false;
+  /** It stays exactly here, without a step, also when the picture moves along. */
+  stay(x: number, z: number) { this.x = x; this.z = z; this.speed = 0; this.going = false; this.placed = true; }
   /** It is simply there, without walking. */
   put(x: number, z: number, yaw: number) { this.x = x; this.z = z; this.yaw = yaw; this.speed = 0; this.going = false; this.placed = true; }
   forget() { this.placed = false; this.play('none', 0); }
@@ -138,7 +165,7 @@ export class Pet {
     // --- where it is ---
     const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz); if (d > (this.going ? 0.04 : 0.2)) this.going = true; else this.going = false;
     const want = this.going ? Math.min(3.4, d * 5) : 0; this.speed += (want - this.speed) * (1 - Math.exp(-dt * 12)); if (d > 1e-3) { const s = Math.min(d, this.speed * dt); this.x += dx / d * s; this.z += dz / d * s; }
-    this.yaw = turnTo(this.yaw, this.speed > 0.7 && !fly ? Math.atan2(-dx, -dz) : yaw, 1 - Math.exp(-dt * 11)); const run = clamp(this.speed / 1.6); this.step += this.speed * dt * (p.hops ? 7 : 15);
+    this.yaw = turnTo(this.yaw, this.speed > 0.7 && !fly ? Math.atan2(-dx, -dz) + (this.id === 'crab' ? Math.PI / 2 : 0) : yaw, 1 - Math.exp(-dt * 11)); const run = clamp(this.speed / 1.6), busy = a.kind === 'joy' || a.kind === 'hop' || run > 0.1, sits = this.calm && !busy; this.perch += ((fly && sits ? 1 : 0) - this.perch) * (1 - Math.exp(-dt * 7)); const perch = this.perch; this.step += this.speed * dt * (p.hops ? 7 : 15);
     // --- what it does ---
     const J = this.joints; for (const j of J) { j.rx = j.ry = j.rz = j.y = 0; j.sx = j.sy = j.sz = 1; }
     const [body, head, eye, el, er, tail, tip, fl, fr, bl, br, wl, wr] = J as [Joint, Joint, Joint, Joint, Joint, Joint, Joint, Joint, Joint, Joint, Joint, Joint, Joint];
@@ -156,12 +183,14 @@ export class Pet {
     const k = 1 - Math.exp(-dt * 9), g = this.glance; g.yaw += (gy - g.yaw) * k; g.pitch += (gp - g.pitch) * k; head.ry += g.yaw * 0.85; head.rx += g.pitch * 0.7; body.ry += g.yaw * 0.12;
     this.blink -= dt; if (this.blink < -0.11) this.blink = 1.4 + Math.random() * 3; if (this.blink < 0) eye.sy = Math.min(eye.sy, 0.12);
     this.twitch -= dt; if (this.twitch < -0.3) this.twitch = 1.5 + Math.random() * 4; if (this.twitch < 0) { const q = Math.sin(this.twitch / 0.3 * Math.PI * 3) * 0.16; el.rz += q; er.rx += q; }
+    // --- claws: up in the air for a point, and to the mouth with whatever there is to eat ---
+    if (this.id === 'crab') { const c = Math.sin(a.t * 15) * 0.3, r = 0.06 * Math.sin(T * 1.7) + (joy || hop) * (0.62 + c) - 0.35 * sad; wl.rz = -r; wr.rz = r; wl.ry = -(0.7 + 0.25 * Math.sin(a.t * 12)) * eat; wr.ry = (0.7 - 0.25 * Math.sin(a.t * 12)) * eat; head.rx *= 0.45; head.ry *= 0.5; fl.rz = bl.rz = Math.max(0, s) * 0.4 * run; fr.rz = br.rz = -Math.max(0, -s) * 0.4 * run; fl.rx = fr.rx = bl.rx = br.rx = 0; }
     // --- tail and wings ---
-    if (fly) { const w = Math.sin(T * p.beat * rate * 6.283), wide = this.id === 'parrot' ? 0.75 : 0.62; wl.rz = -(w * wide + 0.12); wr.rz = w * wide + 0.12; up += (this.id === 'parrot' ? -w * 0.018 : 0) + Math.sin(T * 2.1) * 0.035; tail.rx += Math.sin(T * 2.1 + 1) * 0.1; tail.ry = wag * 0.4; fl.rx = fr.rx = 0.4 + run * 0.5; body.rx -= run * 0.3; body.rz += clamp(-dx, -0.35, 0.35) * run; } else { tail.ry = wag; tip.ry = wag * 0.8; tail.rx += run * 0.3; }
-    this.y += ((fly ? p.fly + eat * (p.dine! - p.fly) : 0) - this.y) * (1 - Math.exp(-dt * 5)); this.pose();
-    this.root.position.set(this.x, 0, this.z); this.root.rotation.y = this.yaw + spin; this.mesh.position.set(0, this.y + Math.max(fly ? -0.2 : 0, up), eat && !fly ? -0.02 : 0);
+    if (fly) { const w = Math.sin(T * p.beat * rate * 6.283), wide = this.id === 'parrot' ? 0.75 : 0.62, fold = this.id === 'bee' ? -0.5 : 1.15, r = (w * wide + 0.12) * (1 - perch) - fold * perch; wl.rz = -r; wr.rz = r; up += ((this.id === 'parrot' ? -w * 0.018 : 0) + Math.sin(T * 2.1) * 0.035) * (1 - perch); tail.rx += Math.sin(T * 2.1 + 1) * 0.1; tail.ry = wag * 0.4; fl.rx = fr.rx = 0.4 + run * 0.5; body.rx -= run * 0.3; body.rz += clamp(-dx, -0.35, 0.35) * run; } else { tail.ry = wag; tip.ry = wag * 0.8; tail.rx += run * 0.3; }
+    this.y += ((fly ? (p.fly + eat * (p.dine! - p.fly)) * (1 - perch) + 0.03 * perch : 0) - this.y) * (1 - Math.exp(-dt * 5)); this.pose();
+    this.root.position.set(this.x, 0, this.z); this.root.rotation.y = this.yaw + spin; this.mesh.scale.setScalar(p.size * this.size); this.mesh.position.set(0, this.y + Math.max(fly ? -0.2 * (1 - perch) : 0, up) * this.size, eat && !fly ? -0.02 : 0);
     // --- what there is to eat: smaller with every bite, and flowers stay whole ---
-    const f = this.food; f.visible = a.kind === 'eat'; if (f.visible) { const blossom = this.id === 'bee' || this.id === 'hummingbird'; f.position.set(0, 0, -(fly ? (this.id === 'hummingbird' ? 0.36 : 0.27) : this.id === 'ferret' ? 0.43 : 0.36) * (fly ? 1 : p.size / 1.2)); f.scale.setScalar(Math.max(0.02, Math.min(1, a.t * 7) * (blossom ? Math.min(1, (a.len - a.t) * 5) : 1 - Math.floor(clamp(a.t / (a.len - 0.35)) * 5) / 5))); f.rotation.y = fly ? 0 : 0.5; }
+    const f = this.food; f.visible = a.kind === 'eat'; if (f.visible) { const blossom = this.id === 'bee' || this.id === 'hummingbird'; f.position.set(0, 0, -(fly ? (this.id === 'hummingbird' ? 0.36 : 0.27) : this.id === 'ferret' ? 0.43 : 0.36) * (fly ? this.size : p.size * this.size / 1.2)); f.scale.setScalar(this.size * Math.max(0.02, Math.min(1, a.t * 7) * (blossom ? Math.min(1, (a.len - a.t) * 5) : 1 - Math.floor(clamp(a.t / (a.len - 0.35)) * 5) / 5))); f.rotation.y = fly ? 0 : 0.5; }
   }
 
   private pose() {

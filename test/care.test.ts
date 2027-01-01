@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CARE, REST, newCare, readCare, rests, tend, turnOver } from '../src/care.ts';
 import { Profile, monday, newMe, upTo } from '../src/profile.ts';
+import { PET_NAME, parse } from '../src/app/save.ts';
+import { PETS, Pet } from '../src/render/pets.ts';
 import { PARTS, PLAIN, idOf, look, put, read, write } from '../src/wardrobe.ts';
 
 const MIN = 60_000, day = (i: number) => new Date(Date.UTC(2027, 0, 4 + i)).toISOString().slice(0, 10), noon = (i: number) => Date.UTC(2027, 0, 4 + i, 12);
@@ -33,4 +35,17 @@ test('junk in a saved game never stops it', () => {
 });
 test('the pet travels in the outfit, changes nobody, and an outfit from before has none', () => {
   const o = put(PLAIN, 'pet', 'hummingbird'), code = write(o, 1295); assert.equal(idOf(read(code).outfit, 'pet'), 'hummingbird'); assert.ok(code.length <= 40); assert.equal(look(o), look(PLAIN)); assert.equal(idOf(read('a' + '0'.repeat(19)).outfit, 'pet'), 'none'); assert.equal(PARTS.pet[0], 'none'); assert.equal(Object.keys(PARTS).at(-1), 'pet', 'new parts only at the end');
+});
+test('the crab and the frog are there, and every pet has a model', () => {
+  assert.deepEqual([...PARTS.pet], [...PETS], 'the same list in the locker and in the 3D world'); assert.deepEqual(PARTS.pet.slice(0, 8), ['none', 'cat', 'dog', 'bunny', 'ferret', 'parrot', 'bee', 'hummingbird'], 'places in the list are in saved games');
+  for (const id of PETS.slice(1) as import('../src/render/pets.ts').PetId[]) { const p = new Pet(id), n = p.mesh.geometry.index!.count / 3; assert.ok(n < 2600, `${id} has ${n} triangles`); p.dispose(); }
+});
+test('in the corner a pet stays where it is, quietly, and only leaves the ground to cheer', () => {
+  for (const id of PETS.slice(1) as import('../src/render/pets.ts').PetId[]) {
+    const p = new Pet(id); p.calm = true; p.size = 0.66; const run = (secs: number) => { let top = 0; for (let t = 0; t < secs; t += 1 / 60) { p.stay(1.2 + t * 0.2, 3); p.update(1 / 60, 1.2 + t * 0.2, 3, 0.75, null); top = Math.max(top, p.mesh.position.y); } return top; };
+    run(1.5); const quiet = run(2); assert.ok(quiet < 0.06, `${id} sits still (${quiet})`); assert.ok(Math.abs(p.root.rotation.y - 0.75) < 0.01, `${id} looks at the table`); p.play('joy', 1.5); assert.ok(run(1.4) > 0.12, `${id} jumps for a point`); run(2); assert.ok(run(1) < 0.06, `${id} sits down again`); p.dispose();
+  }
+});
+test('names of pets are kept by kind, and junk is not', () => {
+  const s = parse(JSON.stringify({ petNames: { cat: '  Pickle ', crab: 'x'.repeat(40), frog: '   ', dog: 7, dragon: 'Smaug', none: 'Nobody', __proto__: 'x' } })); assert.deepEqual(s.petNames, { cat: 'Pickle', crab: 'x'.repeat(PET_NAME) }); assert.deepEqual(parse('{}').petNames, {}); for (const x of [null, 3, 'x', []]) assert.deepEqual(parse(JSON.stringify({ petNames: x })).petNames, {});
 });

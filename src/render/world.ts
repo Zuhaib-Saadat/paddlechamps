@@ -23,6 +23,10 @@ interface Place { x: number; z: number }
 const V = THREE.Vector3;
 
 /** How big the players are during play. The table is wider than a real one, and next to it people of the usual size look like giants. */
+/** How large the pets are: in the corner during a match, next to their player when the camera comes near, and in the locker. */
+const PET = { match: 0.66, near: 0.8, locker: 0.88 } as const;
+/** Where the pet of the one opposite sits, as they see it. */
+const THERE = { x: 1.45, z: 2.3 } as const;
 const SMALL = clamp(Number(new URLSearchParams(location.search).get('size')) || 0.87, 0.6, 1.2);
 
 export class World {
@@ -98,18 +102,22 @@ export class World {
   }
   /** In the locker: the pet steps forward, to be looked after. */
   tending = false;
-  /** Behind its player, on the side of the free hand, and out of the way. When the camera looks at the player it comes nearer. */
-  private heel(pet: Pet, who: Ponger, s: Scene, d: number) {
+  /** In the bottom right corner of the picture, where it sits still and cheers when a point is over, so that nobody has to look at it while
+   *  the ball flies. The other one sits in the same corner of their own side. When the camera goes to a player, their pet comes along. */
+  private heel(pet: Pet, side: Side, who: Ponger, s: Scene, d: number) {
     const near = clamp(this.stage.shot.k), free = -who.hand;
+    pet.calm = !this.alone; pet.size = this.alone ? PET.locker : lerp(PET.match, PET.near, near);
     if (this.alone) { // the player looks at us, and so does the pet
       const t = this.tending, eats = t && pet.acting === 'eat'; pet.update(d, s.x - free * (t ? 0.46 : 0.62), s.z + (t ? 0.4 : 0.12), Math.PI + (eats ? free * 1.05 : t ? free * 0.25 : 0), { x: s.x, y: 1.1, z: s.z + 3.4 });
       if (pet.acting === 'love' && (this.hearts -= d) < 0) { this.hearts = 0.16; this.fx.heart(pet.x + (Math.random() - 0.5) * 0.3, pet.high + (pet.flies ? 0.62 : 0), pet.z + 0.1); } return;
     }
-    const x = clamp(s.x + free * lerp(1, 0.56, near), -1.4, 1.4), tight = Math.abs(x - s.x) < lerp(0.75, 0.4, near); pet.update(d, x, s.z + (tight ? 0.95 : lerp(pet.flies ? 0.5 : 0.32, -0.12, near)), 0, s.ball);
+    if (near > 0.3) { const x = clamp(s.x + free * 0.56, -1.4, 1.4); pet.update(d, x, s.z + (Math.abs(x - s.x) < 0.4 ? 0.95 : -0.12), 0, s.ball); return; }
+    const at = side === 0 ? this.stage.corner : THERE, tells = pet.acting === 'joy' || pet.acting === 'sad'; if (Math.hypot(at.x - pet.x, at.z - pet.z) < 0.5) pet.stay(at.x, at.z);
+    pet.update(d, at.x, at.z, tells && side === 0 ? Math.PI - 0.45 : 0.75, null); // it looks at the table, and turns around to us for a point
   }
   private hearts = 0;
   /** Where the pet is on the screen. */
-  petAt(side: Side) { const p = this.pets[side], f = facing(side); return p && this.stage.screen(p.x * f, p.high * 0.6 + (p.flies ? 0.62 : 0), p.z * f); }
+  petAt(side: Side) { const p = this.pets[side], f = facing(side); return p && this.stage.screen(p.x * f, p.high * 0.6 + (p.flies ? 0.6 : 0), p.z * f); }
   petPicture(id: PetId): string { const key = 'pet ' + id; let u = this.made.get(key); if (!u) this.made.set(key, u = this.atelier().pet(id)); return u; }
   /** Endless rally: somebody was beaten. The place folds up, and with the match's `enter` the next place and opponent are there. */
   next(place: PlaceId, look: Look, now: number) { this.turn = { place, look, at: now }; }
@@ -145,7 +153,6 @@ export class World {
         if (e.grade === 'perfect') this.cast[e.side]?.feel(e.side === this.you ? 'happy' : 'smug', 0.7);
         if (e.stretch > 0.65) this.cast[e.side]?.feel('effort', 0.5);
         ball.fancy = style ? (clean ? 1 : 0.5) : 0; if (style && clean) { fx.ring(e.x, e.y, e.z, 0.62, 0.34, SPIN.side, { dir: DIR, thick: 0.22, power: 0.85 }); fx.sparks(e.x, e.y, e.z, 12, 2.6, '#e2c2ff', 1); stage.bump(0.2); this.cheer(0.4); this.cast[e.side]?.feel('smug', 1.2); }
-        if (clean && (style || smashes(e.shot))) this.pets[e.side]?.play('hop', 0.85);
         if (e.rally > 6 && e.rally % 4 === 0) this.cheer(0.2 + 0.02 * e.rally);
         break;
       }
@@ -200,7 +207,7 @@ export class World {
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
       const pet = this.pets[side]; if (side === 0 && this.alone && this.tending && pet) { const a = this.around, x = pet.x - s.x, z = pet.z - s.z; s.ball = { x: s.x + Math.cos(a) * x - Math.sin(a) * z, y: pet.flies ? 1 : 0.45, z: s.z + Math.sin(a) * x + Math.cos(a) * z }; }
       who.update(d, s);
-      if (pet) { pet.root.visible = side === 0 || !this.alone; this.heel(pet, who, s, d); }
+      if (pet) { pet.root.visible = side === 0 || !this.alone; this.heel(pet, side, who, s, d); }
       this.shed(who, side, q, d);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
       if (who.legs.stepped) { who.legs.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }
