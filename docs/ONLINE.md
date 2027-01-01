@@ -68,7 +68,7 @@ In a lobby everybody can ask the others to be friends; both have to say yes (`as
 - **Both desks have to agree.** A friendship is written on both or on none. If one of them could not be reached when it ended, the other notices the next time it asks (`list`) and crosses it out.
 - **Whether a friend has the game open** is asked only while somebody looks at the list, every 12 seconds. There are no messages to phones that don't have the game open: for those the button sends the link.
 - **An invitation** stands for three minutes, is taken back when the lobby is closed, and comes again after a reload. It never appears while the other one is playing (`Invitation`): it waits until the match or the run is over.
-- No more than 50 friends, five phones or tabs at once, and one invitation to the same friend every four seconds.
+- No more than 50 friends, five phones or tabs at once, and one invitation to the same friend every two seconds. A phone repeats an invitation until the desk has said what became of it.
 
 High scores are what each phone says about itself. Among friends that is enough; a list for the whole world would need runs that can be checked.
 

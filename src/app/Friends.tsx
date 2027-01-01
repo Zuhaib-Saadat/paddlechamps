@@ -22,7 +22,6 @@ export function FriendList({ game }: P) {
     <button type="button" className="who" aria-expanded={open === f.id} onClick={() => { game.sound.click('soft'); set(open === f.id ? null : f.id); }}><i /><span><b>{f.name}</b><small>{here.has(f.id) ? 'In your lobby' : sent[f.id] === 'no' ? "Can't play right now" : STATE[f.on]}</small></span><Rank n={read(f.look).level} /></button>
     {open === f.id ? <Btn kind="tiny" onClick={() => { set(null); game.unfriend(f.id); }}><b>Remove friend</b></Btn> : !here.has(f.id) && <Ask game={game} f={f} />}</li>)}</ul>}</div>;
 }
-/** The meeting place passes on no more than one invitation every four seconds. */
 function Ask({ game, f }: P & { f: FriendView }) {
   const s = useUi(game.ui, u => u.pals.sent[f.id]), asked = s === 'wait' || s === 'here' || s === 'busy';
   return <Btn kind={`tiny ${f.on === 'off' || asked ? '' : 'main'}`} disabled={asked} onClick={() => void game.inviteFriend(f.id)}><b>{asked ? 'Invited' : f.on === 'off' ? 'Send link' : 'Invite'}</b></Btn>;

@@ -87,3 +87,8 @@ test('old saves have no friends, and friends move to another phone with the back
   const old = parse('{"stars":{"gramps":2}}'); assert.deepEqual([old.desk, old.pals, old.stars.gramps], ['', false, 2]); assert.deepEqual([parse('{"desk":"<b>","pals":true}').desk, parse('{"desk":"<b>","pals":true}').pals], ['', false]);
   const s = { ...old, desk: A, pals: true }, l = lookInto(pack(s)); assert.deepEqual([l!.saved.desk, l!.saved.pals], [A, true]);
 });
+
+test('an invitation that came too soon after the last one still arrives, because the phone repeats it', async () => {
+  const t = new Town(); await t.friends(A, B); t.on.set(B, 'here'); await t.tell(A, { to: 'invite', who: B, code: 'abcdefgh' }); await t.tell(A, { to: 'withdraw', who: B }); const n = t.said.get(A)!.length;
+  t.now += 1; await t.tell(A, { to: 'invite', who: B, code: 'newlobby' }); assert.equal(t.said.get(A)!.length, n, 'nothing is said, so the phone asks again'); t.now += 2.3; await t.tell(A, { to: 'invite', who: B, code: 'newlobby' }); assert.equal(t.last(A, 'sent')!.on, 'here'); assert.equal((t.last(B, 'asks')!.asks as { code: string }[])[0]!.code, 'newlobby');
+});

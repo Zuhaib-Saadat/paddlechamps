@@ -15,7 +15,7 @@ export type Sent = 'wait' | On | 'no';
 export interface PalsView { /** null: not heard yet. */ list: FriendView[] | null; asks: AskView[]; up: boolean; sent: Readonly<Record<string, Sent>> }
 export const NOBODY: PalsView = { list: null, asks: [], up: false, sent: {} };
 
-const PULSE = 20000, LOOK = 12000, ID = /^[a-f0-9]{32}$/;
+const PULSE = 20000, LOOK = 12000, AGAIN = 2300, ID = /^[a-f0-9]{32}$/;
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x), str = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : ''), num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.round(x) : 0);
 const on = (x: unknown): On => (x === 'here' || x === 'busy' ? x : 'off');
 export type FromDesk = { desk: 'asks'; asks: { from: string; name: string; code: string; secs: number }[] } | { desk: 'list'; friends: FriendView[] } | { desk: 'sent'; who: string; on: On } | { desk: 'no'; who: string; name: string } | { desk: 'changed' };
@@ -70,7 +70,10 @@ export class Pals {
   /** While a page with friends is open, it is kept up to date. Returns what ends that. */
   watch(): () => void { if (!this.looks++) { this.look(); this.timer = setInterval(() => { if (!document.hidden) this.look(); }, LOOK); } return () => { if (!--this.looks) clearInterval(this.timer); }; }
 
-  invite(who: string, code: string) { this.out.set(who, code); this.put({ sent: { ...this.now.sent, [who]: 'wait' } }); this.line?.send({ to: 'invite', who, code }); }
+  invite(who: string, code: string) { this.out.set(who, code); this.put({ sent: { ...this.now.sent, [who]: 'wait' } }); this.line?.send({ to: 'invite', who, code }); clearInterval(this.asking); this.asking = setInterval(() => this.insist(), AGAIN); }
+  /** An invitation that nobody has answered for may have been lost, or came too soon after the last one: it is sent again. */
+  private insist() { const open = [...this.out].filter(([who]) => this.now.sent[who] === 'wait'); if (!open.length) return clearInterval(this.asking); for (const [who, code] of open) this.line?.send({ to: 'invite', who, code }); }
+  private asking: ReturnType<typeof setInterval> | undefined;
   /** The lobby is closed: nobody should come to it any more. */
   withdraw() { for (const who of this.out.keys()) this.line?.send({ to: 'withdraw', who }); this.out.clear(); if (Object.keys(this.now.sent).length) this.put({ sent: {} }); }
   answer(from: string, yes: boolean) { this.line?.send({ to: 'answer', who: from, yes }); this.put({ asks: this.now.asks.filter(a => a.from !== from) }); }

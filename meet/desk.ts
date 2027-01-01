@@ -7,7 +7,7 @@ import { cleanName } from './room.ts';
 
 export const FRIENDS = 50;
 /** Seconds: how long an invitation stands, how soon the same friend may ask again, how long a desk is kept without a visit. */
-export const ASK = { stands: 180, again: 4, most: 8 } as const, KEEP = 180 * 86400;
+export const ASK = { stands: 180, again: 2, most: 8 } as const, KEEP = 180 * 86400;
 
 export interface Best { score: number; returns: number; streak: number; mult: number; beaten: number }
 export const LEVELS = ['easy', 'normal', 'pro'] as const;
