@@ -1,4 +1,4 @@
-# Pongchamps
+# Paddle Champs
 
 3D arcade table tennis for phones, held upright in one hand. Turn the phone and your player runs, swipe and they hit, hold and they smash. Runs in the browser: nothing to install, no accounts, no tracking.
 

@@ -1,4 +1,6 @@
-# Pongchamps: development specification
+# Paddle Champs: development specification
+
+Full title, for the store and the browser: **Paddle Champs: Table Tennis 3D** (30 characters, the most Google Play allows). In the game itself: Paddle Champs.
 
 A 3D arcade table tennis game for phones, held upright and played with one hand: turning and tipping the phone moves your player, the thumb of the same hand swings the racket. It should be understood in one minute and still be worth getting better at after a month.
 
@@ -115,7 +117,7 @@ The computer plays through the same commands as a thumb, with human limits: reac
 | 5 | Brick Wallace, bricklayer | gets everything back | patience, building the point |
 | 6 | Skye Lofty, balloon pilot | lobs | smashing |
 | 7 | Smashley Thunders, demolition | smashes whatever sits up | keeping the ball low, blocking, stepping back |
-| 8 | The Grand Ponger, champion | everything, and learns your favourite corner | mixing it up |
+| 8 | The Grand Champ, champion | everything, and learns your favourite corner | mixing it up |
 
 When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
 
@@ -132,7 +134,7 @@ When an opponent slips, the ball mostly floats back instead of flying out: a cha
 | Brick | 3% | 87% | 100% | 100% |
 | Skye | 0% | 65% | 100% | 100% |
 | Smashley | 0% | 3% | 99% | 100% |
-| The Grand Ponger | 0% | 1% | 79% | 100% |
+| The Grand Champ | 0% | 1% | 79% | 100% |
 
 *Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 89% and Chip in 45% of the matches, on *Pro* a good player beats the champion in 21%. A rally has 6 to 25 shots, a point takes 11 to 24 seconds.
 
@@ -237,7 +239,7 @@ XP per minute is about the same in the endless rally and on the tour, so nobody 
 - Only the big shapes of a figure throw a shadow (`lean` in `shape.ts`): that saves a third of all triangles.
 - Characters with big heads, bendy arms and faces that react. They get ready, wind up, stretch, celebrate and sulk. The racket leaves a streak in the colour of the spin. Shots on the run become a lunge; a late dash or a ball far away becomes a dive with a landing. That is only for the eye: reach and timing come from the rules. Arms may stretch, legs never do.
 - At the table the players are drawn at 87% of their size in the menus, or they would look like giants next to the wide table. It is only for the eye: reach and speed stay the same. An experiment of 2026-12-30; if it does not feel right, the owner wants the narrower table and closer view of commit c1a1304 back.
-- Six arenas: village hall, forest deck, rooftop disco, pier beach, the Ponger Dome, and Orbit Station with the Earth under its floor windows. Hall, forest and beach also exist in the evening. In the endless rally the next one is built while the ball is not in play, so changing over costs no time. The audience follows the ball with its heads.
+- Six arenas: village hall, forest deck, rooftop disco, pier beach, the Champs Dome, and Orbit Station with the Earth under its floor windows. Hall, forest and beach also exist in the evening. In the endless rally the next one is built while the ball is not in play, so changing over costs no time. The audience follows the ball with its heads.
 - Nothing big is written over the table while the ball is in play.
 - Every hit is felt: sound, ring, spark, a short buzz, a breath of stillness on a smash. A *calm picture* setting turns shaking and flashes down.
 - Sound and music are made in code. The music gains instruments as the rally gets longer and the multiplier higher.

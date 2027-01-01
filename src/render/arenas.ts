@@ -97,7 +97,7 @@ function umpire(b: Build, o: { shirt: string; hat?: string; critter?: boolean })
 function panels(b: Build, o: { color: string; ink: string; edge?: string; h?: number; text?: string; glow?: boolean; fromZ?: number }) {
   const h = o.h ?? 0.44, n = 3, w = X * 2 / n, map = b.keep(drawn(1024, 160, (c, W, H) => {
     c.fillStyle = o.color; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,255,255,.08)'; for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(i * 110, H); c.lineTo(i * 110 + 50, H); c.lineTo(i * 110 + 130, 0); c.lineTo(i * 110 + 80, 0); c.fill(); }
-    c.fillStyle = o.ink; c.font = '400 92px "Paytone One", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.text ?? 'PONGCHAMPS', W / 2, H / 2 + 6); c.fillStyle = o.edge ?? o.ink; c.fillRect(0, 0, W, 9);
+    c.fillStyle = o.ink; c.font = '400 92px "Paytone One", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.text ?? 'PADDLE CHAMPS', W / 2, H / 2 + 6); c.fillStyle = o.edge ?? o.ink; c.fillRect(0, 0, W, 9);
   }));
   const mat = b.keep(new THREE.MeshStandardMaterial({ map, roughness: 0.7, ...(o.glow ? { emissive: new THREE.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.55 } : {}) }));
   const flat = b.keep(new THREE.PlaneGeometry(w - 0.05, h));
@@ -165,7 +165,7 @@ function forest(): Arena {
   b.keep(deck); b.mesh(new THREE.BoxGeometry(6.3, 0.12, 7.6).translate(0, -0.06, 0), new THREE.MeshStandardMaterial({ map: deck, roughness: 0.75 }), { at: [0, 0.006, 0.3] });
   for (const s of [-1, 1]) { b.add(paint(tube(0.09, 0.09, 7.7, 10), '#7a5136', [s * 3.14, 0.05, 0.3], 1, [Math.PI / 2, 0, 0])); for (let i = 0; i < 4; i++) b.add(paint(tube(0.065, 0.075, 0.62, 10), '#8a5d3c', [s * X, 0.31, BACK + 0.1 + i * 1.8])); for (const y of [0.24, 0.48]) b.add(paint(tube(0.042, 0.042, 5.6, 8), '#a8744a', [s * X, y, BACK + 2.8], 1, [Math.PI / 2, 0, 0])); }
   b.add(paint(tube(0.09, 0.09, 6.4, 10), '#7a5136', [0, 0.05, BACK - 0.15], 1, [0, 0, Math.PI / 2])); for (let i = 0; i < 5; i++) b.add(paint(tube(0.065, 0.075, 0.62, 10), '#8a5d3c', [-X + i * 1.5, 0.31, BACK])); for (const y of [0.24, 0.48]) b.add(paint(tube(0.042, 0.042, X * 2, 8), '#a8744a', [0, y, BACK], 1, [0, 0, Math.PI / 2]));
-  const sign = b.mesh(new THREE.PlaneGeometry(2.3, 0.4), new THREE.MeshStandardMaterial({ map: b.keep(drawn(768, 134, (c, W, H) => { c.fillStyle = '#c99462'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(90,50,20,.35)'; c.lineWidth = 3; for (let y = 20; y < H; y += 26) { c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 9, W * 0.6, y - 9, W, y); c.stroke(); } c.fillStyle = '#4a2a16'; c.font = '400 78px "Paytone One", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PONGCHAMPS', W / 2, H / 2 + 5); })), roughness: 0.8 }), { at: [0, 0.37, BACK + 0.075] }); sign.castShadow = true;
+  const sign = b.mesh(new THREE.PlaneGeometry(2.3, 0.4), new THREE.MeshStandardMaterial({ map: b.keep(drawn(768, 134, (c, W, H) => { c.fillStyle = '#c99462'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(90,50,20,.35)'; c.lineWidth = 3; for (let y = 20; y < H; y += 26) { c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 9, W * 0.6, y - 9, W, y); c.stroke(); } c.fillStyle = '#4a2a16'; c.font = '400 78px "Paytone One", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PADDLE CHAMPS', W / 2, H / 2 + 5); })), roughness: 0.8 }), { at: [0, 0.37, BACK + 0.075] }); sign.castShadow = true;
   const k = rand(9);
   for (const [x, z, h] of [[-4.9, -2.2, 3], [-5.6, -4, 3.6], [-3.9, -5.0, 3.2], [-1.6, -5.4, 3.3], [0.9, -5.5, 3.6], [3.0, -5.1, 3], [5.0, -4.2, 3.7], [5.5, -2.0, 3.1], [-4.8, 0.2, 2.8], [5.0, 0.4, 3.0], [-6.6, -1.2, 3.8], [6.8, -3, 3.8], [-4.4, 2.4, 3], [4.4, 2.6, 3]] as const) b.add(...tree(x, z, h, 0.85 + k.next() * 0.25, k.pick(['#2f7a4a', '#3b8a4d', '#276b45', '#4b9650']), Math.floor(k.next() * 999)));
   // Stumps for the audience, a wood pile, an axe, mushrooms, lanterns.
@@ -259,13 +259,13 @@ function beach(): Arena {
   return b.done({ name: 'beach', title: 'Pier Beach', dust: '#fff0cf', umpire: { shirt: '#ff6b5e', hat: '#f0cf7a' }, table: { top: '#1489c9', line: '#ffffff', frame: '#0f6a9d', leg: '#f3efe4', net: '#ffffff' }, light: { sun: '#fff4d6', sunPower: 3.0, from: [-2.6, 7.4, 2.4], sky: '#d9f3ff', ground: '#e8c48a', fill: 1.0, back: '#5fc3dd' } });
 }
 
-// ---- 5. The Ponger Dome: red floor, full stands, lights and flashes ----------------------------------------------------
+// ---- 5. The Champs Dome: red floor, full stands, lights and flashes ----------------------------------------------------
 
 function champs(): Arena {
   const b = new Build(), red = drawn(1024, 1024, (c, W, H) => {
     c.fillStyle = '#b5283f'; c.fillRect(0, 0, W, H); const m = W / 12; c.translate(W / 2, W / 2); speckle(c, W, H, 0, ['#000'], 1, 2);
     c.fillStyle = '#a4213a'; c.fillRect(-3.0 * m, -3.6 * m, 6.0 * m, 7.6 * m); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 0.05 * m; c.strokeRect(-2.85 * m, -3.0 * m, 5.7 * m, 7.0 * m);
-    c.fillStyle = 'rgba(255,255,255,.9)'; c.font = `400 ${0.62 * m}px "Paytone One", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const s of [-1, 1]) { c.save(); c.translate(s * 2.05 * m, 0.9 * m); c.rotate(-s * Math.PI / 2); c.fillText(s < 0 ? 'PONG' : 'CHAMPS', 0, 0); c.restore(); }
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.font = `400 ${0.62 * m}px "Paytone One", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const s of [-1, 1]) { c.save(); c.translate(s * 2.05 * m, 0.9 * m); c.rotate(-s * Math.PI / 2); c.fillText(s < 0 ? 'PADDLE' : 'CHAMPS', 0, 0); c.restore(); }
   });
   b.ground(12, 12, red, { rough: 0.6, z: 0 }); b.mesh(new THREE.PlaneGeometry(26, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1d2350', roughness: 0.9 }), { at: [0, -0.01, -3] });
   const led = panels(b, { color: '#141a44', ink: '#ffd84a', edge: '#ff3d6e', h: 0.46, glow: true }); led.wrapS = THREE.RepeatWrapping;
@@ -282,7 +282,7 @@ function champs(): Arena {
   const flashes = stand.length ? [0, 1, 2, 3].map(() => { const m = b.mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: b.keep(drawn(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), { receive: false, order: 10 }); m.visible = false; m.rotation.x = -0.75; return { m, t: Math.random() * 2 }; }) : [];
   b.moving.push((dt, _t, tension) => { for (const f of flashes) { f.t -= dt; f.m.visible = f.t < 0.09 && f.t > 0; if (f.t < 0) { f.t = 0.2 + Math.random() * (3.2 - 2.4 * tension); const s = stand[Math.floor(Math.random() * stand.length)]!; f.m.position.set(s.x, s.y + 0.55, s.z); } } });
   b.seat(stand, ['#4a57b0', '#7a4fa8', '#b0486a', '#3f7fb5', '#c98b4a', '#4f9a8a', '#8b93b8']);
-  return b.done({ name: 'champs', title: 'The Ponger Dome', dust: '#ffd3da', umpire: { shirt: '#20242f' }, table: { top: '#1c5fd6', line: '#ffffff', frame: '#15357e', leg: '#e8ecf6', net: '#ffffff' }, light: { sun: '#ffffff', sunPower: 2.8, from: [-2.4, 7.6, 2.4], sky: '#cdd6ff', ground: '#8a3a56', fill: 0.85, back: '#0e1230' } });
+  return b.done({ name: 'champs', title: 'The Champs Dome', dust: '#ffd3da', umpire: { shirt: '#20242f' }, table: { top: '#1c5fd6', line: '#ffffff', frame: '#15357e', leg: '#e8ecf6', net: '#ffffff' }, light: { sun: '#ffffff', sunPower: 2.8, from: [-2.4, 7.6, 2.4], sky: '#cdd6ff', ground: '#8a3a56', fill: 0.85, back: '#0e1230' } });
 }
 
 // ---- 6. Orbit Station: only in the endless rally, for those who get past the Dome. Windows in the floor, the Earth below ---------
@@ -319,4 +319,4 @@ function orbit(): Arena {
 
 const MAKE: Record<ArenaName, () => Arena> = { hall, forest, disco, beach, champs, orbit };
 export const makeArena = (name: ArenaName): Arena => MAKE[name]();
-export const ARENAS: Record<ArenaName, string> = { hall: 'Village Hall', forest: 'Forest Deck', disco: 'Rooftop Disco', beach: 'Pier Beach', champs: 'The Ponger Dome', orbit: 'Orbit Station' };
+export const ARENAS: Record<ArenaName, string> = { hall: 'Village Hall', forest: 'Forest Deck', disco: 'Rooftop Disco', beach: 'Pier Beach', champs: 'The Champs Dome', orbit: 'Orbit Station' };

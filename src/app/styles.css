@@ -37,8 +37,8 @@ button:focus-visible { outline: calc(.8 * var(--u)) solid var(--gold); outline-o
 @keyframes slide { from { transform: translateX(-9cqw); opacity: 0; } }
 
 .logo { font-size: calc(17.5 * var(--u)); line-height: .82; transform: rotate(-3.5deg); transform-origin: 0 50%; color: #fff; filter: drop-shadow(0 calc(1 * var(--u)) 0 #0c2f73) drop-shadow(0 calc(1.4 * var(--u)) calc(1.6 * var(--u)) rgb(4 12 44 / .4)); margin: calc(1.5 * var(--u)) 0 calc(1 * var(--u)); width: max-content; }
-.logo > span { display: block; position: relative; } .logo > span + span { color: var(--gold); margin-left: .28em; }
-.paddle { display: inline-block; width: .74em; height: .72em; position: relative; } .paddle svg { position: absolute; left: -.02em; top: -.11em; width: .78em; overflow: visible; }
+.logo > span { display: block; position: relative; width: max-content; } .logo > span + span { color: var(--gold); margin-left: .28em; }
+.paddle { position: absolute; left: calc(100% + .03em); top: .1em; } .paddle svg { display: block; width: .5em; transform: rotate(30deg); overflow: visible; }
 .hop { position: absolute; width: .2em; height: .2em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffc489, #ff8a1f 55%, #e56a00); right: -.34em; bottom: .12em; animation: hop 1s infinite cubic-bezier(.35, 0, .65, 1); }
 @keyframes hop { 0%, 100% { transform: translateY(0) scale(1.16, .84); animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 50% { transform: translateY(-.62em) scale(1); animation-timing-function: cubic-bezier(.6, 0, .9, .3); } }
 .boot { position: absolute; inset: 0; display: grid; place-items: center; background: var(--blue); } .boot::after { content: ""; position: absolute; inset: calc(4 * var(--u)); border: calc(.9 * var(--u)) solid rgb(255 255 255 / .85); border-radius: calc(1.5 * var(--u)); }

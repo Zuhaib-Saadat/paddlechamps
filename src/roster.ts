@@ -60,8 +60,8 @@ export const RIVALS: Rival[] = [
     look: { skin: '#f2bd97', hair: { style: 'spiky', color: '#ff3d8b' }, eyes: 'fierce', brows: { color: '#a81e55', thick: 1.3 }, lashes: true, body: 'girl', shirt: '#23242f', shirt2: '#ffd400', pattern: 'hoops', bottom: 'pleats', shorts: '#23242f', socks: '#ffd400', shoes: '#ff3d6e', racket: { front: '#ffd400', back: '#22242d', wood: '#8a5a33' }, extras: { headband: '#ffd400', wristband: '#ffd400' }, tall: 1.05, wide: 1.08, belly: 0 },
   },
   {
-    id: 'grand', name: 'The Grand Ponger', short: 'Grand Ponger', job: 'Undefeated since records began.', arena: 'champs', color: '#e0a920', grit: 0.95,
-    says: 'I have been expecting you. Since the last serve.', trick: 'Knows your favourite corner', tip: 'He learns your favourite corner. Surprise him, and yourself.', won: 'As foretold. By me.', lost: 'At last... a worthy ponger.',
+    id: 'grand', name: 'The Grand Champ', short: 'Grand Champ', job: 'Undefeated since records began.', arena: 'champs', color: '#e0a920', grit: 0.95,
+    says: 'I have been expecting you. Since the last serve.', trick: 'Knows your favourite corner', tip: 'He learns your favourite corner. Surprise him, and yourself.', won: 'As foretold. By me.', lost: 'At last... a worthy champ.',
     style: { skill: { react: 0.16, legs: 1.85, slip: 0.09, read: 0.97, place: 0.76, tempo: 1.12, power: 1 }, taste: taste({ drive: 4, curve: 2.2, chop: 1.4, drop: 0.9, block: 0.6, hard: 4, smash: 8, lob: 0.2 }), habit: { back: 0.4, serveChop: 0.35, serveCurve: 0.4, learns: true } },
     look: { skin: '#e3a981', hair: { style: 'quiff', color: '#dfe3ee' }, eyes: 'fierce', brows: { color: '#b9bfd0', thick: 1.4 }, shirt: '#ffffff', shirt2: '#e0a920', pattern: 'band', shorts: '#28306e', socks: '#ffffff', shoes: '#e0a920', racket: { front: '#e0a920', back: '#28306e', wood: '#6e3b22' }, extras: { cape: '#c2203a', medal: '#ffd84a', moustache: '#dfe3ee', laurel: '#d9b13b' }, tall: 1.12, wide: 1.08, belly: 0 },
   },
