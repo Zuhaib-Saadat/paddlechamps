@@ -5,6 +5,8 @@ export interface Slip { /** Seconds since 1970, of the last time. */ at: number;
 export const SLIPS = 'pongerchamps-errors', MOST = 10;
 /** Which build this is. Set when the game is built. */
 export const BUILD: string = import.meta.env?.VITE_BUILD || 'dev';
+/** Built on the owner's own computer and not published: only there the addresses for trying things out open every opponent (?all) and show the pretend advert (?ads). */
+export const OWN = BUILD === 'dev';
 
 /** An error in a few lines, whatever was thrown. */
 export function describe(e: unknown): string {

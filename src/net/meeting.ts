@@ -1,5 +1,6 @@
 // The line to the place where phones meet (meet/worker.ts). Repairs itself: phones lose their connection all the time, and browsers
 // cut it while the player is in another app sending the invitation.
+import { pack } from './hello.ts';
 import type { Link } from './link.ts';
 
 export interface PersonView { id: string; name: string; here: boolean; /** Is on the line, but looks at another app. */ apart: boolean; ready: boolean; wins: number; /** What they wear and their level, as the code of wardrobe.ts, and their hand. */ look: string; hand: 1 | -1; /** What friends know them by. Empty: they have no friends yet. */ desk: string }
@@ -62,7 +63,7 @@ export class Meeting implements Link {
 
   private open() {
     clearTimeout(this.again); this.drop(); this.heard = performance.now(); let ws: WebSocket;
-    try { ws = new WebSocket(this.url()); } catch { return this.retry(); }
+    try { ws = new WebSocket(...pack(this.url())); } catch { return this.retry(); }
     this.ws = ws;
     ws.onopen = () => { this.heard = performance.now(); this.tries = 0; this.up = true; if (document.hidden) this.seen(); this.onLine(true); };
     ws.onmessage = e => {

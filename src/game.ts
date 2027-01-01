@@ -15,13 +15,13 @@ import { Idle } from './app/idle.ts';
 import { Ink } from './app/ink.ts';
 import { tend, turnOver, type Tending } from './care.ts';
 import { Club, MEET, STRANGERS, codeFrom, nick, seat, secret } from './app/club.ts';
-import { breakdown, slip } from './app/errors.ts';
+import { OWN, breakdown, slip } from './app/errors.ts';
 import { NONE, PRETEND, worth, type Ads } from './app/ads.ts';
 import { Pals, type AskView, type Card } from './app/friends.ts';
 import { Journal, type Entry } from './app/journal.ts';
 import { Lag } from './app/lag.ts';
 import { Meter, READY, heavy } from './app/meter.ts';
-import { KEY, LEVELS, PET_NAME, elsewhere, load, store, type Best, type Level, type Settings } from './app/save.ts';
+import { KEY, LEVELS, PET_NAME, elsewhere, load, store, wipe, type Best, type Level, type Settings } from './app/save.ts';
 import { Store, UI, type Result, type RunResult, type RunView, type Tone, type Ui, type Wait } from './app/store.ts';
 import { Sound } from './audio/sound.ts';
 import { Controls, goFullscreen, stayAwake } from './input/controls.ts';
@@ -113,7 +113,7 @@ export class Game {
   /** Decides how hard the opponents of this run play, and what is written down about it. */
   private boss = new Director([], 0, 1); private notes = { from: 0, push: [] as number[], falls: [] as number[], second: 'none' as Entry['second'], lost: [] as string[] };
   readonly journal = new Journal();
-  private trying = new URLSearchParams(location.search).has('ads');
+  private trying = OWN && new URLSearchParams(location.search).has('ads');
   readonly ads: Ads = this.trying ? PRETEND : NONE;
   /** For whoever works on the difficulty: shows the journal (address with ?lab or ?ads). */
   readonly lab = this.trying || new URLSearchParams(location.search).has('lab');
@@ -230,7 +230,7 @@ export class Game {
   private get hand(): 1 | -1 { return this.saved.settings.hand === 'left' ? -1 : 1; }
   /** The portrait of an opponent, drawn when it is first needed. */
   face(r: Rival, known: boolean): string { const id = r.id + known; let u = this.faces.get(id); if (!u) { u = this.world.portrait(r.look, known ? r.color : '#8b97b8', known); this.faces.set(id, u); } return u; }
-  unlocked(i: number) { return i === 0 || (this.saved.stars[RIVALS[i - 1]!.id] ?? 0) > 0 || new URLSearchParams(location.search).has('all'); }
+  unlocked(i: number) { return i === 0 || (this.saved.stars[RIVALS[i - 1]!.id] ?? 0) > 0 || (OWN && new URLSearchParams(location.search).has('all')); }
   /** The record of the endless rally on the difficulty that is set. */
   get record(): Best | null { return this.saved.runs[this.saved.settings.level] ?? null; }
   get next(): Rival { return RIVALS.find(r => !this.saved.stars[r.id]) ?? RIVALS[7]!; }
@@ -421,8 +421,8 @@ export class Game {
   quit() { if (this.ui.get().mode === 'friend') return this.toOnline(); if (this.run?.over) this.book(); else if (this.run?.returns) this.note('quit'); this.title(); }
   panel(p: Ui['panel']) {
     // Nobody lets the other player wait to look at the settings: in a match against people there is only Continue and Leave.
-    const u = this.ui.get(); if ((p === 'settings' || p === 'guide' || p === 'backup') && u.mode === 'friend' && (u.screen === 'play' || u.screen === 'grip')) return;
-    this.sound.click('soft'); if (p) this.deeper(); this.under = (p === 'guide' || p === 'backup') && u.panel === 'settings' ? 'settings' : p === 'rules' && u.panel === 'learn' ? 'learn' : null; this.ui.set({ panel: p });
+    const u = this.ui.get(); if ((p === 'settings' || p === 'guide' || p === 'backup' || p === 'data') && u.mode === 'friend' && (u.screen === 'play' || u.screen === 'grip')) return;
+    this.sound.click('soft'); if (p) this.deeper(); this.under = (p === 'guide' || p === 'backup' || p === 'data') && u.panel === 'settings' ? 'settings' : p === 'rules' && u.panel === 'learn' ? 'learn' : null; this.ui.set({ panel: p });
   }
   /** The panel that comes back when this one is closed. */
   private under: Ui['panel'] = null;
@@ -821,8 +821,16 @@ export class Game {
   /** The line to this player's desk at the meeting place. Nobody has one before they have a friend. */
   readonly pals = new Pals({
     card: () => this.calling, news: () => this.ui.set({ pals: this.pals.now }),
-    alone: () => { this.saved.pals = false; this.save(); },
+    alone: () => { this.saved.pals = false; this.saved.desk = ''; this.save(); this.forgotten?.(); },
   });
+  private forgotten: (() => void) | null = null;
+  /** Takes everything about this player off the meeting place. False if it can't be reached. */
+  async forget(): Promise<boolean> {
+    if (!this.saved.pals) return true; if (!this.pals.now.up) return false; this.pals.withdraw(); this.pals.forget();
+    return new Promise(done => { const late = setTimeout(() => { this.forgotten = null; done(false); }, 10000); this.forgotten = () => { clearTimeout(late); this.forgotten = null; done(true); }; });
+  }
+  /** Everything from the beginning. Friends would keep somebody on their lists who is no longer there, so that goes first. */
+  async startOver(): Promise<boolean> { if (!(await this.forget())) return false; this.part(); this.unsaved = false; Object.assign(this.saved, wipe()); this.me.me = this.saved.me; location.reload(); return true; }
   /** What friends get to see: name, clothes, level and the best runs. */
   get calling(): Card { return { name: this.saved.name || nick(seat()), look: this.card.look, best: this.saved.runs }; }
   /** Nothing is being played: now somebody may ask for something. */

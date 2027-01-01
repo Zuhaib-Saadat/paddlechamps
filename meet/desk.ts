@@ -82,6 +82,8 @@ export class Desk {
       }
       case 'withdraw': if (f) await this.io.call(who, 'unask', { from: d.me }); return;
       case 'answer': if (!d.asks.some(a => a.from === who)) return; d.asks = d.asks.filter(a => a.from !== who); await this.io.save(); this.tellAsks(now); if (m.yes !== true && f) await this.io.call(who, 'answer', { from: d.me }); return;
+      // Everything that is known here about this player goes, and they disappear from every friend's list.
+      case 'forget': { const all = d.friends; d.friends = []; d.asks = []; d.card = cleanCard(null); await this.io.save(); await Promise.all(all.map(x => this.io.call(x.id, 'drop', { from: d.me }))); this.tellAsks(now); return this.io.say({ desk: 'list', me: d.me, friends: [] }); }
       case 'end': if (!f) return; d.friends = d.friends.filter(x => x !== f); d.asks = d.asks.filter(a => a.from !== who); await this.io.save(); await this.io.call(who, 'drop', { from: d.me }); this.tellAsks(now); return this.list();
     }
   }
@@ -90,12 +92,14 @@ export class Desk {
     const d = this.d, all = await Promise.all(d.friends.map(async f => ({ f, r: await this.io.call(f.id, 'card', { from: d.me }) }))); let changed = false;
     const friends = all.flatMap(({ f, r }): FriendView[] => {
       if (r && r.ok !== true) { d.friends = d.friends.filter(x => x.id !== f.id); changed = true; return []; }
-      if (!r) return [{ id: f.id, name: f.name, look: 'hero', best: {}, on: 'off' }]; const c = cleanCard(r.card); if (c.name !== f.name) { f.name = c.name; changed = true; }
+      if (!r) return [{ id: f.id, name: f.name, look: 'hero', best: {}, on: 'off' }]; const c = cleanCard(r.card); if (c.name === NOBODY) c.name = f.name; if (c.name !== f.name) { f.name = c.name; changed = true; }
       return [{ id: f.id, ...c, on: r.on === 'here' || r.on === 'busy' ? r.on : 'off' }];
     });
     if (changed) await this.io.save(); this.io.say({ desk: 'list', me: d.me, friends });
   }
 }
+/** The name of somebody whose phone has not told anything yet: until then the one from the lobby counts. */
+const NOBODY = cleanName('');
 /** Writes a friendship down on both desks, or on none. */
 export async function link(call: Io['call'], a: { id: string; name: string }, b: { id: string; name: string }): Promise<boolean> {
   const one = await call(a.id, 'link', { from: b.id, name: b.name }); if (!one?.ok) return false; const two = await call(b.id, 'link', { from: a.id, name: a.name }); if (two?.ok) return true;

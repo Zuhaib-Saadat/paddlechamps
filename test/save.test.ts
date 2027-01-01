@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULTS, elsewhere, load, store } from '../src/app/save.ts';
+import { DEFAULTS, elsewhere, load, parse, store, wipe } from '../src/app/save.ts';
 import { newMe, standing } from '../src/profile.ts';
 import { PLAIN, idOf, put, read as wear, write } from '../src/wardrobe.ts';
 
 const disk = new Map<string, string>();
-Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) }, configurable: true });
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) }, configurable: true });
 const read = (v: unknown) => { disk.clear(); disk.set('pongerchamps', typeof v === 'string' ? v : JSON.stringify(v)); return load(); };
 
 test('progress and settings survive closing the game', () => {
@@ -54,3 +54,7 @@ test('a file that was cut off takes nothing with it, because there is a second o
   disk.delete('pongerchamps.safe'); disk.set('pongerchamps', good.slice(0, 50)); assert.deepEqual(load().stars, {}, 'from before there was a second one: as it always was');
 });
 test('a phone that refuses to save says so', () => { const was = localStorage.setItem; localStorage.setItem = () => { throw new Error('full'); }; try { assert.equal(store(load()), false); } finally { localStorage.setItem = was; } });
+test('starting over leaves nothing behind, not even in the spare copies', () => {
+  disk.clear(); const s = parse(null); s.me.xp = 5000; s.stars.gramps = 3; s.desk = 'a'.repeat(32); s.pals = true; s.name = 'Ann'; store(s); disk.set('pongerchamps-runs', '[]'); disk.set('pongerchamps-seat', 'x'); disk.set('another-game', 'stays');
+  wipe(); assert.deepEqual(load(), parse(null)); for (const [k, v] of disk) assert.ok(k === 'another-game' || !/gramps|Ann|aaaa|5000/.test(v), k); assert.ok(!disk.has('pongerchamps-seat') && !disk.has('pongerchamps-runs') && disk.has('another-game')); disk.set('pongerchamps', '{broken'); assert.equal(load().me.xp, 0);
+});

@@ -39,7 +39,7 @@ export interface Result {
 /** What a match against somebody else is waiting for. */
 export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'lobby' | 'line' | 'theirline' | 'version';
 export interface Ui {
-  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | 'scores' | 'friends' | null;
+  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | 'data' | 'scores' | 'friends' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
   /** The phone does not let the game save anything, and the player has not been told yet. */ unkept: boolean;
   /** From the stands: who plays. */

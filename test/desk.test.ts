@@ -27,6 +27,7 @@ test('friends see each other with name, clothes and records, and nobody else doe
   for (const what of ['card', 'ask', 'answer', 'unask', 'drop'] as const) assert.deepEqual(await t.call(B, what, { from: C, code: 'abcdefgh' }), { ok: false }, what);
   assert.deepEqual(await t.call(B, 'card', { from: 'x' }), { ok: false }); assert.deepEqual(await t.call(B, 'card', { from: B }), { ok: false }); assert.ok(!t.stored.has(C), 'whoever has no friends leaves nothing behind');
 });
+test('a new friend has their name from the lobby until their phone says more', async () => { const t = new Town(); await t.friends(A, B); assert.equal((await t.list(A))[0]!.name, 'B02'); });
 test('an invitation arrives, can be declined, withdrawn, and does not stand for ever', async () => {
   const t = new Town(); await t.friends(A, B); await t.tell(A, { to: 'card', card: { name: 'Ann' } }); const ask = () => (t.last(B, 'asks')?.asks as { from: string; name: string; code: string }[]) ?? [];
   await t.tell(A, { to: 'invite', who: B, code: 'abcdefgh' }); assert.equal(t.last(A, 'sent')!.on, 'off'); assert.equal(ask().length, 0, 'nobody is asked later for something long ago');
@@ -91,4 +92,9 @@ test('old saves have no friends, and friends move to another phone with the back
 test('an invitation that came too soon after the last one still arrives, because the phone repeats it', async () => {
   const t = new Town(); await t.friends(A, B); t.on.set(B, 'here'); await t.tell(A, { to: 'invite', who: B, code: 'abcdefgh' }); await t.tell(A, { to: 'withdraw', who: B }); const n = t.said.get(A)!.length;
   t.now += 1; await t.tell(A, { to: 'invite', who: B, code: 'newlobby' }); assert.equal(t.said.get(A)!.length, n, 'nothing is said, so the phone asks again'); t.now += 2.3; await t.tell(A, { to: 'invite', who: B, code: 'newlobby' }); assert.equal(t.last(A, 'sent')!.on, 'here'); assert.equal((t.last(B, 'asks')!.asks as { code: string }[])[0]!.code, 'newlobby');
+});
+test('whoever wants to be forgotten is gone everywhere, also from a desk that could not be reached just then', async () => {
+  const t = new Town(); await t.friends(A, B); await t.friends(A, C); await t.friends(B, C); await t.tell(A, { to: 'card', card: { name: 'Ann', look: 'abc', best: { normal: best(5) } } }); t.on.set(B, 'here'); await t.tell(A, { to: 'invite', who: B, code: 'abcdefgh' }); assert.ok(t.stored.has(A));
+  t.down.add(C); await t.tell(A, { to: 'forget' }); assert.ok(!t.stored.has(A)); assert.deepEqual(t.last(A, 'list')!.friends, []); assert.equal(t.desk(A).d.card.name, 'Player'); assert.deepEqual(t.desk(A).d.card.best, {});
+  assert.deepEqual((await t.list(B)).map(f => f.id), [C]); assert.deepEqual(t.last(B, 'asks')!.asks, []); t.down.clear(); assert.deepEqual((await t.list(C)).map(f => f.id), [B]);
 });

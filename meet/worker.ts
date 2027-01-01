@@ -3,6 +3,7 @@
 // which it forgets an hour after the last one left, and the desks, which it forgets half a year after the last visit.
 import { Desk, idOf, link, type Data as DeskData, type On, type What } from './desk.ts';
 import { EMOTES, TYPING } from '../src/emotes.ts';
+import { PROTOCOL, unpack, waits } from '../src/net/hello.ts';
 import { Bucket, CHANGES, TALK } from './limit.ts';
 import { A_DAY, Passes } from './pass.ts';
 import { Room, cleanChat, cleanName, type Data, type Kind } from './room.ts';
@@ -31,9 +32,14 @@ interface Tag { id: string; eyes: boolean }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url), [, what, code, more] = url.pathname.split('/');
+    const r = await answer(req, env), ws = (r as { webSocket?: unknown }).webSocket; if (r.status !== 101 || !waits(req)) return r;
+    return new Response(null, { status: 101, webSocket: ws, headers: { 'sec-websocket-protocol': PROTOCOL } } as ResponseInit);
+  },
+};
+async function answer(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url), [, what, code, more] = url.pathname.split('/'), key = unpack(req).get('key') ?? '';
     if (url.pathname === '/') return new Response('Paddle Champs: the phones meet here.\n');
-    if (!code || more !== undefined || !CODE.test(code) || !KEY.test(url.searchParams.get('key') ?? '')) return new Response('not found', { status: 404 });
+    if (!code || more !== undefined || !CODE.test(code) || !KEY.test(key)) return new Response('not found', { status: 404 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
     const from = env.ORIGINS?.split(',').map(s => s.trim().toLowerCase()).filter(Boolean); if (from?.length && !from.includes((req.headers.get('origin') ?? '').toLowerCase())) return new Response('no', { status: 403 });
     // One visitor alone must not use up what is there for everybody. The address is only counted, for a minute, and never kept.
@@ -41,10 +47,9 @@ export default {
     if (what === 'lobby' || what === 'random') return env.ROOMS.get(env.ROOMS.idFromName(`${what}/${code}`), near(req)).fetch(req);
     if (what === 'queue') return env.QUEUE.get(env.QUEUE.idFromName(code), near(req)).fetch(req);
     // Only whoever knows the secret number gets to a desk, and nothing from outside can ask for anything else there.
-    if (what === 'desk') { const id = await idOf(url.searchParams.get('key')!); return env.DESKS.get(env.DESKS.idFromName(id), near(req)).fetch(new Request(`https://desk/line?me=${id}`, req)); }
+    if (what === 'desk') { const id = await idOf(key); return env.DESKS.get(env.DESKS.idFromName(id), near(req)).fetch(new Request(`https://desk/line?me=${id}`, req)); }
     return new Response('not found', { status: 404 });
-  },
-};
+}
 /** One desk asks another one, or a lobby asks it. */
 const caller = (env: Env) => async (id: string, what: What, body: Record<string, unknown>) => { try { const r = await env.DESKS.get(env.DESKS.idFromName(id)).fetch(new Request(`https://desk/${what}?me=${id}`, { method: 'POST', body: JSON.stringify(body) })); return r.ok ? (await r.json() as Record<string, unknown>) : null; } catch { return null; } };
 
@@ -71,7 +76,7 @@ export class Rooms {
   private all(m: unknown) { const text = JSON.stringify(m); for (const s of this.line) if (open(s.ws)) say(s.ws, text); }
 
   async fetch(req: Request): Promise<Response> {
-    const url = new URL(req.url), kind = url.pathname.split('/')[1] as Kind, q = url.searchParams, now = Date.now() / 1000, pair = new WebSocketPair(), ws = pair[1];
+    const url = new URL(req.url), kind = url.pathname.split('/')[1] as Kind, q = unpack(req), now = Date.now() / 1000, pair = new WebSocketPair(), ws = pair[1];
     if (!this.known) { this.room = new Room(kind); this.known = true; }
     const p = this.room.join(q.get('key')!, cleanName(q.get('name') ?? ''), q.get('make') === '1', now, { look: q.get('look'), hand: q.get('hand') }); this.ctx.acceptWebSocket(ws);
     if (typeof p === 'string') { say(ws, { room: 'sorry', why: p }); ws.close(4000, p); return switching(pair[0]); }
@@ -158,7 +163,7 @@ export class Queue {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === COUNT) { const day = Math.floor(Date.now() / 864e5), c = await this.ctx.storage.get<{ day: number; n: number }>('passes'), n = c?.day === day ? c.n : 0; if (n >= A_DAY) return new Response('enough', { status: 429 }); await this.ctx.storage.put('passes', { day, n: n + 1 }); return new Response('ok'); }
-    const key = url.searchParams.get('key')!, pair = new WebSocketPair(), ws = pair[1], now = Date.now(); this.ctx.acceptWebSocket(ws);
+    const key = unpack(req).get('key')!, pair = new WebSocketPair(), ws = pair[1], now = Date.now(); this.ctx.acceptWebSocket(ws);
     const others = this.ctx.getWebSockets().filter(w => w !== ws && open(w)).map(w => ({ w, a: w.deserializeAttachment() as { key: string; t: number } | null })).sort((x, y) => (x.a?.t ?? 0) - (y.a?.t ?? 0));
     for (const { w, a } of others) {
       if (!a || a.key === key) { w.close(4001, 'elsewhere'); continue; }

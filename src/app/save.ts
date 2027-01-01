@@ -95,5 +95,9 @@ export function load(): Saved {
 export function store(s: Saved): boolean {
   try { const raw = JSON.stringify({ ...rest, ...whole(s) }); localStorage.setItem(KEY, raw); known = raw; try { localStorage.setItem(SAFE, raw); localStorage.setItem(SPARE, JSON.stringify({ ...flat(s.me), outfit: s.outfit })); } catch { /* no room for a second one */ } return true; } catch { return false; /* a private window or a full phone: the player is told, see `put` in game.ts */ }
 }
+/** Back to the very first start. Writes an empty game instead of taking the file away, so that other tabs take it over and don't save the old one again. */
+export function wipe(): Saved {
+  const s = fresh(); rest = {}; store(s); try { for (const k of ['pongerchamps-runs', 'pongerchamps-seat', 'pongerchamps-errors']) localStorage.removeItem(k); } catch { /* nothing is kept here anyway */ } return s;
+}
 /** Whether another tab has saved something since. An invitation often opens a second one. */
 export function elsewhere(): boolean { try { const raw = localStorage.getItem(KEY); return raw !== null && raw !== known; } catch { return false; } }

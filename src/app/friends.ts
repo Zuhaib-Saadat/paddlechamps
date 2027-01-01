@@ -77,6 +77,8 @@ export class Pals {
   /** The lobby is closed: nobody should come to it any more. */
   withdraw() { for (const who of this.out.keys()) this.line?.send({ to: 'withdraw', who }); this.out.clear(); if (Object.keys(this.now.sent).length) this.put({ sent: {} }); }
   answer(from: string, yes: boolean) { this.line?.send({ to: 'answer', who: from, yes }); this.put({ asks: this.now.asks.filter(a => a.from !== from) }); }
+  /** Takes everything about this player off the meeting place. Done once it says that nobody is on the list any more, see `alone`. */
+  forget() { this.line?.send({ to: 'forget' }); }
   end(who: string) { this.line?.send({ to: 'end', who }); this.put({ list: this.now.list?.filter(f => f.id !== who) ?? null }); }
 }
 

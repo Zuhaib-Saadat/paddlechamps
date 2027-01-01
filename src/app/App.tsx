@@ -1,4 +1,6 @@
 // All menus and the scoreboard. Shows what the game puts in the store and passes taps back; it knows nothing about the 3D scene.
+import { BUILD } from './errors.ts';
+import { DataPanel } from './Data.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ARENAS } from '../render/arenas.ts';
 import { heat } from '../core/heat.ts';
@@ -45,6 +47,7 @@ export function App({ game }: P) {
     {panel === 'settings' && <SettingsPanel game={game} />}
     {panel === 'guide' && <GuidePanel game={game} />}
     {panel === 'backup' && <Panel title="Backup" onClose={() => game.closePanel()}><div className="stack backup"><BackupPanel game={game} /></div></Panel>}
+    {panel === 'data' && <DataPanel game={game} />}
     {panel === 'learn' && <LearnPanel game={game} />}
     {panel === 'rules' && <Panel title="How it works" wide onClose={() => game.closePanel()}><Rules game={game} /></Panel>}
     {panel === 'scores' && <Panel title="High scores" onClose={() => game.closePanel()}><Scores game={game} /></Panel>}
@@ -339,6 +342,7 @@ function SettingsPanel({ game }: P) {
     <Row name="Emotes" note="Stickers, phrases and dances between points"><Pick value={s.chat} options={[[true, 'On'], [false, 'Off']]} onPick={chat => put({ chat })} /></Row>
     <Row name="Calm picture" note="No shaking, fewer effects"><Pick value={s.calm} options={[[false, 'Off'], [true, 'On']]} onPick={calm => put({ calm })} /></Row>
     <Row name="Picture" note="Auto keeps the game smooth"><Pick value={s.picture} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]} onPick={picture => put({ picture })} /></Row>
-    <p className="foot">Your progress stays on this phone.{game.online && ' In a lobby the others see your name, outfit and level. Once you add a friend, those and your high scores are saved online for your friends to see.'} <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
+    <Btn kind="wide" onClick={() => game.panel('data')}><b>Your data</b><small>What is saved where, and how to delete it</small></Btn>
+    <p className="foot">Version {BUILD}. <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
   </div></Panel>;
 }

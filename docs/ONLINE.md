@@ -63,8 +63,8 @@ A phone could lie about its own hits. Among friends that does not matter; before
 
 In a lobby everybody can ask the others to be friends; both have to say yes (`asks` and `pals` in `room.ts`). A no is not told. From then on each of the two has a **desk** at the meeting place, one small Durable Object per player (`Desks` in `worker.ts`).
 
-- **What is kept there:** a number, the name, the code of the outfit with the level, the best run on each difficulty, the list of friends (number and name) and open invitations. Nothing else. Whoever has no friends has no desk. It is deleted with the last friend, or 180 days after the last visit.
-- **Who can see it:** the phone opens its desk with a secret random number (`desk` in the saved game, also part of the backup code, so friends move to a new phone). Others only know a number made out of that one (`idOf`). With it they get nothing unless they are on the desk's list.
+- **What is kept there:** a number, the name, the code of the outfit with the level, the best run on each difficulty, the list of friends (number and name) and open invitations. Nothing else. Whoever has no friends has no desk. It is deleted with the last friend, 180 days after the last visit, or at once by "Delete my online data" in the settings (`forget` in `desk.ts`), which also takes the player off every friend's list. A new field here has to be added to the page "Your data" (`src/app/Data.tsx`).
+- **Who can see it:** the phone opens its desk with a secret random number (`desk` in the saved game, also part of the backup code, so friends move to a new phone). It never stands in a web address (`src/net/hello.ts`), because addresses end up in logs. Others only know a number made out of that one (`idOf`). With it they get nothing unless they are on the desk's list.
 - **Both desks have to agree.** A friendship is written on both or on none. If one of them could not be reached when it ended, the other notices the next time it asks (`list`) and crosses it out.
 - **Whether a friend has the game open** is asked only while somebody looks at the list, every 12 seconds. There are no messages to phones that don't have the game open: for those the button sends the link.
 - **An invitation** stands for three minutes, is taken back when the lobby is closed, and comes again after a reload. It never appears while the other one is playing (`Invitation`): it waits until the match or the run is over.
@@ -91,6 +91,10 @@ VITE_MEET=http://127.0.0.1:5197 npm run dev
 ```
 
 Open the game in two different browsers (or one of them in a private window): two tabs of the same browser count as the same phone.
+
+## Is it up?
+
+Every 30 minutes `.github/workflows/watch.yml` loads the published page and opens a lobby (`tools/alive.ts`). If that fails three times in a row, GitHub mails the owner. If online play is full or down, players read that there is no answer, and everything else in the game goes on.
 
 ## What it costs
 
