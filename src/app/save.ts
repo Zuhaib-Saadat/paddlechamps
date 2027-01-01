@@ -51,7 +51,7 @@ const inside = (raw: string | null): Record<string, unknown> => { try { const o:
 export function parse(raw: string | null, spare: string | null = null): Saved {
   const base = fresh();
   try {
-    const o = inside(raw) as Partial<Saved> & { points?: unknown }, two = inside(spare) as Partial<Saved> & { points?: unknown }, s = { ...base.settings } as Record<string, unknown>;
+    const o = inside(raw) as Partial<Saved> & { points?: unknown; life?: unknown }, two = inside(spare) as Partial<Saved> & { points?: unknown; life?: unknown }, s = { ...base.settings } as Record<string, unknown>;
     // Only accept what has the right kind: a broken or old file must never stop the game.
     const num = (v: unknown, d: number, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
     for (const [k, v] of Object.entries(o.settings ?? {})) {
@@ -63,7 +63,9 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
     for (const l of LEVELS) { const r = Object.hasOwn(old, l) ? old[l] : null; if (r && typeof r === 'object') runs[l] = { score: Math.round(num(r.score, 0, 0, 1e9)), returns: Math.round(num(r.returns, 0, 0, 1e6)), streak: Math.round(num(r.streak, 0, 0, 1e6)), mult: Math.round(num(r.mult, 1, 1, 99)), beaten: Math.round(num(r.beaten, 0, 0, 1e5)) }; }
     const seen = (o.seen && typeof o.seen === 'object' ? o.seen : {}) as Partial<Saved['seen']>, played = Math.round(num(o.played, 0, 0, 1e6)), learned = o.learned === true, racket = typeof o.racket === 'string' ? o.racket : base.racket;
     // From before there was a locker: the racket that was won on the tour stays in the hand, and what was reached counts for the level.
-    const code = o.outfit ?? two.outfit, outfit = typeof code === 'string' ? read(code).outfit : put(PLAIN, 'racket', racket), me = readMe(o.me, o.points ?? two.points) ?? readMe(two.me, two.points) ?? headStart({ learned, played, stars: Object.values(stars).reduce((a, b) => a + b, 0) });
+    const code = o.outfit ?? two.outfit, outfit = typeof code === 'string' ? read(code).outfit : put(PLAIN, 'racket', racket), me = readMe(o.me, o.points ?? two.points, o.life ?? two.life) ?? readMe(two.me, two.points, two.life) ?? headStart({ learned, played, stars: Object.values(stars).reduce((a, b) => a + b, 0) });
+    // The longest streak is older than the title for it.
+    const row = Math.max(0, ...Object.values(runs).map(r => r.streak)); if (row > (me.life.row ?? 0)) me.life.row = row;
     return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played, seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned, lag: num(o.lag, base.lag, -0.04, 0.14), racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '', me, outfit: write(outfit) };
   } catch { return base; }
 }
@@ -71,7 +73,7 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
 /** What this tab has read or written last, and what a newer game has saved that this one knows nothing about: that stays. */
 let known: string | null = null, rest: Record<string, unknown> = {};
 export function load(): Saved {
-  try { const raw = localStorage.getItem(KEY), s = parse(raw, localStorage.getItem(SPARE)); known = raw; rest = Object.fromEntries(Object.entries(inside(raw)).filter(([k]) => !Object.hasOwn(s, k) && k !== 'points')); return s; } catch { return fresh(); }
+  try { const raw = localStorage.getItem(KEY), s = parse(raw, localStorage.getItem(SPARE)); known = raw; rest = Object.fromEntries(Object.entries(inside(raw)).filter(([k]) => !Object.hasOwn(s, k) && k !== 'points' && k !== 'life')); return s; } catch { return fresh(); }
 }
 export function store(s: Saved) {
   try { const raw = JSON.stringify({ ...rest, ...whole(s) }); localStorage.setItem(KEY, raw); known = raw; localStorage.setItem(SPARE, JSON.stringify({ ...flat(s.me), outfit: s.outfit })); } catch { /* private mode: it just will not be remembered */ }

@@ -33,7 +33,7 @@ export interface RunResult { score: number; before: number; record: boolean; ret
 export interface Result {
   run: RunResult | null; /** What it has brought: experience, style points, goals. */ haul: Haul | null;
   won: boolean; mode: 'match' | 'rally' | 'lesson' | 'friend'; /** The lessons about the style shots, not the basics. */ flair: boolean; score: [number, number]; stars: number; newStars: boolean; unlocked: Rival | null; racket: Rival | null;
-  perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number;
+  perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number; /** Titles that can be had since this match. */ titles: string[];
 }
 /** What a match against somebody else is waiting for. */
 export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'line' | 'theirline' | 'version';
@@ -48,12 +48,12 @@ export interface Ui {
   quips: [Quip | null, Quip | null]; quick: { words: readonly number[]; trick: boolean; /** The ball lies in this player's hand: up is a serve now. */ serve?: boolean } | null; /** The tray with everything there is to say. */ tray: boolean;
   /** Playing online: the lobby, and while a match is held up, why. */
   club: ClubView | null; wait: Wait | null; /** Milliseconds to the other phone and back. */ trip: number; /** How the phones reach each other. */ way: Way;
-  rival: Rival | null; /** Against people: the level of the other one. 0: not known. */ rank: number; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
+  rival: Rival | null; /** Against people: the level of the other one. 0: not known. */ rank: number; /** And the plate under their name. */ plate: string; score: [number, number]; server: Side | null; rally: number; run: RunView | null; point: Side | null;
   /** A goal of the day or a new level, told while the ball rests. */ earned: { id: number; text: string; sub: string; tone: Tone } | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, rank: 0, score: [0, 0], server: null, rally: 0, run: null, point: null, earned: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, rank: 0, plate: 'rookie', score: [0, 0], server: null, rally: 0, run: null, point: null, earned: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

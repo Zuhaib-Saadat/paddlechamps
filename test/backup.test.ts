@@ -7,7 +7,7 @@ import { put, write, PLAIN } from '../src/wardrobe.ts';
 
 const disk = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) }, configurable: true });
-const rich = () => { disk.clear(); const s = load(); s.name = 'Zoë 🏓'; s.learned = true; s.stars['gramps'] = 3; s.lag = 0.1; s.me.xp = 5000; s.me.coins = 654; s.me.style = 321; s.me.own.push('comet', 'crown'); s.outfit = write(put(PLAIN, 'trail', 'comet')); s.runs.normal = { score: 99000, returns: 80, streak: 30, mult: 8, beaten: 9 }; return s; };
+const rich = () => { disk.clear(); const s = load(); s.name = 'Zoë 🏓'; s.learned = true; s.stars['gramps'] = 3; s.lag = 0.1; s.me.xp = 5000; s.me.coins = 654; s.me.style = 321; s.me.own.push('comet', 'crown'); s.outfit = write(put(PLAIN, 'trail', 'comet')); s.runs.normal = { score: 99000, returns: 80, streak: 30, mult: 8, beaten: 9 }; s.me.life = { row: 30, jump: 4 }; return s; };
 
 test('a code brings everything back, but how late the swipes arrive stays with the phone', () => {
   const s = rich(), code = backup.pack(s); assert.match(code, /^PC1\.[A-Za-z0-9_-]+\.[a-z0-9]+$/); assert.ok(code.length < 1500, `${code.length} letters`);

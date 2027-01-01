@@ -15,7 +15,7 @@ test('progress and settings survive closing the game', () => {
 });
 test('records of the endless rally survive, one set per difficulty, and junk in them does not', () => {
   disk.clear(); const s = load(); assert.deepEqual(s.runs, {}); assert.equal(s.played, 0);
-  s.runs.normal = { score: 12345, returns: 60, streak: 31, mult: 7, beaten: 8 }; s.runs.easy = { score: 5, returns: 1, streak: 1, mult: 1, beaten: 0 }; s.played = 4; s.seen.high = 2; store(s); assert.deepEqual(load(), s);
+  s.runs.normal = { score: 12345, returns: 60, streak: 31, mult: 7, beaten: 8 }; s.runs.easy = { score: 5, returns: 1, streak: 1, mult: 1, beaten: 0 }; s.played = 4; s.seen.high = 2; store(s); assert.equal(load().me.life.row, 31, 'the longest streak is older than the title for it'); s.me.life.row = 31; assert.deepEqual(load(), s);
   for (const runs of ['x', 7, null, [], { normal: null }, { normal: 3 }, { nobody: { score: 9 } }]) assert.deepEqual(read({ runs }).runs, {});
   assert.deepEqual(read({ runs: { pro: { score: 'many', returns: -4, mult: 0, beaten: 2.4 } } }).runs, { pro: { score: 0, returns: 0, streak: 0, mult: 1, beaten: 2 } });
   assert.deepEqual(read({ seen: 'x' }).seen, { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }); assert.equal(read({ seen: { high: 3, short: 'x' } }).seen.high, 3); assert.equal(read({ seen: { high: 3, trick: 'x' } }).seen.trick, 0);

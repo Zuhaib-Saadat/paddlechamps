@@ -1,6 +1,7 @@
 // The locker: everything a player can wear, what it costs, and an outfit as a short code. The code lies in saved games and travels to
 // friends, so the lists may only ever grow at their end. Nothing in here changes how anybody plays.
 import { FRIEND, HERO, type Bottom, type Dance, type Design, type Extra, type Feet, type HairStyle, type Look, type Pattern, type Trail } from './render/looks.ts';
+import type { Life } from './profile.ts';
 import { RIVALS } from './roster.ts';
 
 const COLORS = ['#ffffff', '#ff7a1a', '#1c3f8f', '#d2432f', '#ff5c9a', '#8b4fe0', '#1f6fd0', '#4aa8ff', '#18b8a4', '#2f9e5b', '#a5d93a', '#ffd23e', '#8a5a33', '#8b93a7', '#23242f', '#ffb3d1', '#c9b3ff', '#9fe8d4'] as const;
@@ -24,6 +25,8 @@ export const PARTS = {
   body: ['boy', 'girl'],
   bottom: ['shorts', 'skirt', 'trousers', 'leggings', 'pleats', 'dress', 'tutu'],
   feet: ['trainers', 'hightops', 'sandals', 'ballet', 'boots', 'bunny'],
+  // The title under the name, with its picture: src/app/plates.tsx. Nothing of it is on the player.
+  plate: ['rookie', 'luckybounce', 'snackbreak', 'nightowl', 'cherry', 'neonheart', 'deepspace', 'thunder', 'globetrotter', 'snakecharmer', 'stylebender', 'icecold', 'demolition', 'airtime', 'dragonlord', 'warmedup', 'tablehog', 'spindoctor', 'crowd', 'machine', 'legend', 'hall', 'showstopper', 'century', 'cleansweep', 'giantslayer'],
 } as const satisfies Record<string, readonly string[]>;
 export type Part = keyof typeof PARTS;
 export const ORDER = Object.keys(PARTS) as Part[];
@@ -31,9 +34,13 @@ export const ORDER = Object.keys(PARTS) as Part[];
 export type Outfit = Record<Part, number>;
 /** So many parts the first outfits had: a code may end after them. */
 const FIRST = 16;
-export const PLAIN: Readonly<Outfit> = { skin: 0, hair: 0, tint: 0, eyes: 0, shirt: 0, top: 1, trim: 0, legs: 2, shoes: 0, extra: 0, head: 0, face: 0, neck: 0, racket: 0, trail: 0, dance: 0, body: 0, bottom: 0, feet: 0 };
-/** Only for what is not free: bought with coins or with style points, or given at a level. A showpiece costs style points and nothing else. */
-export interface Item { part: Part; id: string; name: string; coins?: number; style?: number; level?: number }
+export const PLAIN: Readonly<Outfit> = { skin: 0, hair: 0, tint: 0, eyes: 0, shirt: 0, top: 1, trim: 0, legs: 2, shoes: 0, extra: 0, head: 0, face: 0, neck: 0, racket: 0, trail: 0, dance: 0, body: 0, bottom: 0, feet: 0, plate: 0 };
+/** What has to be done first. `stars` are those against the Grand Champ. */
+export interface Deed { of: Life | 'stars'; need: number; text: string }
+/** Only for what is not free: bought with coins or with style points, or given at a level. A showpiece costs style points and nothing else.
+ *  after: something has to be done first. With a price it can be bought then, without one it is given. */
+export interface Item { part: Part; id: string; name: string; coins?: number; style?: number; level?: number; after?: Deed }
+const title = (id: string, name: string, o: Omit<Item, 'part' | 'id' | 'name'>): Item => ({ part: 'plate', id, name, ...o }), after = (of: Deed['of'], need: number, text: string): Deed => ({ of, need, text });
 const buy = (part: Part, l: Record<string, [string, number]>): Item[] => Object.entries(l).map(([id, [name, coins]]) => ({ part, id, name, coins, style: coins / 2 }));
 const show = (part: Part, l: Record<string, [string, number]>): Item[] => Object.entries(l).map(([id, [name, style]]) => ({ part, id, name, style }));
 export const ITEMS: readonly Item[] = [
@@ -48,19 +55,27 @@ export const ITEMS: readonly Item[] = [
   ...buy('dance', { hop: ['Hop', 200], guitar: ['Air guitar', 400], robot: ['Robot', 500], disco: ['Disco', 700], twist: ['Twist', 300], chicken: ['Chicken', 450], lasso: ['Lasso', 600] }), ...show('dance', { flex: ['Strongman', 500] }),
   { part: 'trail', id: 'stars', name: 'Stars', level: 3 }, { part: 'dance', id: 'spin', name: 'Pirouette', level: 5 }, { part: 'head', id: 'party', name: 'Party hat', level: 8 }, { part: 'neck', id: 'medal', name: 'Medal', level: 12 }, { part: 'racket', id: 'smile', name: 'Smiley', level: 16 },
   { part: 'trail', id: 'gold', name: 'Gold dust', level: 20 }, { part: 'head', id: 'laurel', name: 'Laurel wreath', level: 25 }, { part: 'trail', id: 'aurora', name: 'Aurora', level: 30 }, { part: 'head', id: 'crown', name: 'Crown', level: 40 }, { part: 'racket', id: 'golden', name: 'Golden racket', level: 50 },
+  title('luckybounce', 'Lucky Bounce', { style: 60 }), title('snackbreak', 'Snack Break', { style: 80 }), title('nightowl', 'Night Owl', { style: 100 }), title('cherry', 'Cherry Blossom', { style: 130 }), title('neonheart', 'Neon Heart', { style: 160 }), title('deepspace', 'Deep Space', { style: 200 }), title('thunder', 'Thunderstruck', { style: 250 }),
+  title('globetrotter', 'Globetrotter', { style: 150, after: after('turnaround', 40, 'Land 40 shots around the world') }), title('snakecharmer', 'Snake Charmer', { style: 200, after: after('snake', 25, 'Land 25 snakes') }), title('stylebender', 'Style Bender', { style: 250, after: after('style', 60, 'Land 60 style shots') }),
+  title('icecold', 'Ice Cold', { style: 350, after: after('perfect', 500, 'Hit 500 balls perfectly') }), title('demolition', 'Demolition Crew', { style: 450, after: after('smash', 100, 'Land 100 smashes') }), title('airtime', 'Air Time', { style: 600, after: after('jump', 20, 'Land 20 jump smashes') }),
+  title('dragonlord', 'Dragon Lord', { style: 900, after: after('hard', 20, 'Answer 20 serves, fast balls or smashes with style shots') }),
+  title('warmedup', 'Warmed Up', { level: 5 }), title('tablehog', 'Table Hog', { level: 10 }), title('spindoctor', 'Spin Doctor', { level: 15 }), title('crowd', 'Crowd Favourite', { level: 20 }), title('machine', 'Rally Machine', { level: 30 }), title('legend', 'Living Legend', { level: 50 }), title('hall', 'Hall of Fame', { level: 75 }),
+  title('showstopper', 'Show Stopper', { after: after('five', 1, 'Answer a smash with a perfect style shot') }), title('century', 'Centurion', { after: after('row', 100, '100 returns in a row') }), title('cleansweep', 'Clean Sweep', { after: after('sweep', 1, 'Win a match 7:0') }), title('giantslayer', 'Giant Slayer', { after: after('stars', 3, 'Three stars against the Grand Champ') }),
 ];
 const items = new Map(ITEMS.map(i => [`${i.part}/${i.id}`, i]));
 export const itemOf = (part: Part, id: string) => items.get(`${part}/${id}`) ?? null;
 /** What comes with a level. */
-export const giftAt = (level: number) => ITEMS.find(i => i.level === level) ?? null;
-const FREE: Partial<Record<Part, Record<string, string>>> = { trail: { plain: 'Plain' }, racket: { hero: 'Classic' }, head: { headband: 'Headband', none: 'Nothing' }, face: { none: 'Nothing', freckles: 'Freckles' }, neck: { none: 'Nothing' }, shirt: { band: 'Band', plain: 'Plain', tank: 'Sleeveless' }, body: { boy: 'Boy', girl: 'Girl' }, bottom: { shorts: 'Shorts', skirt: 'Skirt', trousers: 'Trousers', leggings: 'Leggings' }, feet: { trainers: 'Trainers' }, dance: { cheer: 'Cheer' },
+export const giftsAt = (level: number) => ITEMS.filter(i => i.level === level);
+/** What can be had from now on, because something has been done for the so manieth time. */
+export const earnedBy = (of: Deed['of'], was: number, n: number) => ITEMS.filter(i => i.after?.of === of && was < i.after.need && n >= i.after.need);
+const FREE: Partial<Record<Part, Record<string, string>>> = { trail: { plain: 'Plain' }, racket: { hero: 'Classic' }, head: { headband: 'Headband', none: 'Nothing' }, face: { none: 'Nothing', freckles: 'Freckles' }, neck: { none: 'Nothing' }, shirt: { band: 'Band', plain: 'Plain', tank: 'Sleeveless' }, body: { boy: 'Boy', girl: 'Girl' }, bottom: { shorts: 'Shorts', skirt: 'Skirt', trousers: 'Trousers', leggings: 'Leggings' }, feet: { trainers: 'Trainers' }, dance: { cheer: 'Cheer' }, plate: { rookie: 'Rookie' },
   hair: { tuft: 'Tuft', short: 'Short', quiff: 'Quiff', bob: 'Bob', pony: 'Ponytail', spiky: 'Spiky', afro: 'Afro', bun: 'Bun', buns: 'Two buns', ring: 'Ring', curly: 'Curly', long: 'Long', none: 'Bald', pigtails: 'Pigtails', braids: 'Braids', wavy: 'Wavy', fringe: 'Fringe', mohawk: 'Mohawk', buzz: 'Buzz cut' }, eyes: { oval: 'Oval', round: 'Round', sleepy: 'Sleepy', fierce: 'Fierce', 'oval+': 'Oval, long', 'round+': 'Round, long', 'sleepy+': 'Sleepy, long', 'fierce+': 'Fierce, long' } };
 export const nameOf = (part: Part, id: string) => itemOf(part, id)?.name ?? FREE[part]?.[id] ?? RIVALS.find(r => part === 'racket' && r.id === id)?.short ?? id;
 
-/** Why something cannot be worn yet: it has to be bought, needs a level, or its owner has to be beaten on the tour. null: it can. */
-export type Lock = { coins: number | null; style: number } | { level: number } | { beat: string } | null;
-export function lock(part: Part, id: string, me: { level: number; own: readonly string[]; stars: Readonly<Record<string, number>> }): Lock {
-  const i = itemOf(part, id); if (i?.style) return me.own.includes(id) ? null : { coins: i.coins ?? null, style: i.style }; if (i?.level) return me.level >= i.level ? null : { level: i.level };
+/** Why something cannot be worn yet: it has to be bought, needs a level, something has to be done first, or its owner has to be beaten on the tour. null: it can. */
+export type Lock = { coins: number | null; style: number } | { level: number } | { deed: Deed; n: number; /** What it costs then, or null if it is given. */ then: number | null } | { beat: string } | null;
+export function lock(part: Part, id: string, me: { level: number; own: readonly string[]; stars: Readonly<Record<string, number>>; life: Readonly<Partial<Record<Life, number>>> }): Lock {
+  const i = itemOf(part, id); if (i?.after && !me.own.includes(id)) { const { of, need } = i.after, n = (of === 'stars' ? me.stars.grand : me.life[of]) ?? 0; if (n < need) return { deed: i.after, n, then: i.style ?? null }; } if (i?.style) return me.own.includes(id) ? null : { coins: i.coins ?? null, style: i.style }; if (i?.level) return me.level >= i.level ? null : { level: i.level };
   const r = part === 'racket' && RIVALS.find(x => x.id === id); return r && !me.stars[id] ? { beat: r.short } : null;
 }
 
@@ -87,8 +102,8 @@ const made = new Map<string, Look>();
 /** What somebody in this outfit looks like. The same outfit gives the very same look, so that nobody is built twice.
  *  other: in purple instead of the usual orange, because somebody else is already in that (see `later`). */
 export function look(o: Outfit, other = false): Look {
-  const key = write(o) + (other ? '!' : ''), old = made.get(key); if (old) return old; if (made.size > 80) made.clear();
-  const is = <P extends Part>(p: P) => PARTS[p][o[p]] as (typeof PARTS)[P][number], plain = ORDER.every(p => p === 'racket' || p === 'trail' || p === 'dance' || o[p] === PLAIN[p]);
+  const key = write({ ...o, plate: 0 }) + (other ? '!' : ''), old = made.get(key); if (old) return old; if (made.size > 80) made.clear();
+  const is = <P extends Part>(p: P) => PARTS[p][o[p]] as (typeof PARTS)[P][number], plain = ORDER.every(p => p === 'racket' || p === 'trail' || p === 'dance' || p === 'plate' || o[p] === PLAIN[p]);
   const r = is('racket'), foe = RIVALS.find(x => x.id === r), design = (DESIGNS as readonly string[]).includes(r) ? (r as Design) : null, racket = foe ? foe.look.racket : design ? { ...WOOD[design], design } : other && o.top === PLAIN.top ? FRIEND.racket : HERO.racket;
   const flair = { ...(is('trail') === 'plain' ? {} : { trail: is('trail') as Trail }), ...(is('dance') === 'cheer' ? {} : { dance: is('dance') as Dance }) }; let l: Look;
   if (plain) l = other ? { ...FRIEND, racket, ...flair } : foe || design || o.trail || o.dance ? { ...HERO, racket, ...flair } : HERO;
