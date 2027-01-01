@@ -14,8 +14,9 @@ import { Twice } from './app/twice.ts';
 import { Idle } from './app/idle.ts';
 import { Ink } from './app/ink.ts';
 import { tend, turnOver, type Tending } from './care.ts';
-import { Club, MEET, STRANGERS, codeFrom } from './app/club.ts';
+import { Club, MEET, STRANGERS, codeFrom, nick, seat, secret } from './app/club.ts';
 import { NONE, PRETEND, worth, type Ads } from './app/ads.ts';
+import { Pals, type AskView, type Card } from './app/friends.ts';
 import { Journal, type Entry } from './app/journal.ts';
 import { Lag } from './app/lag.ts';
 import { KEY, LEVELS, PET_NAME, elsewhere, load, store, type Best, type Level, type Settings } from './app/save.ts';
@@ -148,7 +149,7 @@ export class Game {
     this.controls = new Controls(box, e => this.thumb(e)); besideKeyboard(box);
     this.controls.onLayout = () => this.resize(); this.controls.onInk = (x, y, s) => this.ink.add(x, y, s); this.controls.onPick = what => (what < 0 ? this.tray(true) : this.emote(what));
     this.apply(); this.resize();
-    addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.bank(); this.sound.sleep(true); } else { this.sync(); this.sound.sleep(false); this.last = performance.now(); if (this.show) this.show.go = -1; } });
+    addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.bank(); this.sound.sleep(true); } else { this.sync(); if (this.saved.pals) this.pals.wake(this.saved.desk); this.sound.sleep(false); this.last = performance.now(); if (this.show) this.show.go = -1; } });
     addEventListener('pagehide', () => this.bank()); addEventListener('storage', e => { if (e.key === KEY) this.sync(); });
     addEventListener('popstate', () => { const u = this.ui.get(); if (u.screen !== 'title' || u.panel) { this.back(); this.deeper(); } const c = this.club; this.address(c?.kind === 'lobby' ? c.code : null); });
     addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { const u = this.ui.get(); if (u.screen === 'play' || (u.mode === 'friend' && u.screen === 'grip')) { if (u.panel === 'pause') this.resume(); else this.pause(); } } });
@@ -159,6 +160,7 @@ export class Game {
     // The first picture takes longest. The logo stays until it is there, so that the menu answers from its first moment.
     if (!this.blind) this.paint(0, performance.now());
     this.last = performance.now(); requestAnimationFrame(this.frame);
+    if (this.online) { this.ui.sub(() => this.pals.doing(!this.free)); if (this.saved.pals) this.pals.open(this.saved.desk); }
     this.ui.set({ screen: 'title', saved: 1 }); const invited = this.online ? codeFrom(location.search) : null; if (invited) this.enterLobby(invited);
     for (const id of Object.keys(PLACES) as PlaceId[]) this.chores.push(() => this.world.prepare(id));
     this.paintStickers();
@@ -175,12 +177,12 @@ export class Game {
   // ---- settings ----------------------------------------------------------------------------------------------------
 
   set(o: Partial<Settings>) { Object.assign(this.saved.settings, o); this.apply(); this.save(); if (o.hand && this.club) { this.lounged = ''; this.club.wears(); } }
-  private save() { this.unsaved = false; store(this.saved); this.ui.set({ saved: this.ui.get().saved + 1 }); }
+  private save() { this.unsaved = false; store(this.saved); this.pals.show(); this.ui.set({ saved: this.ui.get().saved + 1 }); }
   /** Writes down what was earned. Not while the ball flies: on some phones that takes a moment. */
-  private bank() { if (this.unsaved) { this.unsaved = false; store(this.saved); } }
+  private bank() { if (this.unsaved) { this.unsaved = false; store(this.saved); this.pals.show(); } }
   /** Another tab of the game has saved something. It counts in this one as well, or this one would overwrite it with what it still remembers. */
   private sync() {
-    if (this.unsaved || !elsewhere()) return; Object.assign(this.saved, load()); this.me.me = this.saved.me; this.apply(); this.changed = true;
+    if (this.unsaved || !elsewhere()) return; Object.assign(this.saved, load()); this.me.me = this.saved.me; this.apply(); this.changed = true; if (this.saved.pals) this.pals.open(this.saved.desk);
     if (this.ui.get().screen === 'locker') this.world.setPlayer(0, this.hero(), this.hand, this.pet); else this.dressed(); this.ui.set({ saved: this.ui.get().saved + 1 });
   }
   /** The phone's back key leads out of a match, a page or a panel, not out of the game. One step in the history is enough for all of them. */
@@ -431,7 +433,7 @@ export class Game {
 
   /** From the clock of the page to the clock of the match. */
   private when(t: number) { return this.clock.t + clamp(t - this.clock.wall, -0.25, 0.1) * this.slow; }
-  private buzz(p: number | number[]) { if (this.saved.settings.buzz) try { navigator.vibrate?.(p); } catch { /* no motor */ } }
+  buzz(p: number | number[]) { if (this.saved.settings.buzz) try { navigator.vibrate?.(p); } catch { /* no motor */ } }
 
   private thumb(e: ThumbEvent) {
     const m = this.match, p = m.players[0]; if (this.still || this.show || this.ui.get().mode === 'demo') return;
@@ -736,10 +738,10 @@ export class Game {
   findAnybody() { if (!STRANGERS) return; this.sound.click(); this.join('random', null); }
   private join(kind: 'lobby' | 'random', code: string | null) {
     this.part(); const c: Club = this.club = new Club(kind, code, this.saved.name, () => this.card, {
-      start: o => this.startOnline(o), held: why => this.heldUp(why), news: () => { if (this.club === c) { this.ui.set({ club: c.now }); this.fans(); this.lounge(); } },
+      start: o => this.startOnline(o), held: why => this.heldUp(why), news: () => { if (this.club === c) { this.ui.set({ club: c.now }); this.greet(); this.fans(); this.lounge(); } },
       said: l => { if (this.words.length > 2) this.words.shift(); this.words.push(l); }, thrown: (from, what) => this.land(from, what), seen: (by, m) => { const s = this.show; if (!s || s.go < 0 || document.hidden) return; const was = s.m.phase; s.hear(by, m); if (s.m.phase === 'over' && was !== 'over') this.overAt = this.t; }, swapped: (foe, was) => { if (this.club === c) this.swapped(foe?.name ?? null, was); },
-      finish: s => { if (this.ui.get().mode !== 'friend') return; this.match.score[0] = s[0]; this.match.score[1] = s[1]; c.over(s); this.finish(); }, emoted: (from, what) => this.emoted(from, what),
-    });
+      finish: s => { if (this.ui.get().mode !== 'friend') return; this.match.score[0] = s[0]; this.match.score[1] = s[1]; c.over(s); this.finish(); }, emoted: (from, what) => this.emoted(from, what), nofriend: () => this.ui.set({ met: { text: "That didn't work. Each of you can have up to 50 friends", ok: false } }),
+    }, () => (this.saved.pals ? this.saved.desk : ''));
     if (c.code) this.address(c.code); this.seat = false; this.danced = -1; this.lounged = ''; this.ui.set({ screen: 'lobby', club: c.now });
   }
   /** Everybody meets in the lobby again. */
@@ -761,7 +763,7 @@ export class Game {
   /** The code stays in the address, so that a reload leads back into the lobby. */
   private address(code: string | null) { const u = new URL(location.href); if (code) u.searchParams.set('with', code); else u.searchParams.delete('with'); history.replaceState(history.state, '', u); }
   /** Leaves for good: the place in the line is free. */
-  private part() { if (!this.club) return; this.club.leave(); this.club = null; this.address(null); this.ui.set({ club: null, wait: null }); this.fans(); }
+  private part() { if (!this.club) return; this.pals.withdraw(); this.greeted.clear(); this.club.leave(); this.club = null; this.address(null); this.ui.set({ club: null, wait: null, met: null }); this.fans(); }
   another() { this.sound.click(); this.demo(); this.ui.set({ screen: 'lobby' }); this.club?.another(); }
   /** Back to the others, after a match or while waiting for its beginning. The place in the line stays. */
   toLobby() { this.sound.click(); this.club?.duel?.hold('lobby'); this.club?.willing(false); this.home(); }
@@ -772,6 +774,41 @@ export class Game {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ title: 'Paddle Champs', text: "Fancy some table tennis on our phones? I'm waiting here:", url }); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'no'; }
     try { await navigator.clipboard.writeText(url); return 'copied'; } catch { return 'no'; }
   }
+
+  // ---- friends -----------------------------------------------------------------------------------------------------
+
+  /** The line to this player's desk at the meeting place. Nobody has one before they have a friend. */
+  readonly pals = new Pals({
+    card: () => this.calling, news: () => this.ui.set({ pals: this.pals.now }),
+    alone: () => { this.saved.pals = false; this.save(); },
+  });
+  /** What friends get to see: name, clothes, level and the best runs. */
+  get calling(): Card { return { name: this.saved.name || nick(seat()), look: this.card.look, best: this.saved.runs }; }
+  /** Nothing is being played: now somebody may ask for something. */
+  private get free() { const s = this.ui.get().screen; return s !== 'boot' && s !== 'play' && s !== 'grip' && s !== 'versus' && s !== 'watch'; }
+  /** Who has become a friend in this lobby, so that it is told once. */
+  private greeted = new Set<string>();
+  private greet() {
+    const c = this.club, r = c?.room; if (!c || !r) return; for (const id of [...r.asks, ...r.asked]) this.greeted.delete(id);
+    for (const id of r.pals) {
+      const p = r.people.find(x => x.id === id); if (!p?.desk || this.greeted.has(id)) continue; this.greeted.add(id); const list = this.pals.now.list, known = this.saved.pals && (!list || list.some(f => f.id === p.desk));
+      if (!this.saved.pals) { this.saved.pals = true; this.save(); this.pals.open(this.saved.desk); } else this.pals.look(); if (!known) { this.sound.goal(); this.ui.set({ met: { text: `You and ${p.name} are friends now`, ok: true } }); }
+    }
+  }
+  /** Asks somebody in the lobby to be friends, or says yes to them. */
+  befriend(who: string) { if (!this.saved.desk) { this.saved.desk = secret(); this.save(); } this.sound.click('soft'); this.ui.set({ met: null }); this.club?.befriend(who, this.saved.desk); }
+  refuse(who: string) { this.sound.click('no'); this.club?.refuse(who); }
+  /** Asks a friend to come into the lobby, and opens one if there is none. Whoever does not have the game open gets the link. */
+  async inviteFriend(id: string) {
+    const f = this.pals.now.list?.find(x => x.id === id); if (!f) return; if (this.club?.kind !== 'lobby') this.enterLobby(); else this.sound.click(); const code = this.club?.code; if (!code) return; this.ui.set({ panel: null });
+    if (f.on !== 'off') return this.pals.invite(id, code); const how = await this.invite(); if (how !== 'no' && this.club?.code === code) this.ui.set({ met: { text: how === 'copied' ? `Link copied. Send it to ${f.name}` : `Sent. ${f.name} just has to tap the link`, ok: true } });
+  }
+  /** From the list of friends in a lobby: the link for anybody else. */
+  async inviteAll() { this.ui.set({ panel: null }); const how = await this.invite(); if (how !== 'no') this.ui.set({ met: { text: how === 'copied' ? 'Link copied. Paste it into a message' : 'Sent. They just have to tap the link', ok: true } }); }
+  /** Somebody wants to play: into their lobby, from wherever this player is. */
+  comeOver(a: AskView) { this.pals.answer(a.from, true); const u = this.ui.get(); if (u.screen === 'locker') this.leaveLocker(); this.under = null; this.deeper(); if (this.ui.get().mode !== 'demo') this.demo(); this.ui.set({ panel: null, result: null }); this.enterLobby(a.code); }
+  notNow(a: AskView) { this.sound.click('no'); this.pals.answer(a.from, false); }
+  unfriend(id: string) { this.sound.click('no'); this.pals.end(id); }
 
   private beginOnline() {
     const c = this.club; if (!c?.foe) return this.toLobby(); this.clear(); void stayAwake(true); this.world.stage.room(false); this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = this.nudged = 0; this.lesson = null; this.run = null; this.stop1 = null; this.brains = []; this.world.spot(null); this.world.fitting = null; this.spotX = 0; this.cut = true; this.me.begin(); this.news.length = this.titles.length = 0;

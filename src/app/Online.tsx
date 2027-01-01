@@ -6,6 +6,7 @@ import type { Rival } from '../roster.ts';
 import { Btn, Face, Flip, type P } from './App.tsx';
 import { STRANGERS, type ClubView } from './club.ts';
 import { Edit, Field } from './fields.tsx';
+import { Befriend, FriendList, Meet } from './Friends.tsx';
 import { Back, Ball, Crown, Gear, Shirt } from './icons.tsx';
 import { Earned, Mine, Rank } from './Locker.tsx';
 import { Plate, PlateArt, fit, plateOf } from './plates.tsx';
@@ -19,7 +20,7 @@ export function Online({ game }: P) {
       <Btn kind="main" onClick={() => game.enterLobby()}><b>Lobby with friends</b><small>Send a link. Winner stays on, the rest watch</small></Btn>
       {STRANGERS ? <Btn onClick={() => game.findAnybody()}><b>Random opponent</b><small>Anybody looking for a match right now</small></Btn> : <Btn kind="soon" disabled onClick={() => {}}><b>Random opponent</b><small>(Coming Soon)</small></Btn>}
       {!game.saved.learned && <Btn onClick={() => void game.play('lesson')}><b>Learn to play first</b><small>Takes three minutes</small></Btn>}
-    </div></div>;
+    </div><FriendList game={game} /></div>;
 }
 
 const HowTo = ({ game }: P) => (game.saved.learned ? null : <p className="howto"><b>New here?</b> Turn the phone to run. Swipe up when the ring around the ball closes.</p>);
@@ -87,19 +88,20 @@ function Tag({ game, c, side, p }: P & { c: ClubView; side: 0 | 1; p: PersonView
 
 function Friends({ game, c }: P & { c: ClubView }) {
   const [sent, say] = useState<string | null>(null), r = c.room, people = r?.people ?? [], alone = people.length < 2, most = Math.max(0, ...people.map(p => p.wins)), [a, b] = people, turned = b?.id === c.you;
-  const invite = async () => { const how = await game.invite(); say(how === 'copied' ? 'Link copied. Paste it into a message' : how === 'shared' ? 'Sent. They just have to tap the link' : null); };
+  const invite = async () => { if (game.saved.pals) return game.panel('friends'); const how = await game.invite(); say(how === 'copied' ? 'Link copied. Paste it into a message' : how === 'shared' ? 'Sent. They just have to tap the link' : null); };
   return <>
     {r && <Arena game={game} c={c} />}
     {a && <Tag game={game} c={c} side={0} p={turned ? b! : a} />}{b && <Tag game={game} c={c} side={1} p={turned ? a! : b} />}
     <div className="open" />
     {r && !c.gap && <News game={game} c={c} />}
     <ol className="line" data-scroll>{people.map((p, i) => <li key={p.id} className={`${i < 2 && !alone ? 'plays' : ''} ${p.here && !p.apart ? '' : 'away'} ${p.id === c.you ? 'me' : ''}`}>
-      <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>{p.id === c.you ? <b><Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} /></b> : <b>{p.name}</b>}{p.id === c.you ? <button type="button" className="dress" aria-label="My player: change clothes" onClick={() => game.locker()}><Shirt /></button> : <Rank n={read(p.look).level} />}
+      <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>{p.id === c.you ? <b><Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} /></b> : <b>{p.name}</b>}{p.id === c.you ? <button type="button" className="dress" aria-label="My player: change clothes" onClick={() => game.locker()}><Shirt /></button> : <><Befriend game={game} c={c} id={p.id} desk={p.desk} /><Rank n={read(p.look).level} /></>}
       <span>{!p.here ? 'no connection' : p.apart ? 'in another app' : r!.started && i < 2 ? <em>{r!.score[i]}</em> : i < 2 && !alone ? (p.ready ? 'ready' : '') : i === 2 ? 'after that' : ''}</span>
       {!alone && <span className={`wins ${p.wins > 0 && p.wins === most ? 'top' : ''}`} aria-label={`Wins: ${p.wins}`}><Crown />{p.wins}</span>}</li>)}
       {alone && <li className="free"><i /><b>{c.state === 'connecting' ? 'Connecting…' : 'Waiting for friends'}</b></li>}</ol>
     {c.gap ? <Gap gap={c.gap} /> : <>
       {alone && <HowTo game={game} />}
+      <Meet game={game} c={c} />
       <Chat game={game} c={c} />
       {c.place > 0 && <p className="turn">{c.place === 1 ? "You're next. The loser makes room for you" : `${c.place - 1} before you`}</p>}
       {sent && <p className="turn">{sent}</p>}

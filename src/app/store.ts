@@ -1,4 +1,5 @@
 // What the interface shows. The game writes it, React reads it; React never looks into the 3D scene.
+import { NOBODY, type PalsView } from './friends.ts';
 import { useSyncExternalStore } from 'react';
 import type { Side } from '../core/constants.ts';
 import type { Moves } from '../input/controls.ts';
@@ -38,7 +39,7 @@ export interface Result {
 /** What a match against somebody else is waiting for. */
 export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'lobby' | 'line' | 'theirline' | 'version';
 export interface Ui {
-  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | null;
+  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | 'scores' | 'friends' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
   /** From the stands: who plays. */
   pair: [string, string]; /** Online: why nothing is happening right now. */ note: string | null;
@@ -52,8 +53,9 @@ export interface Ui {
   /** A goal of the day or a new level, told while the ball rests. */ earned: { id: number; text: string; sub: string; tone: Tone } | null;
   call: Call | null; banner: Banner | null; hint: string | null; /** The middle of the tilt is being set because the player asked for it. */ centring: boolean; /** The place for the thumb is marked. nudge: because it was somewhere else. */ zone: 'show' | 'nudge' | null; lesson: LessonView | null; result: Result | null;
   moves: Moves; muted: boolean; saved: number;
+  /** Friends, and who of them asks to play. */ pals: PalsView; /** In the lobby: what has become of a friendship or an invitation. */ met: { text: string; ok: boolean } | null;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, rank: 0, plate: 'rookie', score: [0, 0], server: null, rally: 0, run: null, point: null, earned: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0 };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, rank: 0, plate: 'rookie', score: [0, 0], server: null, rally: 0, run: null, point: null, earned: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0, pals: NOBODY, met: null };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

@@ -1,14 +1,15 @@
 // Who is in a lobby, who plays and who comes next. Winner stays: the first two of the line play, the loser goes to its end.
 // Knows no network and no clock of its own, so that it can be tested; worker.ts gives it both.
 
-export interface Person { id: string; /** Only this person's phone knows it: with it they get their place back. */ key: string; name: string; here: boolean; /** Is here, but looks at another app right now. */ apart?: boolean; /** Has tapped "Play". */ ready: boolean; wins: number; /** Since when they are away or apart, or in the pair. */ since: number; /** What they wear and their level, as a code that only the game understands, and their hand. */ look: string; hand: 1 | -1 }
+export interface Person { id: string; /** Only this person's phone knows it: with it they get their place back. */ key: string; name: string; here: boolean; /** Is here, but looks at another app right now. */ apart?: boolean; /** Has tapped "Play". */ ready: boolean; wins: number; /** Since when they are away or apart, or in the pair. */ since: number; /** What they wear and their level, as a code that only the game understands, and their hand. */ look: string; hand: 1 | -1; /** What friends know this player by, see desk.ts. Nothing that helps anybody else. */ desk?: string }
 export type Kind = 'lobby' | 'random';
 export interface Data { kind: Kind; people: Person[]; /** Changes with every new pair of players. */ pair: number; /** Changes whenever both players are newly on the line. */ meet: number; /** The match is over and the next one has not begun. */ rest: boolean; started: boolean; /** The number of the last match of this pair that is over. After a break of the line a phone may still report that it is on. */ done?: number; /** Matches in a row won by the first one. */ streak: { id: string; n: number }; score: [number, number]; ids: number; empty: number; /** Who served first in the running match, as a place in the line. */ first: 0 | 1; /** Goes up whenever play begins or goes on after a stop. */ go: number;
-  /** Who has opened the lobby and says how it looks. */ host: string; /** Empty: named after the host. */ title: string; /** A place of the game, or 'mix' for another one every time. */ arena: string; last: Last | null }
+  /** Who has opened the lobby and says how it looks. */ host: string; /** Empty: named after the host. */ title: string; /** A place of the game, or 'mix' for another one every time. */ arena: string; last: Last | null;
+  /** Who would like to be friends with whom. no: the other one would rather not, which is not told. */ asks?: { from: string; to: string; no?: boolean }[]; /** Who became friends here. */ pals?: [string, string][] }
 /** The last match that was played to its end. n counts them. */
 export interface Last { n: number; won: string; lost: string; /** Their names, because they may have left. */ names: [string, string]; score: [number, number] }
 /** What everybody may know. */
-export interface View { room: 'state'; kind: Kind; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; first: 0 | 1; go: number; host: string; title: string; arena: string; last: Last | null; people: { id: string; name: string; here: boolean; apart: boolean; ready: boolean; wins: number; look: string; hand: 1 | -1 }[] }
+export interface View { room: 'state'; kind: Kind; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; first: 0 | 1; go: number; host: string; title: string; arena: string; last: Last | null; /** Who asks you to be friends, whom you have asked, and who has become your friend here. */ asks: string[]; asked: string[]; pals: string[]; people: { id: string; name: string; here: boolean; apart: boolean; ready: boolean; wins: number; look: string; hand: 1 | -1; desk: string }[] }
 export type Sorry = 'gone' | 'full';
 
 /** From a phone, so it can be anything. */
@@ -51,6 +52,16 @@ export class Room {
     const p: Person = { id: `p${++d.ids}`, key, name, here: true, ready: false, wins: 0, since: now, look: 'hero', hand: 1 }; if (o.look) dress(p, o);
     this.change(now, () => { d.people.push(p); if (d.rest && d.people.length > 2) this.turn(); }); return p;
   }
+  /** Somebody would like to be friends with somebody else here. 'both': the other one has said so as well. */
+  befriend(id: string, who: string): 'asked' | 'both' | null {
+    const d = this.d, me = this.find(id), p = this.find(who); if (d.kind !== 'lobby' || !me?.desk || !p || p === me) return null; const l = d.asks ??= [];
+    if (p.desk && l.some(a => a.from === who && a.to === id)) return 'both'; if (l.some(a => a.from === id && a.to === who)) return null; l.push({ from: id, to: who }); return 'asked';
+  }
+  /** It is written down on both desks, or could not be. */
+  befriended(id: string, who: string, ok: boolean) { const d = this.d; d.asks = (d.asks ?? []).filter(a => !(a.from === id && a.to === who) && !(a.from === who && a.to === id)); if (ok && !this.pals(id).includes(who)) (d.pals ??= []).push([id, who]); }
+  /** Rather not. The other one is not told, and cannot ask again in this lobby. */
+  refuse(id: string, who: string): boolean { const a = (this.d.asks ?? []).find(x => x.from === who && x.to === id && !x.no); if (a) a.no = true; return !!a; }
+  private pals(id: string) { return (this.d.pals ?? []).flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])); }
   /** Something else to wear, or the other hand. Returns whether anything has changed. */
   wear(id: string, o: Worn): boolean { const p = this.find(id); if (!p) return false; const was = p.look + p.hand; dress(p, o); return was !== p.look + p.hand; }
   /** The line broke. Their place is kept for a while. */
@@ -59,7 +70,7 @@ export class Room {
   apart(id: string, on: boolean, now: number): boolean { const p = this.find(id); if (!p?.here || !!p.apart === on) return false; p.apart = on; p.since = now; return true; }
   /** One of the two says that nothing goes on: both introduce themselves again. Returns whether there is somebody to do it with. */
   again(id: string): boolean { if (!this.find(id)?.here || !this.rival(id)?.here) return false; this.d.meet++; return true; }
-  leave(id: string, now: number) { this.change(now, () => { this.d.people = this.d.people.filter(p => p.id !== id); }); if (!this.d.people.some(x => x.here)) this.d.empty = now; }
+  leave(id: string, now: number) { this.change(now, () => { this.d.people = this.d.people.filter(p => p.id !== id); }); this.forget(); if (!this.d.people.some(x => x.here)) this.d.empty = now; }
   ready(id: string, pair: number, on = true, now = 0) { const p = this.find(id); if (!p || pair !== this.d.pair || !this.rival(id) || p.ready === on) return; p.ready = on; if (!on) p.since = now; }
   /** Play begins, or goes on after a stop. Both players say so. */
   started(id: string, pair: number, o: { n?: unknown; first?: unknown; look?: unknown; hand?: unknown } = {}) {
@@ -87,6 +98,9 @@ export class Room {
     if (t) { for (const p of t) if (p.here) p.since = now; if (t[0].here && t[1].here) d.meet++; }
   }
 
+  /** Nothing stays of those who have gone. */
+  private forget() { const d = this.d; if (d.asks) d.asks = d.asks.filter(a => this.find(a.from) && this.find(a.to)); if (d.pals) d.pals = d.pals.filter(([a, b]) => this.find(a) && this.find(b)); }
+
   /** Deadlines: whoever keeps the others waiting loses their turn. Returns whether anything has changed. */
   tick(now: number): boolean {
     const d = this.d, before = JSON.stringify(d.people.map(p => p.id));
@@ -94,7 +108,7 @@ export class Room {
       d.people = d.people.filter((p, i) => p.here || now - p.since < (i < 2 && d.kind === 'lobby' ? WAIT.room : d.kind === 'random' ? WAIT.player : WAIT.line));
       for (const p of this.two ?? []) { const next = this.waiting()[0], late = !p.here || p.apart ? now - p.since >= WAIT.player : !d.started && !p.ready && now - p.since >= WAIT.ready; if (next && late) { const i = d.people.indexOf(p); d.people = d.people.filter(x => x !== p && x !== next); d.people.splice(i, 0, next); d.people.push(p); } }
     });
-    return before !== JSON.stringify(d.people.map(p => p.id));
+    this.forget(); return before !== JSON.stringify(d.people.map(p => p.id));
   }
   /** When to look at the deadlines again. */
   next(now: number): number {
@@ -106,5 +120,5 @@ export class Room {
   /** Nobody has been here for long. */
   dead(now: number) { return !this.d.people.some(p => p.here) && now - this.d.empty >= WAIT.room - 1; }
 
-  view(you: string): View { const d = this.d; return { room: 'state', kind: d.kind, you, pair: d.pair, meet: d.meet, rest: d.rest, started: d.started, streak: d.streak, score: d.score, first: d.first, go: d.go, host: this.host, title: d.title, arena: d.arena, last: d.last, people: d.people.map(({ id, name, here, apart = false, ready, wins, look = 'hero', hand = 1 }) => ({ id, name, here, apart: here && apart, ready, wins, look, hand })) }; }
+  view(you: string): View { const d = this.d; return { room: 'state', kind: d.kind, you, pair: d.pair, meet: d.meet, rest: d.rest, started: d.started, streak: d.streak, score: d.score, first: d.first, go: d.go, host: this.host, title: d.title, arena: d.arena, last: d.last, asks: (d.asks ?? []).filter(a => a.to === you && !a.no).map(a => a.from), asked: (d.asks ?? []).filter(a => a.from === you).map(a => a.to), pals: this.pals(you), people: d.people.map(({ id, name, here, apart = false, ready, wins, look = 'hero', hand = 1, desk = '' }) => ({ id, name, here, apart: here && apart, ready, wins, look, hand, desk: d.kind === 'lobby' ? desk : '' })) }; }
 }

@@ -9,7 +9,8 @@ import { BOW, DISCO, EMOTES, PAGES, TRICK, TWIST } from '../emotes.ts';
 import { Online, Lobby, OnlineResult, Quips, Speech, Stands, Waiting } from './Online.tsx';
 import { Badge, BackupPanel, Earned, Locker, Mine, Rank } from './Locker.tsx';
 import { Rules } from './Rules.tsx';
-import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Smile, Star, Stars, Thumb } from './icons.tsx';
+import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Smile, Star, Stars, Thumb, Trophy } from './icons.tsx';
+import { FriendList, Invitation, Scores } from './Friends.tsx';
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
 import { sum } from './journal.ts';
@@ -43,6 +44,9 @@ export function App({ game }: P) {
     {panel === 'backup' && <Panel title="Backup" onClose={() => game.closePanel()}><div className="stack backup"><BackupPanel game={game} /></div></Panel>}
     {panel === 'learn' && <LearnPanel game={game} />}
     {panel === 'rules' && <Panel title="How it works" wide onClose={() => game.closePanel()}><Rules game={game} /></Panel>}
+    {panel === 'scores' && <Panel title="High scores" onClose={() => game.closePanel()}><Scores game={game} /></Panel>}
+    {panel === 'friends' && <Panel title="Invite" onClose={() => game.closePanel()}><FriendList game={game} /><Btn onClick={() => void game.inviteAll()}><b>Send a link</b><small>To anybody else</small></Btn></Panel>}
+    <Invitation game={game} />
     {panel === 'sensor' && <SensorPanel game={game} />}
     {panel === 'log' && <LogPanel game={game} />}
     {panel === 'second' && <Panel title="One more ball?"><p>Watch an advert and carry on from here. You keep your score, your multiplier and your opponent. You can do this once in a run.</p><div className="stack"><Btn kind="main" onClick={() => void game.second(true)}><b>Watch and carry on</b></Btn><Btn onClick={() => void game.second(false)}><b>{screen !== 'title' ? 'No, show my result' : 'No, thanks'}</b></Btn></div></Panel>}
@@ -61,13 +65,13 @@ function Title({ game }: P) {
       <p className="tagline">Turn the phone to run. Swipe to hit.</p>
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten, {best.streak} in a row</small></span> : <small>How many opponents can you beat?</small>}</Btn>
-        {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>Send a friend a link</small></Btn>}
+        {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>{game.saved.pals ? 'Invite your friends' : 'Send a friend a link'}</small></Btn>}
         <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All 24 stars' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => game.panel('learn')}><b>Learn to play</b><small>{learned ? 'Lessons and rules' : 'Takes three minutes'}</small></Btn></div>
         {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
       </nav>
     </div>
     <Badge game={game} />
-    <div className="corner"><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
+    <div className="corner"><Btn kind="round" label="High scores" onClick={() => game.panel('scores')}><Trophy /></Btn><Btn kind="round" label="Settings" onClick={() => game.panel('settings')}><Gear /></Btn></div>
   </div>;
 }
 
@@ -332,6 +336,6 @@ function SettingsPanel({ game }: P) {
     <Row name="Emotes" note="Stickers, phrases and dances between points"><Pick value={s.chat} options={[[true, 'On'], [false, 'Off']]} onPick={chat => put({ chat })} /></Row>
     <Row name="Calm picture" note="No shaking, fewer effects"><Pick value={s.calm} options={[[false, 'Off'], [true, 'On']]} onPick={calm => put({ calm })} /></Row>
     <Row name="Picture" note="Auto keeps the game smooth"><Pick value={s.picture} options={[['auto', 'Auto'], ['sharp', 'Sharp'], ['fast', 'Fast']]} onPick={picture => put({ picture })} /></Row>
-    <p className="foot">Everything stays on this phone{game.online && ', except what the other players need when you play online'}. <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
+    <p className="foot">Your progress stays on this phone.{game.online && ' In a lobby the others see your name, outfit and level. Once you add a friend, those and your high scores are saved online for your friends to see.'} <a href="licences.txt" target="_blank" rel="noreferrer">Fonts and libraries</a></p>
   </div></Panel>;
 }

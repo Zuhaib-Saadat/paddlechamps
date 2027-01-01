@@ -21,6 +21,8 @@
 | `meet/pass.ts` | Passes for the relay: who gets one and how many there are a day |
 | `meet/check.ts` | Asks Cloudflare whether the key for the relay works, every time the game is published |
 | `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
+| `meet/desk.ts` | The rules of a player's desk: friends, invitations, high scores. Pure, tested in `test/desk.test.ts` |
+| `src/app/friends.ts`, `src/app/Friends.tsx` | The same from the phone: the line to the desk, and the lists, invitations and high scores on the screen |
 
 **Outfits and levels.** What somebody wears and their level are one code of at most 40 characters, title plate and pet included (`src/wardrobe.ts`). The meeting place gets it when a phone comes in and again whenever something changes (`wear`), and hands it on without understanding it, so everybody in the lobby sees it before the first ball. The two who play also tell each other (`hi`). Whatever a phone does not know, because it comes from a newer game or is junk, is the usual. Games from before there was a locker show everybody in the usual clothes and can still play along.
 
@@ -57,6 +59,19 @@ A phone could lie about its own hits. Among friends that does not matter; before
 
 `VERSION` in `online.ts` goes up whenever two versions of the game could no longer play each other. It is 7 since both phones repeat how things stand (January 2027): both friends need the new game.
 
+## Friends
+
+In a lobby everybody can ask the others to be friends; both have to say yes (`asks` and `pals` in `room.ts`). A no is not told. From then on each of the two has a **desk** at the meeting place, one small Durable Object per player (`Desks` in `worker.ts`).
+
+- **What is kept there:** a number, the name, the code of the outfit with the level, the best run on each difficulty, the list of friends (number and name) and open invitations. Nothing else. Whoever has no friends has no desk. It is deleted with the last friend, or 180 days after the last visit.
+- **Who can see it:** the phone opens its desk with a secret random number (`desk` in the saved game, also part of the backup code, so friends move to a new phone). Others only know a number made out of that one (`idOf`). With it they get nothing unless they are on the desk's list.
+- **Both desks have to agree.** A friendship is written on both or on none. If one of them could not be reached when it ended, the other notices the next time it asks (`list`) and crosses it out.
+- **Whether a friend has the game open** is asked only while somebody looks at the list, every 12 seconds. There are no messages to phones that don't have the game open: for those the button sends the link.
+- **An invitation** stands for three minutes, is taken back when the lobby is closed, and comes again after a reload. It never appears while the other one is playing (`Invitation`): it waits until the match or the run is over.
+- No more than 50 friends, five phones or tabs at once, and one invitation to the same friend every four seconds.
+
+High scores are what each phone says about itself. Among friends that is enough; a list for the whole world would need runs that can be checked.
+
 ## Setting it up, once
 
 1. Make a free account at Cloudflare and open **Workers & Pages** there once, so that it gives the account its address.
@@ -80,6 +95,8 @@ Open the game in two different browsers (or one of them in a private window): tw
 ## What it costs
 
 Nothing up to 100,000 requests a day; 20 messages count as one request. A match of five minutes needs about 650, so about 150 matches a day. After that new matches fail until midnight UTC. Nothing is ever charged on the free plan.
+
+Friends add a little: opening the game costs one request, and looking at the list one per friend every 12 seconds. Ten friends, looked at for a minute, are about 50 requests.
 
 The relay is free up to 1,000 GB a month and costs $0.05 per GB after that. An hour of play is about 0.05 GB.
 

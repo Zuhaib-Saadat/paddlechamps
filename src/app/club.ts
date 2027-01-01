@@ -35,17 +35,21 @@ const newCode = () => letters(8, 'abcdefghjkmnpqrstuvwxyz23456789');
 /** Lets this phone have its place back after a broken line or a reload. A random number, nothing about the player. */
 function key(): string { const K = 'pongerchamps-seat'; try { const k = localStorage.getItem(K); if (k && /^[a-f0-9]{32}$/.test(k)) return k; const n = letters(32, '0123456789abcdef'); localStorage.setItem(K, n); return n; } catch { return FALLBACK ??= letters(32, '0123456789abcdef'); } }
 let FALLBACK: string | undefined;
+export const seat = key;
+/** A new number for this player's desk. */
+export const secret = () => letters(32, '0123456789abcdef');
 export const codeFrom = (search: string) => { const c = new URLSearchParams(search).get('with')?.toLowerCase() ?? ''; return /^[a-z0-9]{6,16}$/.test(c) ? c : null; };
 
 export interface Host extends Omit<Hooks, 'news'> { /** Something to show has changed. */ news(): void; /** Somebody else is opposite now, or nobody. */ swapped(foe: PersonView | null, was: string | null): void;
   /** Somebody has just written something. */ said(line: Talk): void; /** Somebody in the stands has thrown an emoji. */ thrown(from: string, what: number): void;
+  /** A friendship could not be written down. */ nofriend(): void;
   /** Somebody says something with a face, a phrase or a move. */ emoted(from: string, what: number): void; /** For those who watch: what one of the two players has told the other one. */ seen(by: Side, m: unknown): void }
 
 export class Club {
   duel: Duel | null = null;
   readonly kind: 'lobby' | 'random';
   code: string | null;
-  private line: Meeting; private wire: Wire | null = null; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 };
+  private line: Meeting; private wire: Wire | null = null; private view: ClubView; private pair = -1; private meet = -1; private host: Host; private me: () => { look: string; hand: 1 | -1 }; private desk: () => string;
   private result: { n: number; won: boolean; score: readonly [number, number] } | null = null; private deafAt = 0; private aloneAt = 0; private shut = false; private looking = false;
   /** The pass for the relay, until when it is good, and who is waiting for it. */
   private pass: RTCIceServer[] = []; private passTill = 0; private askedAt = -1e9; private eager: (() => void)[] = [];
@@ -54,14 +58,14 @@ export class Club {
   /** What this player has just chosen for the lobby: shown at once, before the meeting place has confirmed it. */
   private wish: { title?: string; arena?: string; at: number } | null = null; private wishing: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(kind: 'lobby' | 'random', code: string | null, name: string, me: () => { look: string; hand: 1 | -1 }, host: Host) {
-    this.kind = kind; this.host = host; this.me = me; this.code = kind === 'lobby' ? code ?? newCode() : null;
+  constructor(kind: 'lobby' | 'random', code: string | null, name: string, me: () => { look: string; hand: 1 | -1 }, host: Host, /** The number of this player's desk, or nothing. */ desk: () => string = () => '') {
+    this.kind = kind; this.desk = desk; this.host = host; this.me = me; this.code = kind === 'lobby' ? code ?? newCode() : null;
     this.view = { kind, state: 'connecting', link: this.code ? `${location.origin}${location.pathname}?with=${this.code}` : '', you: '', room: null, chat: [], name: name || nick(key()), foe: null, wants: false, gap: 0, place: 0 };
     this.line = this.dial(code === null);
   }
   private dial(make: boolean): Meeting {
     // Somebody who opened the lobby may open it again if the place has forgotten it in the meantime.
-    const l = new Meeting(() => (this.kind === 'random' && !this.code ? `${MEET}/queue/anybody${VERSION}?key=${key()}` : `${MEET}/${this.kind}/${this.code}?key=${key()}${make || this.kind === 'random' ? '&make=1' : ''}${this.kind === 'lobby' ? `&name=${encodeURIComponent(this.view.name)}` : ''}&look=${this.me().look}&hand=${this.me().hand}`));
+    const l = new Meeting(() => (this.kind === 'random' && !this.code ? `${MEET}/queue/anybody${VERSION}?key=${key()}` : `${MEET}/${this.kind}/${this.code}?key=${key()}${make || this.kind === 'random' ? '&make=1' : ''}${this.kind === 'lobby' ? `&name=${encodeURIComponent(this.view.name)}${this.desk() ? `&desk=${this.desk()}` : ''}` : ''}&look=${this.me().look}&hand=${this.me().hand}`));
     l.onRoom = m => { if (l === this.line) this.told(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
   }
 
@@ -88,6 +92,7 @@ export class Club {
       case 'thrown': if (m.from !== v.you) this.host.thrown(m.from, m.what); return;
       case 'emote': if (m.from !== v.you) this.host.emoted(m.from, m.what); return;
       case 'seen': return this.host.seen(m.by, m.m);
+      case 'nofriend': return this.host.nofriend();
       case 'state': this.seats(m); break;
     }
     this.host.news();
@@ -130,6 +135,9 @@ export class Club {
   emote(what: number) { this.line.send({ to: 'emote', what }); }
   /** Whoever opened the lobby chooses its name and its arena. */
   furnish(o: { title?: string; arena?: string }) { const v = this.view; if (!v.room || v.room.host !== v.you) return; this.wish = { ...(this.wish && performance.now() - this.wish.at < 1500 ? this.wish : {}), ...o, at: performance.now() }; v.room = { ...v.room, ...o }; clearTimeout(this.wishing); this.wishing = setTimeout(() => { if (this.wish) this.line.send({ to: 'house', title: this.wish.title, arena: this.wish.arena }); }, 250); this.host.news(); }
+  /** Would like to be friends with somebody in the lobby, or says yes to them. */
+  befriend(who: string, key: string) { this.line.send({ to: 'friend', who, desk: key }); }
+  refuse(who: string) { this.line.send({ to: 'nofriend', who }); }
   throw(what: number) { this.line.send({ to: 'throw', what }); }
   /** Two quick messages, or one while the line is away for a moment, are sent as soon as the meeting place takes them. */
   chat(text: string) { if (this.unsaid.length < 6) this.unsaid.push(text); this.utter(); }

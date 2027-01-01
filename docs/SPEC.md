@@ -201,6 +201,8 @@ On *Relaxed* it is 4, 8, 20 and 32 opponents, on *Pro* 2, 3, 8 and 17.
 
 **What keeps people playing is the game.** No waiting, no lives to buy, no reminders, no loss that could not have been avoided. The goals of the day are an offer: a day without playing costs nothing. After a run: what was reached, what was new, what was missing, what it has brought, and one button to go again.
 
+**High scores.** The trophy at the top of the title shows the best five runs on each difficulty and, for whoever has friends, the ranking of all of them. See docs/ONLINE.md for friends.
+
 ## 9. My player: levels, goals, the locker
 
 A badge on the title page leads to it. What counts is in `src/profile.ts`, what there is to wear in `src/wardrobe.ts`; both know no browser. It counts in the endless rally, on the tour and against friends, not in the lessons.
