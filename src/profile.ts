@@ -63,7 +63,7 @@ export const GOALS: readonly Goal[] = [
   ...ladder('corner', n => `Land ${n} balls in the corners`, 1, [8, 'easy'], [20, 'medium'], [40, 'hard', 10], [70, 'top', 35]),
   ...ladder('power', many('power drive'), 1, [4, 'easy'], [10, 'medium', 3], [20, 'hard', 10]),
   ...ladder('smash', many('smash', 'smashes'), 1, [2, 'easy', 1, 14], [5, 'medium'], [12, 'hard', 10], [20, 'top', 20]),
-  ...ladder('row', n => `${n} returns in a row`, 1, [10, 'easy', 1, 9], [15, 'medium', 1, 19], [25, 'hard', 5, 34], [40, 'hard', 15], [60, 'top', 20]),
+  ...ladder('row', n => `Return ${n} balls in a row`, 1, [10, 'easy', 1, 9], [15, 'medium', 1, 19], [25, 'hard', 5, 34], [40, 'hard', 15], [60, 'top', 20]),
   ...ladder('mult', n => `Reach ×${n} in the endless rally`, 1, [3, 'easy', 1, 9], [5, 'medium'], [8, 'hard', 10]),
   ...ladder('run', n => `Beat ${n} opponents in one run`, 1, [2, 'easy', 1, 14], [4, 'medium'], [7, 'hard', 10], [12, 'top', 30]),
   ...ladder('tour', n => `Win ${n === 1 ? 'a match' : `${n} matches`} on the tour`, 1, [1, 'medium'], [2, 'hard', 5], [4, 'top', 20]),
@@ -72,7 +72,7 @@ export const GOALS: readonly Goal[] = [
   ...ladder('snake', many('snake'), 3, [1, 'easy', 3, 19], [2, 'medium'], [4, 'hard', 8], [8, 'top', 20]),
   ...ladder('jump', many('jump smash', 'jump smashes'), 6, [1, 'medium', 6, 24], [3, 'hard', 10], [6, 'top', 20]),
   ...ladder('style', many('style shot'), 5, [4, 'medium', 5, 24], [10, 'hard', 12], [20, 'top', 20]),
-  ...ladder('hard', n => (n === 1 ? 'Answer a serve, a fast ball or a smash with a style shot' : `Answer ${n} serves, fast balls or smashes with style shots`), 12, [1, 'medium', 12, 29], [3, 'hard', 15], [6, 'top', 25]),
+  ...ladder('hard', n => (n === 1 ? 'Land a style shot against a serve, a fast ball or a smash' : `Land ${n} style shots against serves, fast balls or smashes`), 12, [1, 'medium', 12, 29], [3, 'hard', 15], [6, 'top', 25]),
 ];
 const byId = new Map(GOALS.map(g => [g.id, g]));
 export const goalOf = (id: string) => byId.get(id);

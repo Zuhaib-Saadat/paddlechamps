@@ -26,7 +26,7 @@ export interface ClubView {
 }
 
 /** For strangers, and until you have chosen a name. Nothing that somebody has typed is ever shown to a stranger. */
-const NICKS = ['Net Ninja', 'Sir Slice', 'Topspin Tina', 'Loop Lucy', 'Backhand Bo', 'Paddle Pat', 'Chop Shop', 'Smash Gordon', 'Lob Zombie', 'Spin Doctor', 'Ace Venture', 'Bounce Bee', 'Rally Sally', 'Curve Carl', 'Drop Dora', 'Deuce Bruce'];
+const NICKS = ['Net Nellie', 'Sir Slice', 'Topspin Tina', 'Loop Lucy', 'Backhand Bo', 'Paddle Pat', 'Choppy Charlie', 'Smashing Sam', 'Lob Rob', 'Doctor Spin', 'Ace Alice', 'Bounce Bee', 'Rally Sally', 'Curve Carl', 'Drop Dora', 'Deuce Lou'];
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export const nick = (s: string) => NICKS[hash(s) % NICKS.length]!;
 const letters = (n: number, of: string) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => of[b % of.length]).join('');

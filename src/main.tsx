@@ -10,7 +10,7 @@ async function run() {
   const fonts = loadFonts();
   let game: Game;
   try { await fonts; game = new Game(el<HTMLCanvasElement>('view'), el('stage'), el<HTMLCanvasElement>('ink')); } catch (e) {
-    console.error(e); el('ui').innerHTML = '<p class="sorry">This browser cannot draw 3D pictures (WebGL). Please try a current Chrome, Safari or Firefox.</p>'; return;
+    console.error(e); el('ui').innerHTML = '<p class="sorry">This browser can\'t draw the game in 3D, because it has no WebGL. Try an up-to-date Chrome, Safari or Firefox.</p>'; return;
   }
   Object.assign(window, { game }); // for tests and for the curious
   createRoot(el('ui')).render(<App game={game} />);

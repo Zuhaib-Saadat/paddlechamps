@@ -16,6 +16,7 @@
 | hold, then swipe up | power shot, and a smash when the ring is gold. Mistime it and you miss | |
 | draw a circle, done as the ring closes | around the world: once around yourself and into the ball | |
 | step back into the purple circle, let the ball drop, draw an S | snake: from below the table, bends in the air and kicks away | |
+| tap, press again at once and hold, swipe up at the top of the bounce | jump smash: no ring helps with this one | |
 
 Timing is everything: on the beat the ball goes exactly where you aimed. Too late and it floats up, an invitation for the other side to smash. Too early and it dives.
 
@@ -23,7 +24,7 @@ Trail colours tell the spin: orange topspin, blue backspin, purple sidespin. A b
 
 **Endless rally**: beat your opponent and the next one runs in and plays the same ball on, in another place. Three balls, a multiplier up to ×10, and your own record to chase. **The tour**: eight opponents, each with one idea to figure out. **Learn to play**: three minutes, inside real rallies.
 
-**My player**: everything you play brings experience and coins, the two shots for show bring style points, and both pay for what is in the locker: a girl or a boy, clothes, hats, rackets, trails, dances. It only changes how you look, never how you play, and it costs no money. Everything stays on your phone; a backup code in the settings takes it to another one.
+**My player**: everything you play brings experience and coins, the shots for show bring style points (more of them against serves, fast balls and smashes), and both pay for what is in the locker: clothes, hats, rackets, trails, dances and title plates. Goals of the day grow with your level, and a pet comes along to cheer. It only changes how you look, never how you play, and it costs no money. Everything stays on your phone; a backup code in the settings takes it to another one.
 
 One hand is enough: the hand turns the phone, its thumb swipes anywhere on the lower part of the screen. Without a motion sensor (or without permission for it) a stick under the other thumb moves the player. Phones share the sensor only with pages opened over https.
 
@@ -61,6 +62,7 @@ Every push to `main` runs the tests, builds the game and publishes it on GitHub 
 | `src/net` | what two phones tell each other, tested over a simulated bad line |
 | `src/profile.ts` | experience, levels, style points and the goals of the day |
 | `src/wardrobe.ts` | everything in the locker, what it costs, and an outfit as a short code |
+| `src/care.ts` | looking after the pet |
 | `src/game.ts` | the conductor that connects all of them |
 | `src/road.ts` | the way through the endless rally: who comes when, where, and how good |
 | `src/roster.ts` | the eight opponents: how they play, look and talk |

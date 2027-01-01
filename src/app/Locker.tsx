@@ -15,8 +15,8 @@ import { useUi } from './store.ts';
 export const Ring = ({ n, k }: { n: number; k: number }) => <i className="ring"><svg viewBox="0 0 48 48" aria-hidden><circle cx="24" cy="24" r="20" /><circle cx="24" cy="24" r="20" className="full" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(1, k)) * 100} 100`} /></svg><b className={n > 99 ? 'long' : ''}>{n}</b></i>;
 /** The level of somebody else, next to their name. */
 export const Rank = ({ n }: { n: number }) => (n > 0 ? <i className="rank" aria-label={`level ${n}`}>{n}</i> : null);
-const Style = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style" aria-label={`${n} style points`}><Spark />{plus && '+'}{points(n)}</em>;
-const Coins = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style coins" aria-label={`${n} coins`}><Coin />{plus && '+'}{points(n)}</em>;
+const Style = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style" aria-label={`Style points: ${n}`}><Spark />{plus && '+'}{points(n)}</em>;
+const Coins = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style coins" aria-label={`Coins: ${n}`}><Coin />{plus && '+'}{points(n)}</em>;
 /** Both purses. */
 const Purse = ({ game }: P) => <span className="purse"><Coins n={game.saved.me.coins} /><Style n={game.saved.me.style} /></span>;
 /** What came with a level and has not been looked at yet. */
@@ -28,7 +28,7 @@ export const Mine = ({ game }: P) => <p className="mineplate">{game.saved.name &
 /** On the title: the way to the locker. */
 export function Badge({ game }: P) {
   const s = standing(game.saved.me.xp), left = game.me.goals.filter(g => !g.done).length;
-  return <button type="button" className="badge" aria-label={`My player. Level ${s.n}, ${game.saved.me.coins} coins, ${game.saved.me.style} style points, ${left} goals left today`} onClick={() => game.locker()}><Ring n={s.n} k={s.into / s.of} /><span><b>My player</b><Purse game={game} /></span>{fresh(game).length > 0 && <i className="fresh" />}</button>;
+  return <button type="button" className="badge" aria-label={`My player. Level: ${s.n}. Coins: ${game.saved.me.coins}. Style points: ${game.saved.me.style}. Goals left today: ${left}`} onClick={() => game.locker()}><Ring n={s.n} k={s.into / s.of} /><span><b>My player</b><Purse game={game} /></span>{fresh(game).length > 0 && <i className="fresh" />}</button>;
 }
 
 /** After a match or a run: what it has brought. */
@@ -36,7 +36,7 @@ export function Earned({ game, h, rally, titles = [] }: P & { h: Haul; rally?: b
   const [on, go] = useState(false), up = h.to.n > h.from.n, at = on ? h.to : h.from, gifts = up ? Array.from({ length: h.to.n - h.from.n }, (_, i) => giftsAt(h.from.n + 1 + i)).flat() : [];
   useEffect(() => { const t = setTimeout(() => go(true), 700); return () => clearTimeout(t); }, []);
   return <button type="button" className={`earned ${up && on ? 'up' : ''}`} onClick={() => game.locker()} aria-label="My player"><Ring n={at.n} k={at.into / at.of} />
-    <span><b>{up && on ? `Level ${h.to.n}!` : `+${h.xp} XP`}{h.coins > 0 && <Coins n={h.coins} plus />}{h.style > 0 && <Style n={h.style} plus />}</b>{h.shots > 0 && <small className="flair">{h.shots} style shot{h.shots > 1 && 's'}{h.times > 1 ? `, counted ×${h.times}` : `. From ${TIMES.at(-1)![0]} in one ${rally ? 'run' : 'match'}: ×2`}</small>}{h.goals.map(g => <small key={g.id}><Check />{g.text}</small>)}{gifts.map(i => <small key={i.id} className="gift">For you: {i.name}{i.part === 'plate' && ' (title)'}</small>)}{titles.map(t => <small key={t} className="gift">Title unlocked: {t}</small>)}{!h.goals.length && !gifts.length && !titles.length && !h.shots && <small>{h.to.of - h.to.into} XP to level {h.to.n + 1}</small>}</span></button>;
+    <span><b>{up && on ? `Level ${h.to.n}!` : `+${h.xp} XP`}{h.coins > 0 && <Coins n={h.coins} plus />}{h.style > 0 && <Style n={h.style} plus />}</b>{h.shots > 0 && <small className="flair">{h.shots} style shot{h.shots > 1 && 's'}{h.times > 1 ? `, counted ×${h.times}` : `. ${TIMES.at(-1)![0]} in a ${rally ? 'run' : 'match'} count ×2`}</small>}{h.goals.map(g => <small key={g.id}><Check />{g.text}</small>)}{gifts.map(i => <small key={i.id} className="gift">New: {i.name}{i.part === 'plate' && ' (title)'}</small>)}{titles.map(t => <small key={t} className="gift">New title: {t}</small>)}{!h.goals.length && !gifts.length && !titles.length && !h.shots && <small>{h.to.of - h.to.into} XP to level {h.to.n + 1}</small>}</span></button>;
 }
 
 type Shelf = [Part, string?];
@@ -56,7 +56,7 @@ export function Locker({ game }: P) {
   const shelves = PAGES[page]![1], what = tab === 'wear' ? shelves[0]![0] : tab === 'pet' ? 'pet' : null, news = useMemo(() => fresh(game), [game]);
   useEffect(() => { attempt(null); game.undress(what); }, [game, what]);
   const pick = (part: Part, id: string) => { game.tryOn(part, id); attempt(lock(part, id, game.mine) ? { part, id } : null); };
-  const care = (by: Tending) => { const r = game.lookAfter(by); if (r) tell(r.title ? <><b>{r.title}</b> That title is yours now</> : r.level ? <><b>Level {r.level}!</b></> : r.won ? <><b>That was your week!</b> <Coins n={r.coins} plus /> +{r.xp} XP</> : null); };
+  const care = (by: Tending) => { const r = game.lookAfter(by); if (r) tell(r.title ? <><b>{r.title}</b> is now one of your titles</> : r.level ? <><b>Level {r.level}!</b></> : r.won ? <><b>That makes five days!</b> <Coins n={r.coins} plus /> +{r.xp} XP</> : null); };
   return <div className="screen locker">
     <header><Btn kind="round" label={lobby ? 'Back to the lobby' : 'Back'} onClick={() => game.back()}><Back /></Btn><div className="pick" role="tablist">{([['wear', 'Locker'], ['pet', 'Pet'], ['goals', 'Goals']] as const).map(([v, name]) => <button type="button" role="tab" key={v} aria-pressed={v === tab} aria-selected={v === tab} onClick={() => { game.sound.click('soft'); lastTab = v; tell(null); go(v); }}>{name}{v === 'pet' && !game.pet && tab !== 'pet' && <i className="fresh" />}</button>)}</div><Purse game={game} /></header>
     <div className="stand" data-ui aria-hidden onPointerDown={e => { drag.current = still.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (drag.current === null) return; if (still.current !== null && Math.abs(e.clientX - still.current) > 8) still.current = null; game.spin((e.clientX - drag.current) * 0.012); drag.current = e.clientX; }} onPointerUp={e => { drag.current = null; if (still.current !== null && game.touch(e)) care('pat'); still.current = null; }} onPointerCancel={() => { drag.current = null; }} />
@@ -86,13 +86,13 @@ const Tag = ({ l, me }: { l: NonNullable<Locked>; me: { coins: number; style: nu
 /** What to do about something that is only being tried on. */
 function Till({ game, tried, done }: P & { tried: { part: Part; id: string } | null; done: () => void }) {
   const l = tried && lock(tried.part, tried.id, game.mine), name = tried ? nameOf(tried.part, tried.id) : '', { coins, style } = game.saved.me, buy = (by: 'coins' | 'style') => { if (game.buy(tried!.part, tried!.id, by)) done(); };
-  let is: ReactNode = <p>Tap to put something on. Swipe your player to turn them around</p>;
+  let is: ReactNode = <p>Tap something to put it on. Swipe your player to see the back</p>;
   if (l && 'style' in l) {
     const short = (l.coins === null || coins < l.coins) && style < l.style; // neither the one nor the other
-    is = <><p><b>{name}</b>{short ? l.coins === null ? <>Only for style points. <Style n={l.style - style} /> to go</> : <><Coins n={l.coins - coins} /> or <Style n={l.style - style} /> to go</> : l.coins === null ? 'Only for style points' : 'Pay with one or the other'}</p>
+    is = <><p><b>{name}</b>{short ? l.coins === null ? <>This one costs style points. You need <Style n={l.style - style} /> more</> : <>You need <Coins n={l.coins - coins} /> or <Style n={l.style - style} /> more</> : l.coins === null ? 'This one costs style points' : 'Pay with coins or with style points'}</p>
       {!short && <div className="pay">{l.coins !== null && <Btn kind="main" disabled={coins < l.coins} label={`Buy for ${l.coins} coins`} onClick={() => buy('coins')}><Coins n={l.coins} /></Btn>}<Btn kind="main star" disabled={style < l.style} label={`Buy for ${l.style} style points`} onClick={() => buy('style')}><Style n={l.style} /></Btn></div>}</>;
   }
-  else if (l && 'level' in l) is = <p><b>{name}</b> Yours from level {l.level}. You are at level {game.me.level}</p>; else if (l && 'deed' in l) is = <p><b>{name}</b> {l.deed.text}{l.deed.need > 1 && ` (${points(l.n)} so far)`}. Then {l.then ? <>you can buy it for <Style n={l.then} /></> : 'it is yours'}</p>; else if (l) is = <p><b>{l.beat}'s racket</b> Beat {l.beat} on the tour, and it is yours</p>;
+  else if (l && 'level' in l) is = <p><b>{name}</b> You get this at level {l.level}. You're at level {game.me.level} now</p>; else if (l && 'deed' in l) is = <p><b>{name}</b> {l.deed.text}{l.deed.need > 1 && ` (${points(l.n)} so far)`}. Then {l.then ? <>you can buy it for <Style n={l.then} /></> : "it's yours"}</p>; else if (l) is = <p><b>{l.beat}'s racket</b> Beat {l.beat} on the tour and it's yours</p>;
   return <div className="till">{is}</div>;
 }
 
@@ -105,8 +105,8 @@ function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: Rea
   const button = (by: Tending, text: string) => { const left = rests(c, by, now); return <Btn kind="main" disabled={left > 0} onClick={() => care(by)}><b>{text}</b><small>{left > 0 ? `Again at ${clock(now + left)}` : c.n < CARE.paid ? `+${CARE.xp} XP` : 'Just for fun'}</small></Btn>; };
   return <div className="rack pets" data-scroll>
     {pet ? <><div className="care">{button('pat', 'Pet')}{button('feed', 'Feed')}</div>{told && <p className="told">{told}</p>}
-      <div className="week"><span><b>{c.met ? 'Done for this week!' : c.goal === 1 ? 'Once a day, 5 days a week' : `${c.goal} times a day, 5 days a week`}</b><small>{c.met ? (c.goal < CARE.most ? `Next week: ${c.goal + 1} times a day` : 'That is as much as anybody can do') : `Today ${Math.min(c.n, c.goal)} of ${c.goal}. Petting and feeding both count`}</small></span><i className="paws" aria-label={`${c.days} of ${CARE.days} days`}>{Array.from({ length: CARE.days }, (_, i) => <span key={i} className={i < c.days ? 'on' : ''}><Paw /></span>)}</i><span className="pays"><small>{CARE.week.xp} XP</small><Coins n={CARE.week.coins * c.goal} /></span></div></> : <p className="told">Pick somebody to cheer for you. They come along to every match.</p>}
-    <h4>{name ? `Your ${name.toLowerCase()}, or somebody else` : 'Who should it be?'}</h4><div className="things" role="group" aria-label="Pet">{[...PARTS.pet.slice(1), 'none' as const].map((id, i) => <Thing key={id} game={game} part="pet" id={id} base={base} on={id === (pet ?? 'none')} tried={false} late={i} fresh={false} onClick={() => game.tryOn('pet', id)} />)}</div>
+      <div className="week"><span><b>{c.met ? 'Done for this week!' : c.goal === 1 ? 'Once a day, 5 days a week' : `${c.goal} times a day, 5 days a week`}</b><small>{c.met ? (c.goal < CARE.most ? `Next week: ${c.goal + 1} times a day` : "It doesn't get any harder than this") : `Today ${Math.min(c.n, c.goal)} of ${c.goal}. Petting and feeding both count`}</small></span><i className="paws" aria-label={`${c.days} of ${CARE.days} days`}>{Array.from({ length: CARE.days }, (_, i) => <span key={i} className={i < c.days ? 'on' : ''}><Paw /></span>)}</i><span className="pays"><small>{CARE.week.xp} XP</small><Coins n={CARE.week.coins * c.goal} /></span></div></> : <p className="told">Pick a pet to cheer for you at every match.</p>}
+    <h4>{name ? `Your ${name.toLowerCase()}, or pick another one` : 'Pick your pet'}</h4><div className="things" role="group" aria-label="Pet">{[...PARTS.pet.slice(1), 'none' as const].map((id, i) => <Thing key={id} game={game} part="pet" id={id} base={base} on={id === (pet ?? 'none')} tried={false} late={i} fresh={false} onClick={() => game.tryOn('pet', id)} />)}</div>
   </div>;
 }
 
@@ -116,12 +116,12 @@ function Goals({ game }: P) {
   const s = standing(game.saved.me.xp), next = ITEMS.filter(i => i.level && i.level > s.n).sort((a, b) => a.level! - b.level!)[0], swaps = game.me.swaps, bonus = planAt(s.n).all, l = game.me.goals, all = l.every(g => g.done);
   return <div className="rack goals" data-scroll>
     <div className="climb"><Ring n={s.n} k={s.into / s.of} /><span><b>Level {s.n}</b><i className="gauge"><i style={{ width: `${s.into / s.of * 100}%` }} /></i><small>{points(s.of - s.into)} XP to level {s.n + 1}{next && `. At level ${next.level}: ${giftsAt(next.level!).map(i => i.name).join(', ')}`}</small></span></div>
-    <h4>{all ? 'All done for today!' : 'Goals for today'}<small>{all || !swaps ? 'New ones tomorrow' : swaps > 1 ? `${swaps} can be swapped` : 'One can be swapped'}</small></h4>{!all && <p className="bonus">Finish all {l.length} for <Coins n={bonus} plus /></p>}
+    <h4>{all ? 'All done for today!' : 'Goals for today'}<small>{all || !swaps ? 'New ones tomorrow' : swaps > 1 ? `You can swap ${swaps}` : 'You can swap one'}</small></h4>{!all && <p className="bonus">Finish all {l.length} to get <Coins n={bonus} plus /></p>}
     <ul>{l.map(({ goal: g, n, done }) => <li key={g.id} className={done ? 'done' : ''}><span><b>{g.text}</b><i className="gauge"><i style={{ width: `${n / g.need * 100}%` }} /></i><small>{done ? <><Check />Done</> : `${points(n)} of ${points(g.need)}`}</small></span><span className="pays"><small>{PAY[g.tier].xp} XP</small><Coins n={PAY[g.tier].coins} /></span>{!done && swaps > 0 && <button type="button" className="swap" aria-label={`Another goal instead of: ${g.text}`} onClick={() => game.swapGoal(g.id)}><Swap /></button>}</li>)}</ul>
-    <h4>What brings what</h4><dl>{PAYS.map(([name, xp, coins, style]) => <div key={name}><dt>{name}</dt><dd>{xp > 0 && `${xp} XP`}{coins ? <Coins n={coins} /> : null}{style ? <Style n={style} /> : null}</dd></div>)}</dl>
-    <h4>Style points<small>Perfect timing pays most</small></h4><table className="worth"><thead><tr><th>You answer</th><th>Lands</th><th>Perfect</th></tr></thead><tbody>{ANSWERS.map(([name, off]) => <tr key={off}><td>{name}</td><td><Style n={WORTH[off].good} /></td><td><Style n={WORTH[off].perfect} /></td></tr>)}</tbody></table>
-    <h4>Style shots in one go<small>Then all of them count</small></h4><div className="steps">{[...TIMES].reverse().map(([n, x]) => <span key={n}><b>×{x}</b><small>from {n}</small></span>)}</div>
-    <p>Around the world, the snake and the jump smash bring style points, nothing else does. After the 20th in one go every further one counts once.</p>
+    <h4>How to earn XP and coins</h4><dl>{PAYS.map(([name, xp, coins, style]) => <div key={name}><dt>{name}</dt><dd>{xp > 0 && `${xp} XP`}{coins ? <Coins n={coins} /> : null}{style ? <Style n={style} /> : null}</dd></div>)}</dl>
+    <h4>Style points<small>Perfect timing pays the most</small></h4><table className="worth"><thead><tr><th>You answer</th><th>Lands</th><th>Perfect</th></tr></thead><tbody>{ANSWERS.map(([name, off]) => <tr key={off}><td>{name}</td><td><Style n={WORTH[off].good} /></td><td><Style n={WORTH[off].perfect} /></td></tr>)}</tbody></table>
+    <h4>Style shots in one go<small>Each one is worth more</small></h4><div className="steps">{[...TIMES].reverse().map(([n, x]) => <span key={n}><b>×{x}</b><small>from {n}</small></span>)}</div>
+    <p>You only get style points for around the world, the snake and the jump smash. After the 20th in one go, each extra one counts just once.</p>
   </div>;
 }
 
@@ -129,10 +129,10 @@ function Goals({ game }: P) {
 export function BackupPanel({ game }: P) {
   const code = useMemo(() => backup.pack(game.saved), [game]), [copied, copy] = useState<boolean | null>(null), [text, set] = useState(''), found = useMemo(() => (text.trim() ? backup.look(text) : null), [text]), ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), mine = standing(game.saved.me.xp).n;
   return <>
-    <p>Level, coins, outfit and records are only on this phone.{ios ? ' Safari may forget them after some weeks without a visit.' : ''} This code brings them back, or takes them to another phone.</p>
-    {copied === false ? <><p className="bad">This browser does not let the game copy anything. Hold a finger on the code, select all of it and copy it.</p><textarea rows={3} readOnly value={code} aria-label="My code" onFocus={e => e.currentTarget.select()} /></>
-      : <Btn kind="main" onClick={() => { const c = navigator.clipboard as Clipboard | undefined; if (c) c.writeText(code).then(() => copy(true), () => copy(false)); else copy(false); }}><b>{copied ? 'Copied!' : 'Copy my code'}</b><small>{copied ? 'Keep it somewhere safe' : 'To keep it, or for another phone'}</small></Btn>}
+    <p>Your level, coins, outfit and records are only saved on this phone.{ios ? " Safari may delete them if you don't play for a few weeks." : ''} With this code you can get them back, or move them to another phone.</p>
+    {copied === false ? <><p className="bad">This browser won't let the game copy the code. Hold your finger on it, select all of it and copy it yourself.</p><textarea rows={3} readOnly value={code} aria-label="My code" onFocus={e => e.currentTarget.select()} /></>
+      : <Btn kind="main" onClick={() => { const c = navigator.clipboard as Clipboard | undefined; if (c) c.writeText(code).then(() => copy(true), () => copy(false)); else copy(false); }}><b>{copied ? 'Copied!' : 'Copy my code'}</b><small>{copied ? 'Keep it somewhere safe' : 'To keep, or for another phone'}</small></Btn>}
     <textarea rows={1} value={text} placeholder="Paste a code here" aria-label="Code from another phone" autoComplete="off" autoCorrect="off" spellCheck={false} onChange={e => set(e.target.value.replace(/\s+/g, ''))} />
-    {text.trim() && (found ? <><p>This code holds level {found.level}, <Coins n={found.coins} /> and <Style n={found.style} />. It takes the place of level {mine} on this phone.</p><Btn onClick={() => { if (backup.restore(text, game.saved)) location.reload(); }}><b>Use this code</b></Btn></> : <p className="bad">This is not a whole code. Copy it once more, from the first letter to the last.</p>)}
+    {text.trim() && (found ? <><p>This code has level {found.level}, <Coins n={found.coins} /> and <Style n={found.style} />. It replaces everything on this phone. If you want to keep your level {mine}, copy your own code first.</p><Btn onClick={() => { if (backup.restore(text, game.saved)) location.reload(); }}><b>Replace my progress</b></Btn></> : <p className="bad">This code isn't complete. Copy it again, from the first letter to the last.</p>)}
   </>;
 }

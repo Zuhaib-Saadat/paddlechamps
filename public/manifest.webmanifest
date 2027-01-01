@@ -1,7 +1,7 @@
 {
   "name": "Paddle Champs: Table Tennis 3D",
   "short_name": "Paddle Champs",
-  "description": "Table tennis in your hands: turn the phone to move, swipe to hit, hold to smash.",
+  "description": "Table tennis on your phone. Turn it to run, swipe to hit, and hold for a smash.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

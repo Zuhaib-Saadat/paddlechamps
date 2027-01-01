@@ -15,7 +15,7 @@ A 3D arcade table tennis game for phones, held upright and played with one hand:
 | Opponent | Both | The computer now. The match rules treat both sides alike and report events, so another phone can take the other side (section 11) |
 | Main attraction | Endless rally | Since 2026-12-30: first on the title screen, built around chasing your own record. Whoever you beat is replaced by the next one while the ball stays in the air. The tour and the lessons come second |
 | Physics | Hybrid | Real flight, spin, bounce and net, with lighter gravity and an aim solver: a well-timed ball always lands where it was aimed |
-| Progress | A player of one's own | Since 2026-12-31: matches, daily goals and shots for show bring levels and points for clothes, trails and dances. It has to take days and weeks, not minutes (section 9) |
+| Progress | A player of one's own | Since 2026-12-31: matches, daily goals and shots for show bring levels and points for clothes, trails and dances. Since 2027-01-01 also a name, a title plate and a pet. It has to take days and weeks, not minutes (section 9) |
 | Platform | Mobile browser | No app store, no install. Android Chrome first, iPhone Safari second |
 | Tools | TypeScript, three.js, React, Vite | Own ball physics instead of Rapier: one ball, one table and one net do not need a physics engine, spin needs special rules anyway, and it stays small and exactly repeatable |
 
@@ -69,16 +69,18 @@ Aim: the direction of the swipe. Straight up is straight ahead, 46 degrees or mo
 
 Spin is the paper-scissors-stone of the game: a block fails against backspin, a chop fails against topspin, a drive lifts both. Trail colours: orange topspin, blue backspin, purple sidespin, white flat.
 
-**Shots for show.** Harder to do, good to look at, and worth more. They work in every mode, also online, once the basics are known; opponents on the tour do not play them yet.
+**Shots for show.** Harder to do, good to look at, and worth more. They work in every mode, also online, once the basics are known. Opponents play them too (section 7).
 
 | Thumb | Shot | When | What it does |
 |---|---|---|---|
 | Draw a circle, either way round. Set off when the ring appears, be round when it closes | **Around the world** (`turnaround` in the code): a full spin of the body into the hit | with enough time and a good stand; stretching for the ball spoils it more than usual | goes to the side of the turn, close to the edge, and bends that way |
 | Step back into the purple circle, let the ball drop, draw an S as the purple ring closes | **Snake**: hit under the height of the table | a slow or high ball that drops far enough back: most balls of the first four opponents, about every fifth of the last two | slow and with the heaviest sidespin there is: jumps aside when it lands |
+| Tap, press again within 0.3 s and hold, swipe up at the top of the bounce | **Jump smash** (`jump`): crouch, leap, and down from above | a ball that rises above 1.27 m: about half of all balls from the first opponents, about every ninth of the last two | straight to where the swipe aims, a little faster than any other shot |
 
 - **An ordinary swipe is never held up for this.** A swipe that comes in time for the ball is a shot at that very moment. Only one that would have been too early is watched: if it becomes a circle or an S it is judged when the shape is complete, if not it was too early. An S at a ball in the usual place is an ordinary curve.
 - **Hard to get back, not hopeless** (since the eleventh feedback; before that both bent out of everybody's reach). `npm run balance:style` tells how many of them come back: a shot around the world from 36% with Gramps to about 95% with the last four opponents, a snake from 75% to 98%, and nine out of ten from a person who has warmed up. Most of what comes back in the beginning is weak and high.
 - **Much too early hurts.** A circle or an S that ends before the ball is there makes dizzy: the player staggers and cannot swing again, and the ball bounces off their head (`bonk`). The point is gone, with stars, a bump and a laughing opponent. An ordinary swipe that comes too early may still be followed by another one, as before. Too late misses anyway.
+- **The jump smash has no guide** (the owner's wish, 2027-01-01): whoever crouches for a ball that is high enough loses the ring, and the top of the bounce is for the eye to find. If the ball stays low, the ring stays and the swipe is an ordinary hold shot. A tap that is in time for the ball is a block at once; only one that would have been too early waits for a second press (`src/app/twice.ts`). Timing as for a normal swipe. Much too early makes dizzy like the others. It comes back from 24% with Gramps to about 80% with Skye, and about 60% from somebody who has warmed up.
 - What is drawn is judged by how its direction turns, not by its size or where it is (`src/input/shape.ts`). The body turns along with the thumb.
 - **The purple circle** shows itself for high balls and when somebody runs back by themselves, so the floor stays calm. Whoever wants to stand there has chosen the later moment, and the ring moves over there. As soon as the usual moment would be fixed, the choice is fixed as well.
 
@@ -119,22 +121,24 @@ The computer plays through the same commands as a thumb, with human limits: reac
 | 7 | Smashley Thunders, demolition | smashes whatever sits up | keeping the ball low, blocking, stepping back |
 | 8 | The Grand Champ, champion | everything, and learns your favourite corner | mixing it up |
 
+**They show off.** On an easy ball (slow, in reach, with time) an opponent may play a shot for show: on *Normal* Gramps with 3 of 100 such balls, Polly 5, Chip 8, Dizzy 12, Brick 15, Skye 20, Smashley 28, the Grand Champ 38 (`flair` in `src/roster.ts`). Less on *Relaxed*, more on *Pro*. It can be seen coming: they turn along or crouch first. It is a gamble for them too and fails more often than their other shots, mostly with the ball on their own head, so it makes them more fun but hardly stronger.
+
 When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
 
-**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: thirteen small goals inside real rallies, from turning the phone to emotes, and two more for the shots for show, where a tip says what to change after every try that did not work.
+**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: thirteen small goals inside real rallies, from turning the phone to emotes, and more for the shots for show (two of them for the jump smash: first the gesture, then the timing), where a tip says what to change after every try that did not work.
 
 **How hard it is**, on *Normal*, in simulated matches with people who react late, tilt inexactly and swipe with a natural scatter (80, 58, 42 and 30 ms):
 
 | Chance to win a match | First day | Warmed up | Good | Expert |
 |---|---|---|---|---|
-| Gramps | 76% | 100% | 100% | 100% |
-| Polly | 24% | 99% | 100% | 100% |
-| Chip | 7% | 92% | 100% | 100% |
-| Dizzy | 4% | 93% | 100% | 100% |
-| Brick | 3% | 87% | 100% | 100% |
-| Skye | 0% | 65% | 100% | 100% |
-| Smashley | 0% | 3% | 99% | 100% |
-| The Grand Champ | 0% | 1% | 79% | 100% |
+| Gramps | 58% | 100% | 100% | 100% |
+| Polly | 38% | 98% | 100% | 100% |
+| Chip | 18% | 93% | 100% | 100% |
+| Dizzy | 7% | 97% | 100% | 100% |
+| Brick | 12% | 88% | 100% | 100% |
+| Skye | 3% | 82% | 100% | 100% |
+| Smashley | 0% | 38% | 99% | 100% |
+| The Grand Champ | 0% | 3% | 89% | 100% |
 
 *Relaxed* and *Pro* move everybody by about one opponent or two: on *Relaxed* a newcomer beats Gramps in 89% and Chip in 45% of the matches, on *Pro* a good player beats the champion in 21%. A rally has 6 to 25 shots, a point takes 11 to 24 seconds.
 
@@ -152,7 +156,7 @@ One ball, one opponent after the other, one number to beat: your own. There are 
 |---|---|
 | Return: perfect / good / early or late | 20 / 12 / 8 |
 | into a corner / full power / smash | +10 / +10 / +20 |
-| around the world / snake | +30 / +45. In simulated runs people who try one with every possible ball get about as many points a minute as those who never do |
+| around the world / snake / jump smash | +30 / +45 / +45. In simulated runs people who try one with every possible ball get about as many points a minute as those who never do |
 | Opponent beaten | 100, and 25 more for each one before; +50 with a smash |
 | Streak of 5, 10, 20, 30, 50, 75, 100, then every 50 | 0, 100, 250, 500, 1,000, 2,000, 3,000 (not multiplied) |
 
@@ -204,17 +208,23 @@ A badge on the title page leads to it. What counts is in `src/profile.ts`, what 
 | Ball that lands | 1 | | |
 | Point won, opponent beaten | 5 | 1 | |
 | Match finished / won | 8 / 15 | – / 5 | |
-| Good / perfect shot for show that lands | 2 | | 1 / 2 |
-| Goal of the day: easy / medium / hard | 40 / 70 / 100 | 20 / 35 / 50 | |
+| Shot for show that lands, on an easy or medium ball: otherwise / perfect | 2 | | 1 / 2 |
+| ... on a serve or a ball of 60 km/h and more | 2 | | 2 / 3 |
+| ... on a smash | 2 | | 3 / 5 |
+| Goal of the day: easy / medium / hard / top | 40 / 70 / 100 / 130 | 15 / 25 / 35 / 50 | |
+| Petting or feeding, the first five of a day | 5 | | |
+| The pet's week, n times a day on 5 days | 40 | 30 × n | |
 | New level | | 40 | |
 
 - **Style points come from shots for show and from nothing else.** From the 5th of them in one match or run on all of them count twice, from the 10th three times, from the 15th four times, from the 20th five times (the owner's idea, in its gentler version). What the earlier ones lack comes with the shot that reaches the step. After the 20th every further one counts once, or a run that never ends would pay more by the minute than anything else.
-- **Two ways to pay.** Nearly everything costs coins or half as many style points, whichever somebody has. Showpieces cost style points only (dragon, ice and neon racket, fairy wings, tiara, all-star shirt, strongman), so they show what somebody can do. Coins cannot be bought with money.
+- **Two ways to pay.** Title plates cost style points only. Nearly everything else costs coins or half as many style points, whichever somebody has. Showpieces cost style points only (dragon, ice and neon racket, fairy wings, tiara, all-star shirt, strongman), so they show what somebody can do. Coins cannot be bought with money.
 - **From before there were coins** (31 December 2026): all points have become coins, one for one, and a tenth of them came on top as style points. In the saved game the coins therefore stand in the old field `me.style` and the style points in `points`.
 - **Levels.** The first takes 200 XP, each further one 40 more, from level 50 on every one the same. Ten things come only with a level (3, 5, 8, 12, 16, 20, 25, 30, 40, 50).
-- **Three goals a day**, one of each kind, new at midnight and the same for everybody. All of them can be reached alone. One a day may be swapped. Never two of the same sort on one day.
-- **Boy or girl** is the first choice in the locker. It changes the build a little (narrower shoulders and waist) and, if they still are the usual ones, hair, eyes and what is worn on the legs. All clothes are there for both. Under every skirt there are shorts.
-- **The locker** has 19 parts from the hair to the dance after a win. Whatever is free or owned is worn with a tap; everything else can be tried on first. All of it together costs 35,200 coins and 5,700 style points. Skin, hair, eyes and the usual colours are free, rackets won on the tour stay the player's own. Friends see the outfit and the level in the lobby and in the match, and the stickers wear it too.
+- **Goals of the day grow with the level**: 4 at the start, then 5 (level 5), 6 (10), 7 (20) and 8 (35). Every kind is a ladder (land 40, 60, 100 ... balls) and the level picks the rung. New kinds come when somebody is ready for them: shots for show, the jump smash, shots for show against hard balls. New at midnight, never two of the same sort on one day, reaching all of them brings extra coins. They count side by side, so 20 to 25 minutes can finish a day. One swap a day, two from level 20.
+- **Name and title plate.** The name stands at the top of My player, on the score board, before a match and in results. Only friends see what somebody typed. A plate is a banner with its own title on it (`src/app/plates.tsx`), 27 of them: one free, seven to buy, seven to unlock by doing something and then buy, seven that come with a level (5, 10, 15, 20, 30, 50, 75) and five for something hard. What has been done in a whole life is counted in `life` in the saved game. Plates for seasons come with a ranking, if there ever is one.
+- **Pets** (`src/render/pets.ts`, `src/care.ts`): cat, dog, bunny, ferret, parrot, bee, hummingbird, crab, frog or none, free for everybody. Each can have a name, which stays on this phone. In a match the pet sits in the bottom right corner of the picture (the owner's wish: running along behind the player drew the eye away from the ball). While the ball flies it does not move, those with wings sit on the floor; after a point it turns around and jumps, or droops. Friends see each other's; computer opponents have none. In My player it can be petted and fed, each again after 15 minutes, which is shown as a time of day and never as a ticking clock. The goal of the week begins with once a day on any five days and grows by one with every week that is managed, up to five times a day. A missed week changes nothing.
+- **Boy or girl** is the first choice in the locker. It changes the build (narrower shoulders, a waist, slightly wider hips, slimmer neck, arms and legs; modest, for all ages) and, if it still is the usual one, the hair. Nothing else: skirts and lashes are a choice like everything in the locker. All clothes are there for both. Under every skirt there are shorts.
+- **The locker** has 21 parts from the hair to the dance after a win, with the plate and the pet. Whatever is free or owned is worn with a tap; everything else can be tried on first. Everything to wear costs 35,200 coins together, the showpieces and plates for style points only come to 9,580. Skin, hair, eyes and the usual colours are free, rackets won on the tour stay the player's own. Friends see the outfit and the level in the lobby and in the match, and the stickers wear it too.
 - **Everybody sees the same two people.** A colour that somebody has chosen is seen on all phones. If both wear the usual orange, the one who came later plays in purple, also on their own phone (`later` in `src/wardrobe.ts`).
 - **Rackets** are modelled, not printed: a paddle with plies, sponge, rubber and a wound handle, and on it whatever stands out (`src/render/bat.ts`). The pictures in the locker are taken of the model itself.
 - **Told at the right moment.** Style points stand at the shot itself ("+1 style, 2 more for ×2"). Goals and levels wait until the ball rests; in the endless rally, where it never does, they take the line of the record. The card at the end adds everything up.
@@ -225,10 +235,12 @@ How long it takes, with 20 minutes a day (`npm run balance:xp`, simulated people
 
 | | Level after a day / week / month / two months | Coins after a week / month / two months | Style points after a week / month / two months |
 |---|---|---|---|
-| First day | 4 / 12 / 29 / 43 | 1,300 / 5,000 / 9,100 | 30 / 190 / 360 |
-| Warmed up | 4 / 13 / 31 / 45 | 1,500 / 5,700 / 10,600 | 180 / 780 / 1,570 |
-| Good | 4 / 15 / 34 / 50 | 1,500 / 5,500 / 10,500 | 360 / 1,650 / 3,300 |
-| Expert | 5 / 16 / 37 / 54 | 1,400 / 5,300 / 9,800 | 1,060 / 5,000 / 10,200 |
+| First day | 4 / 13 / 30 / 44 | 1,300 / 4,700 / 9,200 | 40 / 220 / 420 |
+| Warmed up | 4 / 15 / 35 / 52 | 1,700 / 6,800 / 13,500 | 260 / 1,070 / 2,080 |
+| Good | 4 / 16 / 38 / 57 | 1,800 / 7,100 / 14,700 | 350 / 1,450 / 2,890 |
+| Expert | 5 / 17 / 41 / 63 | 1,600 / 6,900 / 14,400 | 1,200 / 5,100 / 10,200 |
+
+Looking after the pet comes on top: at most 25 XP a day, and 40 XP and 150 coins a week.
 
 XP per minute is about the same in the endless rally and on the tour, so nobody has to play what they like less.
 
@@ -263,7 +275,7 @@ src/profile.ts, src/wardrobe.ts   levels, goals, coins and style points; what th
 
 **Controls** (in the settings and in the pause): moving, shots and emotes in a few words each, to look something up in the middle of a match. In a match against people the pause has only Continue and Leave: nobody lets the other one wait to look at the settings. In the lobby and on the online page a gear opens them.
 
-**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays, or a random opponent. The host names the lobby and chooses the arena, which everybody sees behind it. After a match all are back in the lobby: who won, the wins of everybody, who plays next. Friends who wait sit in the stands behind the opponent on everybody's phone: they watch live, throw emojis that land beside the table, and what they write appears above their head. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. A short break of the line is not even noticed as long as one of the two ways works; if both are gone, the picture stops with a small note and goes on by itself. Phones that cannot reach each other use a relay nearby, and the number at the top says which way it is. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
+**Online play** (docs/ONLINE.md): a lobby for friends where the winner stays. The random opponent is built but closed since 2027-01-01 ("Coming Soon", `STRANGERS` in `src/app/club.ts`) until there are enough players for short waits. The host names the lobby and chooses the arena, which everybody sees behind it. After a match all are back in the lobby: who won, the wins of everybody, who plays next. Friends who wait sit in the stands behind the opponent on everybody's phone: they watch live, throw emojis that land beside the table, and what they write appears above their head. Each phone decides about its own racket, so nobody's hit is ever refused because of a slow line. A hit is one small message (place, speed, spin); the ball's flight of about a second hides the delay, and a ball flying away from you is slowed a few percent to make up for the rest. The ball flying towards you always has its true speed, or your timing would be worth nothing. Tested with two matches joined by a simulated bad line that also breaks, while both players keep pausing. A short break of the line is not even noticed as long as one of the two ways works; if both are gone, the picture stops with a small note and goes on by itself. Phones that cannot reach each other use a relay nearby, and the number at the top says which way it is. The phones meet at a small Cloudflare Worker (`meet/`); without it the game is built without this mode. Decided by the owner 2026-12-30.
 
 ## 12. Order of work
 
@@ -275,7 +287,8 @@ src/profile.ts, src/wardrobe.ts   levels, goals, coins and style points; what th
 6. **Play test on a real phone**, then tune from what it feels like
 7. Online: lobby and random opponent (built and first played between real phones on 2026-12-30), with stands for those who wait
 8. Shots for show, levels, goals of the day and the locker (2026-12-31)
-9. Later, if wanted: two against two, more arenas, comparing records, opponents who show off as well, goals of the week
+9. Jump smash, opponents who show off, names and title plates, growing goals, pets (2027-01-01)
+10. Later, if wanted: playing with strangers for fun and for a ranking, the pet as a partner while waiting, seasons, two against two, more arenas, comparing records
 
 ## 13. How it is tested
 

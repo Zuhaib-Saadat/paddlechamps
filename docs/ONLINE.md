@@ -1,10 +1,10 @@
 # Playing online
 
-**Play online** on the title page offers two things:
+**Play online** on the title page is for friends. A second way, a random opponent, is finished but closed (since 2027-01-01): its button is dark and says "(Coming Soon)". `STRANGERS` in `src/app/club.ts` opens it again.
 
 - **Lobby with friends.** One link for everybody, up to eight. The first two of the line play to 7, the winner stays, the loser goes to the end. Whoever waits can sit in the stands: they watch the match live, throw emojis, and what they write appears in a bubble above their head, on everybody's phone. With two people it is a plain match with rematches.
   **The lobby is home.** After every match everybody is back there: it says who won and how, shows the wins of all, who plays next, and "Play next" for those two. Whoever sat in the stands is taken along to the next match by itself, unless they got up or are writing. Whoever opened the lobby is its host and chooses its name and its arena (or "Surprise arena", another one every match). If the host is away, the first one who is there can choose; if they leave for good, that person is the host. Behind the lobby everybody sees that arena, and on its court the two who play next, with their names; the winner of the last match is cheered there first.
-- **Random opponent.** The first two who look for a match get each other. Nothing that somebody has typed is ever shown to a stranger: names come from a list in the game and there is no chat, only the faces, phrases and moves that every game knows. After a match there is a result card with "Rematch" or "Find another".
+- **Random opponent** (closed for now). The first two who look for a match get each other. Nothing that somebody has typed is ever shown to a stranger: names come from a list in the game and there is no chat, only the faces, phrases and moves that every game knows. After a match there is a result card with "Rematch" or "Find another".
 
 ## Who does what
 
@@ -22,7 +22,7 @@
 | `meet/check.ts` | Asks Cloudflare whether the key for the relay works, every time the game is published |
 | `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
 
-**Outfits and levels.** What somebody wears and their level are one code of at most 40 characters, 23 today (`src/wardrobe.ts`). The meeting place gets it when a phone comes in and again whenever something changes (`wear`), and hands it on without understanding it, so everybody in the lobby sees it before the first ball. The two who play also tell each other (`hi`). Whatever a phone does not know, because it comes from a newer game or is junk, is the usual. Games from before there was a locker show everybody in the usual clothes and can still play along.
+**Outfits and levels.** What somebody wears and their level are one code of at most 40 characters, title plate and pet included (`src/wardrobe.ts`). The meeting place gets it when a phone comes in and again whenever something changes (`wear`), and hands it on without understanding it, so everybody in the lobby sees it before the first ball. The two who play also tell each other (`hi`). Whatever a phone does not know, because it comes from a newer game or is junk, is the usual. Games from before there was a locker show everybody in the usual clothes and can still play along.
 
 **Two ways at once.** Through the meeting place a message travels phone, server, phone, and one lost packet holds up everything behind it. On mobile data that was 450 ms and stutters (first real report, 2026-12-30). So in a lobby the two phones also open a direct way. Everything goes both ways and the first copy counts; hits and points are numbered, come out in order and only once, and are repeated on the direct way every 50 ms until they are confirmed. Nobody has to notice when the direct way closes, and it is opened again: a few times soon, then every half minute, and at once when the long way comes back after a break, because then the phone has often changed its network.
 
@@ -52,7 +52,7 @@ Both players get the same help (`even()` in `game.ts`): same timing windows, sam
 
 A phone could lie about its own hits. Among friends that does not matter; before there is ever a ranking it has to be solved.
 
-`VERSION` in `online.ts` goes up whenever two versions of the game could no longer play each other.
+`VERSION` in `online.ts` goes up whenever two versions of the game could no longer play each other. It is 6 since the jump smash: both friends need the new game.
 
 ## Setting it up, once
 
