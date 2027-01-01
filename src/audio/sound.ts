@@ -5,6 +5,7 @@ import type { GameEvent, Match } from '../core/match.ts';
 import type { RunEvent } from '../core/run.ts';
 import { isStyle, smashes } from '../core/shots.ts';
 import type { ArenaName } from '../render/arenas.ts';
+import type { PetId } from '../render/pets.ts';
 import { Music } from './music.ts';
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
@@ -152,6 +153,23 @@ export class Sound {
   }
   full() { this.bell(24, 0.07); }
   flip(at = 0) { for (const d of [0, 0.055, 0.1]) this.hiss('bandpass', 1900 - d * 6000, 900, 1.2, 0.034, 0.4, { at: at + d }); }
+  /** What the pet says: glad, sad, petted or eating. Everything lies where a phone can play it, and a glad one is never the same twice. */
+  pet(id: PetId, mood: 'joy' | 'sad' | 'love' | 'eat', v = 1) {
+    const r = 0.94 + Math.random() * 0.14, t = (type: OscillatorType, a: number, b: number, d: number, k: number, at = 0, low = 0) => this.tone(type, a * r, b * r, d, k * v, { at, a: 0.012, wet: true, ...(low ? { low } : {}) });
+    if (mood === 'eat') { for (let i = 0; i < 5; i++) { this.hiss('bandpass', 1500 + (i % 2) * 500, 900, 2.2, 0.05, 0.24 * v, { at: 0.25 + i * 0.5, a: 0.004 }); this.tone('sine', 560, 420, 0.04, 0.1 * v, { at: 0.27 + i * 0.5 }); } this.pet(id, 'joy', v * 0.7); return; }
+    const sad = mood === 'sad', love = mood === 'love';
+    switch (id) {
+      // Two gliding notes make a meow, a fluttering low one a purr.
+      case 'cat': if (sad) { t('sawtooth', 760, 470, 0.5, 0.11, 0, 1900); t('sine', 760, 470, 0.5, 0.14); } else { t('sawtooth', 620, 980, 0.13, 0.1, 0, 2300); t('sawtooth', 980, 640, 0.3, 0.12, 0.12, 2000); t('sine', 980, 640, 0.3, 0.14, 0.12); } if (love) for (let i = 0; i < 22; i++) this.hiss('bandpass', 620, 520, 2.5, 0.032, 0.16 * v, { at: 0.5 + i * 0.062, a: 0.006 }); break;
+      case 'dog': if (sad) { t('triangle', 940, 620, 0.42, 0.2); break; } for (const at of love ? [0] : [0, 0.19]) { t('sawtooth', 760, 330, 0.1, 0.24, at, 1700); t('square', 520, 260, 0.08, 0.12, at, 1500); this.hiss('bandpass', 1300, 700, 1, 0.07, 0.22 * v, { at }); } if (love) for (let i = 0; i < 6; i++) this.hiss('bandpass', 1700, 1300, 1.2, 0.08, 0.1 * v, { at: 0.35 + i * 0.19, a: 0.03 }); break;
+      case 'bunny': if (sad) { t('sine', 1250, 900, 0.22, 0.13); break; } [0, 0.11, ...(love ? [0.3, 0.4] : [])].forEach((at, i) => t('sine', 1350 + i * 90, 1800, 0.07, 0.17, at)); break;
+      // Ferrets chuckle: dook, dook, dook.
+      case 'ferret': if (sad) { t('triangle', 820, 520, 0.3, 0.17); break; } for (let i = 0; i < (love ? 7 : 5); i++) t('triangle', 560 + (i % 3) * 70, 860 + (i % 2) * 90, 0.055, 0.22, i * 0.085, 2600); break;
+      case 'parrot': if (sad) { t('sawtooth', 980, 560, 0.34, 0.13, 0, 2600); break; } t('sawtooth', 1150, 1700, 0.09, 0.14, 0, 3400); t('sawtooth', 1700, 900, 0.17, 0.16, 0.08, 3200); this.hiss('bandpass', 2400, 1500, 1.4, 0.18, 0.16 * v, { at: 0.05 }); if (love) [0.34, 0.47, 0.6].forEach((at, i) => t('sine', 1200 + i * 260, 1500 + i * 260, 0.09, 0.13, at)); break;
+      case 'bee': { const n = sad ? 1 : love ? 3 : 2; for (let i = 0; i < n; i++) { t('sawtooth', sad ? 620 : 520 + i * 90, sad ? 430 : 820 + i * 90, 0.24, 0.12, i * 0.2, 1900); t('square', sad ? 610 : 527 + i * 90, sad ? 424 : 812 + i * 90, 0.24, 0.06, i * 0.2, 1700); } break; }
+      case 'hummingbird': if (sad) { t('sine', 2100, 1500, 0.2, 0.1); break; } for (let i = 0; i < (love ? 6 : 4); i++) t('sine', i % 2 ? 2500 : 2050, i % 2 ? 2100 : 2600, 0.05, 0.12, i * 0.075); break;
+    }
+  }
   click(kind: 'yes' | 'no' | 'soft' = 'yes') { if (kind === 'yes') { this.tone('triangle', 620, 930, 0.06, 0.2); this.tone('sine', 1240, 1400, 0.05, 0.07, { at: 0.03 }); } else if (kind === 'no') this.tone('triangle', 520, 340, 0.08, 0.17); else this.tone('sine', 900, 1000, 0.03, 0.09); }
   /** A friend in the stands says or throws something. Soft: whoever plays has to hear the ball. */
   pop() { if (this.c) this.tone('sine', 520, 980, 0.07, 0.11); }

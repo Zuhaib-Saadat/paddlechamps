@@ -7,8 +7,8 @@ import { drawn } from './shape.ts';
 const PARTS = 260, RINGS = 14;
 interface Part { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; grow: number; g: number; drag: number; spin: number; kind: number; flat: boolean; on: boolean }
 
-/** Pictures in the atlas: 0 soft dot, 1 sparkle, 2 cloud, 3 paper, 4 streak, 5 disc, 6 bubble, 7 petal. */
-const atlas = () => drawn(512 * 4, 64 * 4, c => {
+/** Pictures in the atlas: 0 soft dot, 1 sparkle, 2 cloud, 3 paper, 4 streak, 5 disc, 6 bubble, 7 petal, 8 heart. */
+const atlas = () => drawn(576 * 4, 64 * 4, c => {
   c.scale(4, 4); // drawn in cells of 64, four times as fine, because the flashes get large
   const at = (i: number, f: () => void) => { c.save(); c.translate(i * 64 + 32, 32); f(); c.restore(); };
   c.fillStyle = '#fff';
@@ -20,6 +20,7 @@ const atlas = () => drawn(512 * 4, 64 * 4, c => {
   at(5, () => { c.beginPath(); c.arc(0, 0, 20, 0, 7); c.fill(); });
   at(6, () => { const g = c.createRadialGradient(0, 0, 14, 0, 0, 27); g.addColorStop(0, 'rgba(255,255,255,.08)'); g.addColorStop(0.8, 'rgba(255,255,255,.4)'); g.addColorStop(1, '#fff'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 27, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-10, -11, 4.6, 8, 0.8, 0, 7); c.fill(); c.beginPath(); c.arc(11, 12, 3, 0, 7); c.fill(); });
   at(7, () => { c.beginPath(); c.moveTo(0, 28); c.bezierCurveTo(-27, 10, -21, -26, -4, -26); c.lineTo(0, -18); c.lineTo(4, -26); c.bezierCurveTo(21, -26, 27, 10, 0, 28); c.fill(); });
+  at(8, () => { c.beginPath(); c.moveTo(0, 25); c.bezierCurveTo(-34, 2, -24, -27, -8, -23); c.bezierCurveTo(-3, -22, 0, -18, 0, -14); c.bezierCurveTo(0, -18, 3, -22, 8, -23); c.bezierCurveTo(24, -27, 34, 2, 0, 25); c.fill(); });
 });
 
 export class Effects {
@@ -39,7 +40,7 @@ export class Effects {
     geo.setAttribute('info', this.data); // which picture, and how solid
     const mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: atlas() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'attribute vec2 info; varying vec2 u; varying float a; varying vec3 c; void main() { u = vec2((uv.x + info.x) / 8., uv.y); a = info.y; c = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+      vertexShader: 'attribute vec2 info; varying vec2 u; varying float a; varying vec3 c; void main() { u = vec2((uv.x + info.x) / 9., uv.y); a = info.y; c = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
       fragmentShader: 'uniform sampler2D map; varying vec2 u; varying float a; varying vec3 c; void main() { float k = texture2D(map, u).a * a; if (k < .01) discard; gl_FragColor = vec4(c, k);\n#include <colorspace_fragment>\n}',
     });
     this.mesh = new THREE.InstancedMesh(geo, mat, PARTS); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PARTS * 3), 3);
@@ -99,6 +100,8 @@ export class Effects {
       default: this.add({ x, y, z, vx: c * 0.2, vy: s * 0.2, vz: (r() - 0.5) * 0.2, life: 0.3 + 0.2 * u, size: 0.028 + 0.028 * r(), grow: -0.5, drag: 3, spin: 4, kind: 1 }, trail === 'aurora' && u > 0.4 ? '#b8ffe0' : '#ffffff');
     }
   }
+  /** Rises and sways. */
+  heart(x: number, y: number, z: number) { const u = Math.random(); this.add({ x, y, z, vx: (Math.random() - 0.5) * 0.35, vy: 0.5 + 0.35 * u, vz: 0, life: 0.9 + 0.4 * u, size: 0.1 + 0.07 * u, grow: 0.15, g: -0.1, drag: 0.9, kind: 8 }, u > 0.5 ? '#ff4f86' : '#ff8fb3'); }
   whoosh(x: number, y: number, z: number) { for (let i = 0; i < 4; i++) this.add({ x: x + (Math.random() - 0.5) * 0.2, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.2, vz: (Math.random() - 0.5), life: 0.3, size: 0.08, grow: 0.9, drag: 4, kind: 2 }, '#f4f6ff'); }
   dust(x: number, z: number, color: THREE.ColorRepresentation = '#ffffff') { this.add({ x, y: 0.04, z, vx: (Math.random() - 0.5) * 0.5, vy: 0.25, vz: (Math.random() - 0.5) * 0.5, life: 0.32, size: 0.07, grow: 1.2, drag: 5, kind: 2 }, color); }
   confetti(x: number, y: number, z: number, n: number, spread = 1) {

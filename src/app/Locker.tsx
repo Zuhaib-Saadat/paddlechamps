@@ -1,12 +1,13 @@
 // My player: what they wear, their level, and the goals of the day. The player itself stands on the court above, drawn by the game.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { points, type Game } from '../game.ts';
+import { CARE, rests, type Tending } from '../care.ts';
 import { PAY, TIMES, WORTH, planAt, standing, type Answered, type Haul } from '../profile.ts';
 import { ITEMS, PARTS, giftsAt, idOf, lock, nameOf, write, type Lock as Locked, type Part } from '../wardrobe.ts';
 import { Btn, type P } from './App.tsx';
 import * as backup from './backup.ts';
 import { Edit } from './fields.tsx';
-import { Back, Ball, Check, Coin, Lock, Spark, Swap } from './icons.tsx';
+import { Back, Ball, Check, Coin, Lock, Paw, Spark, Swap } from './icons.tsx';
 import { Plate, fit } from './plates.tsx';
 import { useUi } from './store.ts';
 
@@ -45,21 +46,23 @@ const PAGES: readonly [string, readonly Shelf[]][] = [
 ];
 /** These are only colours: a round spot says everything. */
 const DOTS: ReadonlySet<Part> = new Set<Part>(['skin', 'tint', 'top', 'trim', 'legs', 'shoes', 'extra']);
-let lastTab: 'wear' | 'goals' = 'wear', lastPage = 1;
+type Tab = 'wear' | 'pet' | 'goals';
+let lastTab: Tab = 'wear', lastPage = 1;
 
 export function Locker({ game }: P) {
-  useUi(game.ui, u => u.saved); const [tab, go] = useState(lastTab), [page, turn] = useState(lastPage), [tried, attempt] = useState<{ part: Part; id: string } | null>(null), drag = useRef<number | null>(null);
+  useUi(game.ui, u => u.saved); const [tab, go] = useState(lastTab), [page, turn] = useState(lastPage), [tried, attempt] = useState<{ part: Part; id: string } | null>(null), drag = useRef<number | null>(null), still = useRef<number | null>(null), [told, tell] = useState<ReactNode>(null);
   // Somebody in the lobby would like to play.
   const foe = useUi(game.ui, u => (u.club?.foe && (u.club.wants || u.club.foe.ready) ? u.club.foe.name : null)), lobby = useUi(game.ui, u => u.club !== null);
-  const shelves = PAGES[page]![1], what = tab === 'wear' ? shelves[0]![0] : null, news = useMemo(() => fresh(game), [game]);
+  const shelves = PAGES[page]![1], what = tab === 'wear' ? shelves[0]![0] : tab === 'pet' ? 'pet' : null, news = useMemo(() => fresh(game), [game]);
   useEffect(() => { attempt(null); game.undress(what); }, [game, what]);
   const pick = (part: Part, id: string) => { game.tryOn(part, id); attempt(lock(part, id, game.mine) ? { part, id } : null); };
+  const care = (by: Tending) => { const r = game.lookAfter(by); if (r) tell(r.title ? <><b>{r.title}</b> That title is yours now</> : r.level ? <><b>Level {r.level}!</b></> : r.won ? <><b>That was your week!</b> <Coins n={r.coins} plus /> +{r.xp} XP</> : null); };
   return <div className="screen locker">
-    <header><Btn kind="round" label={lobby ? 'Back to the lobby' : 'Back'} onClick={() => game.back()}><Back /></Btn><div className="pick" role="tablist">{([['wear', 'Locker'], ['goals', 'Goals']] as const).map(([v, name]) => <button type="button" role="tab" key={v} aria-pressed={v === tab} aria-selected={v === tab} onClick={() => { game.sound.click('soft'); lastTab = v; go(v); }}>{name}</button>)}</div><Purse game={game} /></header>
-    <div className="stand" data-ui aria-hidden onPointerDown={e => { drag.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (drag.current === null) return; game.spin((e.clientX - drag.current) * 0.012); drag.current = e.clientX; }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />
+    <header><Btn kind="round" label={lobby ? 'Back to the lobby' : 'Back'} onClick={() => game.back()}><Back /></Btn><div className="pick" role="tablist">{([['wear', 'Locker'], ['pet', 'Pet'], ['goals', 'Goals']] as const).map(([v, name]) => <button type="button" role="tab" key={v} aria-pressed={v === tab} aria-selected={v === tab} onClick={() => { game.sound.click('soft'); lastTab = v; tell(null); go(v); }}>{name}{v === 'pet' && !game.pet && tab !== 'pet' && <i className="fresh" />}</button>)}</div><Purse game={game} /></header>
+    <div className="stand" data-ui aria-hidden onPointerDown={e => { drag.current = still.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (drag.current === null) return; if (still.current !== null && Math.abs(e.clientX - still.current) > 8) still.current = null; game.spin((e.clientX - drag.current) * 0.012); drag.current = e.clientX; }} onPointerUp={e => { drag.current = null; if (still.current !== null && game.touch(e)) care('pat'); still.current = null; }} onPointerCancel={() => { drag.current = null; }} />
     <div className="whoami"><Edit id="name" label="Your name" value={game.saved.name} empty="Your name" most={14} done={v => game.rename(v)} /><Plate id={tried?.part === 'plate' ? tried.id : game.plate} /></div>
     {foe && <button type="button" className="ready" onClick={() => game.back()}><b>{foe}</b> is ready to play<Ball /></button>}
-    <section className="shelf">{tab === 'goals' ? <Goals game={game} /> : <>
+    <section className="shelf">{tab === 'goals' ? <Goals game={game} /> : tab === 'pet' ? <Pets game={game} care={care} told={told} /> : <>
       <nav className="pages">{PAGES.map(([name, l], i) => <button type="button" key={name} aria-pressed={i === page} onClick={() => { game.sound.click('soft'); lastPage = i; turn(i); }}>{name}{news.some(n => n.part === l[0]![0]) && <i className="fresh" />}</button>)}</nav>
       <div className="rack" data-scroll key={page}>{shelves.map(([part, name]) => <Row key={part} game={game} part={part} name={name} tried={tried?.part === part ? tried.id : null} pick={pick} news={news.map(n => n.id)} />)}</div>
       <Till game={game} tried={tried} done={() => attempt(null)} /></>}</section>
@@ -76,7 +79,7 @@ function Thing({ game, part, id, base, on, tried, late, fresh, onClick }: P & { 
   const plate = part === 'plate', [url, set] = useState(''), l = lock(part, id, game.mine);
   // One after the other, so that the player above does not stand still.
   useEffect(() => { if (plate) return; let live = true; const t = setTimeout(() => void game.studio().then(() => { if (live) set(game.thing(part, id)); }), 20 + late * 45); return () => { live = false; clearTimeout(t); }; }, [game, part, id, base, late, plate]);
-  return <button type="button" className={`thing ${part} ${l ? 'shut' : ''} ${tried ? 'tried' : ''}`} aria-pressed={on} onClick={onClick}>{plate ? <Plate id={id} /> : <><span className="pic">{url && <img src={url} alt="" draggable={false} />}</span><b>{nameOf(part, id).replace(/ (racket|Ponger|wreath)$/, '')}</b></>}{l ? <Tag l={l} me={game.saved.me} /> : on ? <small className="on"><Check /></small> : fresh ? <small className="new">New</small> : null}</button>;
+  return <button type="button" className={`thing ${part} ${l ? 'shut' : ''} ${tried ? 'tried' : ''}`} aria-pressed={on} onClick={onClick}>{plate ? <Plate id={id} /> : <><span className="pic">{url ? <img src={url} alt="" draggable={false} /> : part === 'pet' && id === 'none' && <Paw />}</span><b>{nameOf(part, id).replace(/ (racket|Ponger|wreath)$/, '')}</b></>}{l ? <Tag l={l} me={game.saved.me} /> : on ? <small className="on"><Check /></small> : fresh ? <small className="new">New</small> : null}</button>;
 }
 const Tag = ({ l, me }: { l: NonNullable<Locked>; me: { coins: number; style: number } }) => ('style' in l ? l.coins ? <small className={`price ${me.coins >= l.coins || me.style >= l.style ? 'rich' : ''}`}><Coin />{points(l.coins)}</small> : <small className={`price ${me.style >= l.style ? 'rich' : ''}`}><Spark />{points(l.style)}</small> : <small><Lock />{'level' in l ? `Level ${l.level}` : 'deed' in l ? `${points(l.n)} of ${points(l.deed.need)}` : 'Tour'}</small>);
 
@@ -91,6 +94,20 @@ function Till({ game, tried, done }: P & { tried: { part: Part; id: string } | n
   }
   else if (l && 'level' in l) is = <p><b>{name}</b> Yours from level {l.level}. You are at level {game.me.level}</p>; else if (l && 'deed' in l) is = <p><b>{name}</b> {l.deed.text}{l.deed.need > 1 && ` (${points(l.n)} so far)`}. Then {l.then ? <>you can buy it for <Style n={l.then} /></> : 'it is yours'}</p>; else if (l) is = <p><b>{l.beat}'s racket</b> Beat {l.beat} on the tour, and it is yours</p>;
   return <div className="till">{is}</div>;
+}
+
+const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** Who stands behind the player, and how they are looked after. */
+function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: ReactNode }) {
+  const c = game.care, now = Date.now(), pet = game.pet, name = pet && nameOf('pet', pet), base = write({ ...game.outfit, pet: 0 }), [, again] = useState(0), waits = (['pat', 'feed'] as const).map(w => rests(c, w, now)).filter(w => w > 0), next = waits.length ? Math.min(...waits) : 0;
+  // Only when it would like something again, not every second: nobody has to watch a clock.
+  useEffect(() => { if (!next) return; const t = setTimeout(() => again(n => n + 1), next + 200); return () => clearTimeout(t); }, [next]);
+  const button = (by: Tending, text: string) => { const left = rests(c, by, now); return <Btn kind="main" disabled={left > 0} onClick={() => care(by)}><b>{text}</b><small>{left > 0 ? `Again at ${clock(now + left)}` : c.n < CARE.paid ? `+${CARE.xp} XP` : 'Just for fun'}</small></Btn>; };
+  return <div className="rack pets" data-scroll>
+    {pet ? <><div className="care">{button('pat', 'Pet')}{button('feed', 'Feed')}</div>{told && <p className="told">{told}</p>}
+      <div className="week"><span><b>{c.met ? 'Done for this week!' : c.goal === 1 ? 'Once a day, 5 days a week' : `${c.goal} times a day, 5 days a week`}</b><small>{c.met ? (c.goal < CARE.most ? `Next week: ${c.goal + 1} times a day` : 'That is as much as anybody can do') : `Today ${Math.min(c.n, c.goal)} of ${c.goal}. Petting and feeding both count`}</small></span><i className="paws" aria-label={`${c.days} of ${CARE.days} days`}>{Array.from({ length: CARE.days }, (_, i) => <span key={i} className={i < c.days ? 'on' : ''}><Paw /></span>)}</i><span className="pays"><small>{CARE.week.xp} XP</small><Coins n={CARE.week.coins * c.goal} /></span></div></> : <p className="told">Pick somebody to cheer for you. They come along to every match.</p>}
+    <h4>{name ? `Your ${name.toLowerCase()}, or somebody else` : 'Who should it be?'}</h4><div className="things" role="group" aria-label="Pet">{[...PARTS.pet.slice(1), 'none' as const].map((id, i) => <Thing key={id} game={game} part="pet" id={id} base={base} on={id === (pet ?? 'none')} tried={false} late={i} fresh={false} onClick={() => game.tryOn('pet', id)} />)}</div>
+  </div>;
 }
 
 const PAYS: readonly [string, number, number?, number?][] = [['Ball that lands', PAY.land], ['Point won, opponent beaten', PAY.point, PAY.beat], ['Match won', PAY.won, PAY.win], ['New level', 0, PAY.level], ['Style shot that lands', PAY.flair]];

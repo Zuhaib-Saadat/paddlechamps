@@ -85,7 +85,8 @@ export class Controls {
     this.onLayout();
   };
   /** From page coordinates to the player's view of the picture. */
-  private at(e: PointerEvent) { const w = innerWidth, h = innerHeight; return this.turned === 90 ? { x: e.clientY, y: w - e.clientX } : this.turned === 270 ? { x: h - e.clientY, y: e.clientX } : { x: e.clientX, y: e.clientY }; }
+  /** Where a touch is on the picture, however the page is turned. */
+  at(e: { clientX: number; clientY: number }) { const w = innerWidth, h = innerHeight; return this.turned === 90 ? { x: e.clientY, y: w - e.clientX } : this.turned === 270 ? { x: h - e.clientY, y: e.clientX } : { x: e.clientX, y: e.clientY }; }
 
   // ---- thumbs ------------------------------------------------------------------------------------------------------
 

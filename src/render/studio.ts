@@ -4,6 +4,7 @@ import { Effects } from './effects.ts';
 import { bat } from './bat.ts';
 import type { Mood } from './face.ts';
 import type { Look } from './looks.ts';
+import { Pet, type PetId } from './pets.ts';
 import { Ponger, type Act, type Scene } from './ponger.ts';
 import { Shadow } from './shadow.ts';
 
@@ -40,6 +41,11 @@ export class Studio {
     else if (o.body) { const up = o.act === 'trick'; this.cam.fov = up ? 31 : 28; this.cam.position.set(0, y * 1.1, 5); this.cam.lookAt(0, y * (up ? 1.2 : 0.92), 0); } else { this.cam.fov = o.act ? 36 : 32; this.cam.position.set(0, y * 1.2, 3.4); this.cam.lookAt(0, y * (o.act ? 1.28 : 1.13), 0); } this.cam.updateProjectionMatrix();
     const px = this.shoot(); p.root.rotation.set(0, Math.PI + 0.1, 0); p.root.position.x = 0; p.play('none', 0); this.later();
     return cut(px, o);
+  }
+  /** An animal, a little from the side. */
+  pet(id: PetId): string {
+    const p = new Pet(id), who = this.who?.p.root, high = p.high + (p.flies ? 0.1 : 0.04); if (who) who.visible = false; for (let i = 0; i < 30; i++) p.update(1 / 30, 0, 0, Math.PI - 0.42, { x: 0.6, y: 0.6, z: 3 }); const up = p.flies ? p.mesh.position.y : 0; this.scene.add(p.root); this.scene.environment = this.env();
+    this.cam.fov = Math.max(high, 0.62) * 13.4; this.cam.position.set(0, up + high * 0.5 + 0.9, 4.6); this.cam.lookAt(0, up + high * 0.48, 0); this.cam.updateProjectionMatrix(); const px = this.shoot(); this.scene.remove(p.root); p.dispose(); if (who) who.visible = true; return cut(px, { mood: 'calm', body: true, swing: true });
   }
   /** A racket on its own, a little from the side, so that one sees what stands out from it. */
   racket(r: Look['racket']): string {

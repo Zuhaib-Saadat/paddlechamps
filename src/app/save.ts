@@ -1,6 +1,7 @@
 // What the phone remembers: settings, progress on the tour, and how late this player's swipes arrive.
 import { EMOTES, PINS } from '../emotes.ts';
 import { flat, headStart, newMe, readMe, type Me } from '../profile.ts';
+import { newCare, readCare, type Care } from '../care.ts';
 import { PLAIN, put, read, write } from '../wardrobe.ts';
 export interface Settings {
   tilt: 'low' | 'mid' | 'high';
@@ -37,9 +38,11 @@ export interface Saved {
   me: Me;
   /** What this player wears, as the code of wardrobe.ts. `racket` says the same about the racket to older games. */
   outfit: string;
+  /** When the pet was looked after, and the goal for the week. */
+  care: Care;
 }
 export const KEY = 'pongerchamps';
-const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }, learned: false, lag: 0.055, racket: 'hero', pins: [...PINS], name: '', me: newMe(), outfit: write(PLAIN) });
+const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }, learned: false, lag: 0.055, racket: 'hero', pins: [...PINS], name: '', me: newMe(), outfit: write(PLAIN), care: newCare() });
 
 /** The level and the locker once more. A tab with a game from before there was a locker may still be open somewhere, and it drops what it does not know. */
 const SPARE = `${KEY}.me`;
@@ -66,7 +69,7 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
     const code = o.outfit ?? two.outfit, outfit = typeof code === 'string' ? read(code).outfit : put(PLAIN, 'racket', racket), me = readMe(o.me, o.points ?? two.points, o.life ?? two.life) ?? readMe(two.me, two.points, two.life) ?? headStart({ learned, played, stars: Object.values(stars).reduce((a, b) => a + b, 0) });
     // The longest streak is older than the title for it.
     const row = Math.max(0, ...Object.values(runs).map(r => r.streak)); if (row > (me.life.row ?? 0)) me.life.row = row;
-    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played, seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned, lag: num(o.lag, base.lag, -0.04, 0.14), racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '', me, outfit: write(outfit) };
+    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played, seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned, lag: num(o.lag, base.lag, -0.04, 0.14), racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '', me, outfit: write(outfit), care: readCare(o.care) };
   } catch { return base; }
 }
 

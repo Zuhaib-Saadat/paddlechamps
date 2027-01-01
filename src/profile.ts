@@ -92,6 +92,8 @@ export const swapsAt = (level: number) => (level >= 20 ? 2 : 1);
 /** Days since 1970, or null if it is no date. */
 const number = (date: string): number | null => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(date); return m ? Math.floor(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!) / 864e5) : null; };
 /** The day it is here, in words that can be compared. */
+/** The Monday of the week that this day is in. */
+export const monday = (date: string): string => { const n = number(date); if (n === null) return ''; const d = new Date((n - (n + 3) % 7) * 864e5); return d.toISOString().slice(0, 10); };
 export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** The same for everybody on this day, in an order that looks like none. */
 const mixed = (date: string, id: string) => { let h = 2166136261; for (const c of date + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
@@ -113,7 +115,7 @@ export function goalsOf(date: string, level: number, last: readonly string[] = [
 export interface Day { date: string; goals: string[]; done: string[]; /** So many of them have been exchanged for others. */ swapped: number; /** All of them were reached, and that was paid for. */ all: boolean; n: Partial<Record<Count, number>> }
 export interface Me { xp: number; coins: number; style: number; /** What was bought in the locker. */ own: string[]; day: Day; /** Up to which level the player has seen what it brought. */ seen: number; /** Everything that is counted for ever, for the titles. */ life: Partial<Record<Life, number>> }
 /** What is counted for ever. hard: style shots against a serve, a fast ball or a smash. five: those worth 5. row: the most returns in a row. sweep: matches won without losing a point. Only add at the end. */
-export const LIFE = ['style', 'turnaround', 'snake', 'jump', 'smash', 'perfect', 'hard', 'five', 'row', 'sweep'] as const;
+export const LIFE = ['style', 'turnaround', 'snake', 'jump', 'smash', 'perfect', 'hard', 'five', 'row', 'sweep', 'care'] as const;
 export type Life = (typeof LIFE)[number];
 const blank = (): Day => ({ date: '', goals: [], done: [], swapped: 0, all: false, n: {} });
 export const newMe = (): Me => ({ xp: 0, coins: 0, style: 0, own: [], day: blank(), seen: 1, life: {} });
@@ -212,6 +214,9 @@ export class Profile {
     for (const id of d.goals) { const g = byId.get(id)!; if (g.of !== k || d.n[k]! < g.need || d.done.includes(id)) continue; d.done.push(id); this.met.push(g); this.pay(PAY[g.tier].coins); let all = 0; if (!d.all && d.goals.every(x => d.done.includes(x))) { d.all = true; this.pay(all = planAt(this.level).all); } this.out.push({ type: 'goal', goal: g, all }); this.gain(PAY[g.tier].xp); }
   }
   private gain(xp: number) { const a = this.level; this.me.xp += xp; this.got += xp; for (let n = a + 1, b = this.level; n <= b; n++) { this.pay(PAY.level); this.out.push({ type: 'level', n }); } }
+
+  /** Somebody has looked after their pet. won: a whole week of it is done, top: at the most there is. */
+  tend(xp: number, coins: number, top: boolean): Gain[] { this.out = []; this.pay(coins); this.gain(xp); if (top) this.ever('care'); return this.out; }
 
   /** Buys something with coins or with style points, if there is enough of them. */
   buy(id: string, price: number, by: 'coins' | 'style'): boolean { if (this.me.own.includes(id) || !(price > 0) || this.me[by] < price) return false; this.me[by] -= price; this.me.own.push(id); return true; }

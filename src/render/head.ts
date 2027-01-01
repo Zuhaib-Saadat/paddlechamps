@@ -23,7 +23,7 @@ export function buildHead(k: Look): G[] {
 function hair(k: Look): G[] {
   const c = k.hair.color, R = HEAD_R, out: G[] = [], e = k.extras, covered = e.beanie || e.hardhat || e.aviator || e.cap || e.bucket || e.cowboy || e.beret || e.chef, tie = e.wristband ?? '#ffffff', up = e.headband || e.visor ? 0.24 : 0; // locks lie above a band, not in it
   const dark = (g: G) => tint(g, (_x, y, z) => 0.82 + 0.18 * Math.min(1, Math.max(0, (y + 0.12) / 0.25)) - 0.05 * Math.max(0, z));
-  const puff = (at: V3, r: number, s: V3 = [1, 1, 1], turn: V3 = [0, 0, 0]) => out.push(paint(ball(r, 16, 12), c, at, s, turn)), curl = (at: V3, r: number) => out.push(paint(ball(r, 13, 9), c, at)); // there are many of these
+  const puff = (at: V3, r: number, s: V3 = [1, 1, 1], turn: V3 = [0, 0, 0]) => out.push(paint(ball(r, 16, 12), c, at, s, turn)), curl = (at: V3, r: number) => out.push(paint(ball(r, 12, 7), c, at)); // there are many of these
   switch (k.hair.style) {
     case 'none': return out;
     case 'ring': // only a wreath of hair is left
@@ -53,7 +53,7 @@ function hair(k: Look): G[] {
     case 'curly': for (let i = 0; i < 26; i++) { const a = i * 2.39996, u = 1.5 - i * 0.058, p = on(a, u, R + 0.03); if (p[2] < -0.16 && p[1] < 0.13) continue; curl(p, 0.072); } break;
     case 'pony': puff(on(-0.4, 0.78, R), 0.075, [1.3, 0.6, 1]); puff(on(0.05, 0.84, R), 0.085, [1.4, 0.6, 1]); puff(on(0.5, 0.76, R), 0.07, [1.2, 0.6, 1]); break;
     case 'pigtails': case 'braids': for (const s of [-1, 1]) { puff(on(s * 0.3, 0.8, R + 0.002), 0.088, [1.25, 0.66, 1], [-0.25, 0, -s * 0.3]); puff(on(s * 0.74, 0.86, R - 0.004), 0.07, [1.1, 0.7, 1]); } break;
-    case 'fringe': for (let i = -4; i <= 4; i++) puff(on(i * 0.2, 0.52, R + 0.012), 0.058, [0.92, 1.35, 0.62], [-0.45, -i * 0.2, 0]); break;
+    case 'fringe': for (let i = -4; i <= 4; i++) out.push(paint(ball(0.058, 11, 8), c, on(i * 0.2, 0.52, R + 0.012), [0.92, 1.35, 0.62], [-0.45, -i * 0.2, 0])); break;
     case 'mohawk': for (let i = 0; i < 8; i++) { const a = -0.42 + i * 0.4, y = Math.cos(a - 0.35) * (R + 0.035), z = Math.sin(a - 0.35) * (R + 0.035); out.push(paint(ball(0.072, 12, 9), c, [0, y, z], [0.52, 1.25 - Math.abs(i - 2.5) * 0.06, 0.98], [a - 0.35, 0, 0])); } break;
     case 'wavy': puff(on(-0.62, 0.62 + up, R + 0.01), 0.092, [1, 1, 0.85]); puff(on(-0.22, 0.78 + up, R + 0.018), 0.1, [1.2, 0.78, 0.85], [0, 0, 0.3]); puff(on(0.3, 0.72 + up, R + 0.012), 0.1, [1.25, 0.85, 0.85], [0, 0, -0.35]); puff(on(0.68, 0.56 + up, R + 0.006), 0.082, [0.95, 1.05, 0.85]); break;
     case 'bob': case 'long': puff(on(-0.5, 0.66 + up, R + 0.006), 0.085, [1, 0.95, 0.8]); puff(on(-0.1, 0.74 + up, R + 0.012), 0.095, [1.2, 0.75, 0.8]); puff(on(0.35, 0.7 + up, R + 0.006), 0.095, [1.1, 0.85, 0.8]); break;
@@ -65,8 +65,8 @@ function hair(k: Look): G[] {
     const len = k.hair.style === 'long' ? 0.26 : 0.13;
     for (let i = -5; i <= 5; i++) { const a = Math.PI + i * 0.34; const p = on(a, -0.25, R + 0.004); out.push(paint(pill(0.082, len, 10), c, [p[0], p[1] - len * 0.33, p[2]], [1, 1, 0.9])); }
   }
-  if (k.hair.style === 'fringe') for (let i = -5; i <= 5; i++) { const a = Math.PI + i * 0.35, p = on(a, -0.22, R + 0.006); out.push(paint(pill(0.076, 0.17, 10), c, [p[0], p[1] - 0.05, p[2]], [1, 1, 0.82])); }
-  if (k.hair.style === 'wavy') for (let i = -4; i <= 4; i++) { const a = Math.PI + i * 0.4, p = on(a, -0.2, R + 0.01); for (let j = 0; j < 4; j++) { const o = Math.sin(j * 2.1 + i) * 0.02; out.push(paint(ball(0.086 - j * 0.009, 11, 8), c, [p[0] * (1 + j * 0.05) + o, p[1] + 0.02 - j * 0.076, p[2] * (1 + j * 0.03)])); } }
+  if (k.hair.style === 'fringe') for (let i = -5; i <= 5; i++) { const a = Math.PI + i * 0.35, p = on(a, -0.22, R + 0.006); out.push(paint(new THREE.CapsuleGeometry(0.076, 0.17, 4, 9), c, [p[0], p[1] - 0.05, p[2]], [1, 1, 0.82])); }
+  if (k.hair.style === 'wavy') for (let i = -4; i <= 4; i++) { const a = Math.PI + i * 0.4, p = on(a, -0.2, R + 0.01); for (let j = 0; j < 4; j++) { const o = Math.sin(j * 2.1 + i) * 0.02; out.push(paint(ball(0.086 - j * 0.009, 8, 6), c, [p[0] * (1 + j * 0.05) + o, p[1] + 0.02 - j * 0.076, p[2] * (1 + j * 0.03)])); } }
   if (k.hair.style === 'pigtails') for (const s of [-1, 1]) out.push(paint(ball(0.04, 12, 9), tie, [s * 0.262, 0.085, 0.105]), paint(ball(0.07, 13, 10), c, [s * 0.322, 0.035, 0.12], [0.95, 1.1, 0.95]), paint(pill(0.066, 0.09, 11), c, [s * 0.348, -0.06, 0.125], [1, 1, 0.95], [0, 0, s * 0.16]), paint(cone(0.054, 0.15, 11), c, [s * 0.36, -0.165, 0.125], [1, 1, 0.95], [Math.PI, 0, s * 0.16]));
   if (k.hair.style === 'braids') for (const s of [-1, 1]) { for (let j = 0; j < 5; j++) out.push(paint(ball(0.052 - j * 0.004, 11, 8), c, [s * (0.238 + Math.sin(j * 0.9) * 0.012), -0.1 - j * 0.062, 0.1 + j * 0.006], [1.05, 0.9, 0.95], [0, 0, (j % 2 ? 1 : -1) * 0.5])); out.push(paint(ball(0.026, 10, 8), tie, [s * 0.236, -0.398, 0.128]), paint(cone(0.03, 0.06, 10), c, [s * 0.236, -0.44, 0.128], 1, [Math.PI, 0, 0])); }
   return out.map(dark);

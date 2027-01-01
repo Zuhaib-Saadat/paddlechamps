@@ -10,6 +10,7 @@ import { BallView, SPIN, spinColor } from './ballview.ts';
 import { Cue, ESS, type CueState } from './cue.ts';
 import { Effects } from './effects.ts';
 import type { Look, Trail } from './looks.ts';
+import { Pet, type PetId } from './pets.ts';
 import { Ponger, type Scene } from './ponger.ts';
 import type { Shadow } from './shadow.ts';
 import { Stage } from './stage.ts';
@@ -81,13 +82,35 @@ export class World {
   }
   /** The same for an opponent. */
   meet(look: Look): boolean { if (this.stock.has(look)) return false; this.stock.set(look, new Ponger(look)); return true; }
-  setPlayer(side: Side, look: Look, hand: 1 | -1 = 1) {
+  /** pet: who stands behind them. */
+  setPlayer(side: Side, look: Look, hand: 1 | -1 = 1, pet: PetId | null = null) {
+    this.setPet(side, pet);
     const old = this.cast[side]; if (old) { old.root.removeFromParent(); if (this.stock.get(old.look) !== old) old.dispose(); }
     let p = hand === 1 ? this.stock.get(look) : undefined; if (p && this.cast[side ? 0 : 1] === p) p = undefined;
     // Opponents stay once they are built. Friends too, as long as there are not too many of them.
     if (p) p.reset(); else { p = new Ponger(look, hand); if (side === 1 && hand === 1 && !this.stock.has(look) && this.stock.size < 12) this.stock.set(look, p); }
     this.cast[side] = p; this.seats[side].add(p.root); p.turned = side === 0 ? this.around : 0;
   }
+  readonly pets: [Pet | null, Pet | null] = [null, null]; private zoo = new Map<string, Pet>();
+  private setPet(side: Side, id: PetId | null) {
+    const old = this.pets[side]; if ((old?.id ?? null) === id) return; if (old) { old.root.visible = false; old.forget(); } if (!id) { this.pets[side] = null; return; }
+    let p = this.zoo.get(side + id); if (!p) { p = new Pet(id); this.zoo.set(side + id, p); this.seats[side].add(p.root); } p.root.visible = true; this.pets[side] = p;
+  }
+  /** In the locker: the pet steps forward, to be looked after. */
+  tending = false;
+  /** Behind its player, on the side of the free hand, and out of the way. When the camera looks at the player it comes nearer. */
+  private heel(pet: Pet, who: Ponger, s: Scene, d: number) {
+    const near = clamp(this.stage.shot.k), free = -who.hand;
+    if (this.alone) { // the player looks at us, and so does the pet
+      const t = this.tending, eats = t && pet.acting === 'eat'; pet.update(d, s.x - free * (t ? 0.46 : 0.62), s.z + (t ? 0.4 : 0.12), Math.PI + (eats ? free * 1.05 : t ? free * 0.25 : 0), { x: s.x, y: 1.1, z: s.z + 3.4 });
+      if (pet.acting === 'love' && (this.hearts -= d) < 0) { this.hearts = 0.16; this.fx.heart(pet.x + (Math.random() - 0.5) * 0.3, pet.high + (pet.flies ? 0.62 : 0), pet.z + 0.1); } return;
+    }
+    const x = clamp(s.x + free * lerp(1, 0.56, near), -1.4, 1.4), tight = Math.abs(x - s.x) < lerp(0.75, 0.4, near); pet.update(d, x, s.z + (tight ? 0.95 : lerp(pet.flies ? 0.5 : 0.32, -0.12, near)), 0, s.ball);
+  }
+  private hearts = 0;
+  /** Where the pet is on the screen. */
+  petAt(side: Side) { const p = this.pets[side], f = facing(side); return p && this.stage.screen(p.x * f, p.high * 0.6 + (p.flies ? 0.62 : 0), p.z * f); }
+  petPicture(id: PetId): string { const key = 'pet ' + id; let u = this.made.get(key); if (!u) this.made.set(key, u = this.atelier().pet(id)); return u; }
   /** Endless rally: somebody was beaten. The place folds up, and with the match's `enter` the next place and opponent are there. */
   next(place: PlaceId, look: Look, now: number) { this.turn = { place, look, at: now }; }
   /** Table and ball dress in the colour of the multiplier. */
@@ -122,12 +145,13 @@ export class World {
         if (e.grade === 'perfect') this.cast[e.side]?.feel(e.side === this.you ? 'happy' : 'smug', 0.7);
         if (e.stretch > 0.65) this.cast[e.side]?.feel('effort', 0.5);
         ball.fancy = style ? (clean ? 1 : 0.5) : 0; if (style && clean) { fx.ring(e.x, e.y, e.z, 0.62, 0.34, SPIN.side, { dir: DIR, thick: 0.22, power: 0.85 }); fx.sparks(e.x, e.y, e.z, 12, 2.6, '#e2c2ff', 1); stage.bump(0.2); this.cheer(0.4); this.cast[e.side]?.feel('smug', 1.2); }
+        if (clean && (style || smashes(e.shot))) this.pets[e.side]?.play('hop', 0.85);
         if (e.rally > 6 && e.rally % 4 === 0) this.cheer(0.2 + 0.02 * e.rally);
         break;
       }
       case 'whiff': { const p = m.players[e.side], f = facing(e.side); fx.whoosh((p.x + 0.3) * f, 1, (p.z - 0.4) * f); this.cast[e.side]?.feel('shock', 0.8); if (e.side === this.you) this.cue.flash('miss'); break; }
       case 'bonk': {
-        const l = this.cast[e.side], w = this.cast[other(e.side)]; l?.play('bonk', 1.75); l?.feel('sad', 2.4); w?.play('laugh', 1.7); w?.feel('happy', 1.8); ball.cut(); ball.burn(0); ball.fancy = this.hot = 0; stage.bump(0.4);
+        const l = this.cast[e.side], w = this.cast[other(e.side)]; this.pets[e.side]?.play('sad', 1.9); this.pets[other(e.side)]?.play('joy', 1.5); l?.play('bonk', 1.75); l?.feel('sad', 2.4); w?.play('laugh', 1.7); w?.feel('happy', 1.8); ball.cut(); ball.burn(0); ball.fancy = this.hot = 0; stage.bump(0.4);
         fx.ring(e.x, e.y, e.z, 0.5, 0.26, '#fff4c2', { thick: 0.24, power: 0.9 }); fx.sparks(e.x, e.y, e.z, 12, 2.3, '#ffe14d', 1); fx.sparks(e.x, e.y, e.z, 6, 1.4, '#ffffff'); this.cheer(0.5); break;
       }
       case 'bounce': fx.bounce(e.x, e.z, e.speed, this.hot > 0.5 ? SPIN.smash : C); ball.bounce(e.speed); break;
@@ -141,17 +165,17 @@ export class World {
       }
       case 'point': {
         if (m.phase === 'relay') {
-          this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.cheer(0.9); if (smashes(e.by)) stage.bump(0.6);
+          this.pets[0]?.play('joy', 1.35); this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.cheer(0.9); if (smashes(e.by)) stage.bump(0.6);
           const s = this.scenes[1]; fx.sparks(-s.x, 1.35, -s.z, 14, 2.4, '#ffe14d', 1); fx.confetti(-s.x, 1.1, -s.z, 26, 0.8); break;
         }
         if (e.why === 'bonk') { this.arena.score(e.score[0], e.score[1]); break; } // they have enough to do already
-        const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || smashes(e.by);
+        this.pets[e.winner]?.play('joy', 1.5); this.pets[other(e.winner)]?.play('sad', 1.7); const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || smashes(e.by);
         // Whoever already dances goes on: online the ball can be dead for a moment before the other phone says so.
         if (!w?.busy) this.joy(e.winner, big || w?.look.dance ? 1.7 : 1.3, big); w?.feel('happy', 1.7); if (!l?.busy) l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
         this.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
       }
       case 'over': {
-        this.joy(e.winner, 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.cheer(1);
+        this.pets[e.winner]?.play('joy', 99); this.pets[other(e.winner)]?.play('sad', 99); this.joy(e.winner, 99); this.cast[other(e.winner)]?.play('sulk', 99); this.cast[other(e.winner)]?.feel('sad', 99); this.cheer(1);
         if (e.winner === this.you) this.confetti(); break;
       }
     }
@@ -174,7 +198,9 @@ export class World {
       if (side === 0) this.fitting?.step(d, s, who.hand); else who.root.visible = !this.alone;
       who.view.z = side ? 0.56 : -0.56; who.size = lerp(SMALL, 1, this.stage.shot.k);
       who.headSize = side === 0 && this.you === 0 ? lerp(0.85, 1, this.stage.shot.k) : 1;
+      const pet = this.pets[side]; if (side === 0 && this.alone && this.tending && pet) { const a = this.around, x = pet.x - s.x, z = pet.z - s.z; s.ball = { x: s.x + Math.cos(a) * x - Math.sin(a) * z, y: pet.flies ? 1 : 0.45, z: s.z + Math.sin(a) * x + Math.cos(a) * z }; }
       who.update(d, s);
+      if (pet) { pet.root.visible = side === 0 || !this.alone; this.heel(pet, who, s, d); }
       this.shed(who, side, q, d);
       if (who.legs.landed) { who.legs.landed = false; for (let i = 0; i < 5; i++) this.fx.dust((s.x + who.legs.dx * (0.15 + i * 0.09)) * q, (s.z + who.legs.dz * (0.15 + i * 0.09)) * q, this.arena.dust); }
       if (who.legs.stepped) { who.legs.stepped = false; if (Math.hypot(p.vx, p.vz) > 1.5) this.fx.dust(s.x * q, (s.z + 0.05) * q, this.arena.dust); }

@@ -13,6 +13,7 @@ import { Flourish } from './app/flourish.ts';
 import { Twice } from './app/twice.ts';
 import { Idle } from './app/idle.ts';
 import { Ink } from './app/ink.ts';
+import { tend, turnOver, type Tending } from './care.ts';
 import { Club, MEET, STRANGERS, codeFrom } from './app/club.ts';
 import { NONE, PRETEND, worth, type Ads } from './app/ads.ts';
 import { Journal, type Entry } from './app/journal.ts';
@@ -24,6 +25,7 @@ import { Controls, goFullscreen, stayAwake } from './input/controls.ts';
 import type { ThumbEvent } from './input/gesture.ts';
 import { SPIN } from './render/ballview.ts';
 import type { Dance, Look } from './render/looks.ts';
+import type { PetId } from './render/pets.ts';
 import { PLACES, type PlaceId } from './render/places.ts';
 import { Shadow } from './render/shadow.ts';
 import { shirt } from './render/stand.ts';
@@ -63,12 +65,15 @@ const PRAISE: Record<number, string> = { 5: 'Nice!', 10: 'Great!', 20: 'Superb!'
 const EXTRAS: Record<Extra, string> = { corner: 'Corner!', smash: 'Smash!', power: 'Power!', turnaround: 'Around the world!', snake: 'Snake!', jump: 'Jump smash!' };
 export const points = (n: number) => n.toLocaleString('en-US');
 /** What the camera goes for in the locker: the middle of it, how high it is and how wide, in metres. Without an entry it is the whole player. */
-const NEAR: Partial<Record<Part, readonly [number, number, number]>> = { head: [1.12, 0.95, 0.95], face: [1.05, 0.82, 0.9], hair: [1.08, 0.95, 0.95], neck: [0.92, 1.05, 1], shirt: [0.78, 1.18, 1], bottom: [0.46, 1.1, 1], feet: [0.3, 0.85, 0.95], racket: [0.86, 1.2, 1.25], dance: [0.86, 2.2, 1.6] };
+const NEAR: Partial<Record<Part, readonly [number, number, number]>> = { head: [1.12, 0.95, 0.95], face: [1.05, 0.82, 0.9], hair: [1.08, 0.95, 0.95], neck: [0.92, 1.05, 1], shirt: [0.78, 1.18, 1], bottom: [0.46, 1.1, 1], feet: [0.3, 0.85, 0.95], racket: [0.86, 1.2, 1.25], pet: [0.45, 1.5, 1.75], dance: [0.86, 2.2, 1.6] };
 /** How something from the locker is shown there. */
 /** What is worn on the back is looked at from there. */
 const BEHIND: ReadonlySet<string> = new Set(['cape', 'backpack', 'wings']);
 const SHOWN: Partial<Record<Part, Pose>> = { trail: { mood: 'happy', swing: true }, shirt: { mood: 'calm', chest: true }, neck: { mood: 'calm', chest: true }, face: { mood: 'happy' }, head: { mood: 'happy' }, hair: { mood: 'happy' }, eyes: { mood: 'calm' }, body: { mood: 'happy', body: true }, bottom: { mood: 'calm', body: true, low: 'legs' }, feet: { mood: 'calm', body: true, low: 'feet' } };
 const LAST_WORDS = { missed: ['Missed!', 'The ring tells you when.'], out: ['Out!', ''], net: ['Net!', ''], short: ['Too short!', ''], bonk: ['Bonk!', 'Finish it as the ring closes'], winner: ['', ''], ace: ['Ace', ''] } as const;
+
+/** The pet in an outfit. */
+const petOf = (o: Outfit): PetId | null => { const id = idOf(o, 'pet'); return id === 'none' ? null : (id as PetId); };
 
 export class Game {
   readonly ui = new Store<Ui>(UI);
@@ -175,7 +180,7 @@ export class Game {
   /** Another tab of the game has saved something. It counts in this one as well, or this one would overwrite it with what it still remembers. */
   private sync() {
     if (this.unsaved || !elsewhere()) return; Object.assign(this.saved, load()); this.me.me = this.saved.me; this.apply(); this.changed = true;
-    if (this.ui.get().screen === 'locker') this.world.setPlayer(0, this.hero(), this.hand); else this.dressed(); this.ui.set({ saved: this.ui.get().saved + 1 });
+    if (this.ui.get().screen === 'locker') this.world.setPlayer(0, this.hero(), this.hand, this.pet); else this.dressed(); this.ui.set({ saved: this.ui.get().saved + 1 });
   }
   /** The phone's back key leads out of a match, a page or a panel, not out of the game. One step in the history is enough for all of them. */
   private deeper() { if (history.state !== 'in') history.pushState('in', ''); }
@@ -195,11 +200,13 @@ export class Game {
   get plate() { return idOf(this.outfit, 'plate'); }
   get outfit(): Outfit { return read(this.saved.outfit).outfit; }
   hero(): Look { return look(this.outfit); }
+  /** Who stands behind this player. */
+  get pet(): PetId | null { return petOf(this.outfit); }
   /** My outfit with something else on. */
   private with(part: Part, id: string): Outfit { return part === 'body' ? become(this.outfit, id === 'girl' ? 'girl' : 'boy') : put(this.outfit, part, id); }
   /** Puts something on for good. */
   wear(part: Part, id: string) {
-    const o = this.with(part, id), r = idOf(o, 'racket'); this.saved.outfit = write(o); this.saved.racket = RIVALS.some(x => x.id === r) ? r : 'hero'; this.save(); this.world.setPlayer(0, this.hero(), this.hand); this.changed = true;
+    const o = this.with(part, id), r = idOf(o, 'racket'); this.saved.outfit = write(o); this.saved.racket = RIVALS.some(x => x.id === r) ? r : 'hero'; this.save(); this.world.setPlayer(0, this.hero(), this.hand, this.pet); this.changed = true;
     if (this.ui.get().screen !== 'locker') this.dressed();
   }
   private changed = false;
@@ -236,7 +243,7 @@ export class Game {
 
   /** Meets the opponent: who they are and what to watch for. */
   versus(r: Rival) {
-    this.clear(); this.sound.click(); this.rival = r; this.world.setArena(r.arena); this.sound.arena(r.arena); this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look);
+    this.clear(); this.sound.click(); this.rival = r; this.world.setArena(r.arena); this.sound.arena(r.arena); this.world.setPlayer(0, this.hero(), this.hand, this.pet); this.world.setPlayer(1, r.look);
     this.match = new Match({ first: 1 }); this.brains = []; this.still = true; this.world.you = this.sound.you = 0; this.world.cast[1]!.play('wave', 2.4); this.world.cast[1]!.feel('happy', 2.6); this.cut = true; this.controls.playing = false;
     this.ui.set({ screen: 'versus', mode: 'match', rival: r, panel: null, banner: null, call: null, result: null, lesson: null, hint: null, quick: null, tray: false, quips: [null, null] });
   }
@@ -260,7 +267,7 @@ export class Game {
     this.stats = { perfect: 0, hits: 0, longest: 0, smashes: 0, fastest: 0, off: [] }; this.hinted = this.nudged = 0; this.lesson = null; this.world.spot(null); this.world.teach = false; this.spotX = 0; this.cut = false; this.me.begin(); this.news.length = this.titles.length = 0;
     this.run = null; this.stop1 = null; if (mode === 'rally') { this.road = new Road(this.seed++, this.saved.played === 0); this.stop1 = this.road.stop(1); this.runLevel = s.level; this.run = new Run(this.record?.score ?? 0); this.boss = new Director(this.journal.past(s.level, this.record), this.run.goal, this.seed++); this.notes = { from: Date.now() / 1000, push: [], falls: [], second: 'none', lost: [] }; help.ease *= this.boss.ease(1); }
     const r = mode === 'match' ? this.rival : this.stop1?.rival ?? findRival('gramps'); this.rival = r;
-    if (mode !== 'match') { if (this.stop1) { this.world.go(this.stop1.place); this.sound.arena(PLACES[this.stop1.place].arena); this.ahead(3); this.ahead(2); } else { this.world.setArena(r.arena); this.sound.arena(r.arena); } this.world.setPlayer(0, this.hero(), this.hand); this.world.setPlayer(1, r.look); this.cut = true; }
+    if (mode !== 'match') { if (this.stop1) { this.world.go(this.stop1.place); this.sound.arena(PLACES[this.stop1.place].arena); this.ahead(3); this.ahead(2); } else { this.world.setArena(r.arena); this.sound.arena(r.arena); } this.world.setPlayer(0, this.hero(), this.hand, this.pet); this.world.setPlayer(1, r.look); this.cut = true; }
     this.match = new Match({ help: [help, {}], hands: [this.hand, 1], ...(mode === 'match' ? { first } : mode === 'rally' ? { relay: true, server: 1 as Side } : { endless: true, server: 1 as Side }) });
     this.world.wear(1);
     if (mode === 'match') this.brains = [new Brain(this.match, 1, suited(r.style, s.level), this.seed++)];
@@ -331,16 +338,16 @@ export class Game {
   /** My player, on the court behind the table. A lobby stays open meanwhile. */
   locker() {
     this.sound.click(); this.sound.start(); this.deeper(); this.keepAll(); this.clear(); this.bank(); this.match = new Match({ first: 1 }); this.brains = []; this.lesson = null; this.run = null; this.still = true; this.controls.playing = false; this.world.stage.room(false); this.world.wear(1); this.world.spot(null); this.world.you = this.sound.you = null;
-    this.world.setPlayer(0, this.hero(), this.hand); this.world.cast[0]!.play('wave', 1.8); this.world.cast[0]!.feel('happy', 2.2); this.world.playerSpin(Math.PI); this.backwards = false; this.world.alone = true; this.cut = true; this.ui.set({ screen: 'locker', mode: 'demo', panel: null, banner: null, call: null, hint: null, result: null });
+    this.world.setPlayer(0, this.hero(), this.hand, this.pet); this.world.cast[0]!.play('wave', 1.8); this.world.cast[0]!.feel('happy', 2.2); this.world.playerSpin(Math.PI); this.backwards = false; this.world.alone = true; this.cut = true; this.ui.set({ screen: 'locker', mode: 'demo', panel: null, banner: null, call: null, hint: null, result: null });
   }
   leaveLocker() { this.sound.click('no'); this.world.fitting = null; this.world.playerSpin(0); this.world.alone = false; this.saved.me.seen = this.me.level; this.save(); this.dressed(); if (this.club) return this.home(); this.demo(); this.ui.set({ screen: 'title' }); }
   /** Puts something on to look at it. Whatever may be worn stays on; everything else is only tried. */
-  tryOn(part: Part, id: string) { const l = look(this.with(part, id)); if (!lock(part, id, this.mine)) this.wear(part, id); else this.world.setPlayer(0, l, this.hand); this.sound.click('soft'); this.strike(part, l); }
+  tryOn(part: Part, id: string) { const l = look(this.with(part, id)); if (!lock(part, id, this.mine)) this.wear(part, id); else this.world.setPlayer(0, l, this.hand, this.pet); this.sound.click('soft'); this.strike(part, l); if (part === 'pet' && this.pet) { this.world.pets[0]?.play('hop', 0.9); this.sound.pet(this.pet, 'joy', 0.8); } }
   /** Back to what is really worn, with another page of the locker. */
-  undress(part: Part | null) { const l = this.hero(); if (this.world.cast[0]?.look !== l) this.world.setPlayer(0, l, this.hand); this.strike(part, l); }
+  undress(part: Part | null) { const l = this.hero(); if (this.world.cast[0]?.look !== l) this.world.setPlayer(0, l, this.hand, this.pet); this.strike(part, l); }
   /** Shows off what this page is about. */
   private strike(part: Part | null, l: Look) {
-    this.page = part; const p = this.world.cast[0]!; p.feel('happy', 1.4); if (part !== 'trail') this.world.fitting = null; else this.world.fitting ??= new Shadow([['power', 1], ['turnaround', 1], ['drive', -1], ['turnaround', -1]]);
+    this.page = part; this.world.tending = part === 'pet'; const p = this.world.cast[0]!; p.feel('happy', 1.4); if (part !== 'trail') this.world.fitting = null; else this.world.fitting ??= new Shadow([['power', 1], ['turnaround', 1], ['drive', -1], ['turnaround', -1]]);
     if (part === 'dance') p.play(l.dance ?? 'cheer', 30); else p.play('none', 0);
     const back = part === 'neck' && Object.keys(l.extras).some(x => BEHIND.has(x)); if (back !== this.backwards) { this.backwards = back; this.world.playerSpin(back ? 0.55 : Math.PI); }
   }
@@ -353,10 +360,24 @@ export class Game {
     const i = itemOf(part, id), price = i?.[by]; if (!price || 'deed' in (lock(part, id, this.mine) ?? {}) || !this.me.buy(id, price, by)) { this.sound.click('no'); return false; }
     this.wear(part, id); this.sound.buy(); this.buzz([12, 40, 24]); this.world.confetti(); this.strike(part, this.hero()); if (part !== 'trail' && part !== 'dance') this.world.cast[0]!.play('pump', 1.6); return true;
   }
+  // ---- the pet -----------------------------------------------------------------------------------------------------
+
+  /** How it has been looked after, as of today. */
+  get care() { return turnOver(this.saved.care, dayOf(new Date())); }
+  /** Pets or feeds it. Null if it does not need that yet, or if there is none. */
+  lookAfter(what: Tending): { xp: number; coins: number; won: boolean; level: number | null; title: string | null } | null {
+    const pet = this.world.pets[0], id = this.pet; if (!pet || !id || pet.acting === 'eat') return null; const r = tend(this.saved.care, what, Date.now(), dayOf(new Date())); if (!r) { pet.play('hop', 0.7); this.sound.pet(id, 'joy', 0.6); return null; }
+    pet.play(what === 'pat' ? 'love' : 'eat', what === 'pat' ? 2.8 : 3); this.sound.pet(id, what === 'pat' ? 'love' : 'eat'); this.buzz(what === 'pat' ? [10, 60, 10, 60, 10] : 12); this.world.cast[0]!.feel('happy', 2.6);
+    let level: number | null = null, title: string | null = null; for (const g of this.me.tend(r.xp, r.coins, r.top)) { if (g.type === 'level') level = g.n; if (g.type === 'life') title = earnedBy(g.of, g.was, g.n)[0]?.name ?? null; }
+    if (level) this.sound.level(); else if (r.won) this.sound.goal(); if (level || r.won) this.world.confetti(); this.save(); return { xp: r.xp, coins: r.coins, won: r.won, level, title };
+  }
+  /** A tap on the picture in the locker: on the pet it means petting. */
+  touch(e: { clientX: number; clientY: number }): boolean { const at = this.world.petAt(0), p = this.controls.at(e); return !!at && Math.hypot(at.x - p.x, at.y - p.y) < Math.max(44, this.controls.width * 0.13); }
+
   swapGoal(id: string) { const ok = this.me.swap(id); this.sound.click(ok ? 'yes' : 'no'); if (ok) this.save(); }
   /** What something from the locker looks like on this player. Drawn when it is first needed. */
   thing(part: Part, id: string): string {
-    const l = look(this.with(part, id)); if (part === 'racket') return this.world.racket(l);
+    if (part === 'pet') return id === 'none' ? '' : this.world.petPicture(id as PetId); const l = look(this.with(part, id)); if (part === 'racket') return this.world.racket(l);
     const pose = part === 'dance' ? [...EMOTES.values()].find(e => e.kind === 'move' && e.act === id)?.pose ?? { mood: 'happy' as const, act: id as Dance, at: 0.3, body: true } : BEHIND.has(id) ? { mood: 'calm' as const, body: true, behind: true } : SHOWN[part]; return pose ? this.world.sticker(l, part, pose) : '';
   }
   /** Beaten! The next one is already on the way in. */
@@ -584,7 +605,8 @@ export class Game {
   private mirror(to: (k: number, pos: P3, look: P3, fov: number) => void) {
     const { width: w, height: h, tall } = this.controls, p = this.world.playerAt(0), [y, size, wide] = (this.page && NEAR[this.page]) || [0.7, 1.72, 1.3], u = Math.min(0.0106 * w / h, 0.006);
     const top = tall ? 17 * u : 0.05, low = (tall ? 1 - Math.min(112 * u, 0.58) : 0.95) - 17 * u, high = Math.max(size / (low - top), tall ? 0 : wide / Math.max(0.3, w / h - 1.04)), fov = 46;
-    to(1, [p.x, 1.1, p.z + high / 2 / Math.tan(fov * Math.PI / 360)], [p.x - (tall ? 0 : 0.52 * high), y - (0.5 - (top + low) / 2) * high, p.z], fov);
+    const x = p.x + (this.page === 'pet' && !tall ? 0.24 * this.hand : 0); // the wide picture has room for both of them
+    to(1, [x, 1.1, p.z + high / 2 / Math.tan(fov * Math.PI / 360)], [x - (tall ? 0 : 0.52 * high), y - (0.5 - (top + low) / 2) * high, p.z], fov);
   }
   private page: Part | null = null;
 
@@ -596,6 +618,7 @@ export class Game {
   private on(e: GameEvent) {
     const m = this.match, u = this.ui.get(); this.world.on(e, m); this.sound.on(e, m);
     if (u.mode === 'demo') return; if (this.show) return this.tell(e);
+    if (e.type === 'point') this.chirp(e);
     const n = this.stats, tale = this.run?.on(e); if (tale) this.count(tale); if (e.type === 'hit' && e.side === 0) this.bonus = 0; if (u.mode !== 'lesson') this.earn(this.me.on(e));
     switch (e.type) {
       case 'ready': this.ui.set({ server: e.server, rally: 0, point: m.gamePoint, ...(u.quick ? { quick: { ...u.quick, serve: e.server === 0 } } : {}) }); if (this.run && !this.saved.learned && this.saved.played === 0 && this.hinted < 2) { this.hinted++; this.ui.set({ hint: this.controls.moves === 'keys' ? 'A and D run. Drag the mouse up when the ring closes' : 'Turn the phone to run. Swipe up when the ring closes' }); } else if (e.server === 0 && this.hinted < 2 && !this.lesson) { this.hinted++; this.ui.set({ hint: 'Your serve: flick up. Or hold, then swipe as the ring closes' }); } else if (e.server === 1 && this.hinted < 2 && !this.lesson && this.saved.seen.turn < 3 && this.saved.played + Object.keys(this.saved.stars).length > 1) { this.hinted = 2; this.saved.seen.turn++; this.ui.set({ hint: 'Want to show off? Draw a circle while the ring closes' }); } else this.ui.set({ hint: null }); if (this.saved.settings.chat && m.score[0] + m.score[1] === 0 && !this.run && (u.mode === 'friend' || Object.keys(this.saved.stars).length > 0)) { this.idle.begin(m.t); this.offer('start', 300); } if (m.gamePoint !== null) this.banner('Match point', m.gamePoint === 0 ? 'Finish it!' : 'Hang in there!', m.gamePoint === 0 ? 'gold' : 'red'); break;
@@ -626,6 +649,8 @@ export class Game {
     if (this.lesson?.on(e, m)) this.praise();
   }
 
+  /** The pets have something to say about a point, mine louder than the one over there. */
+  private chirp(e: Extract<GameEvent, { type: 'point' }>) { const won = e.winner === 0, mine = this.pet, them = this.world.pets[1]; if (mine) this.sound.pet(mine, won ? 'joy' : 'sad', won ? 0.75 : 0.5); else if (them) this.sound.pet(them.id, won ? 'sad' : 'joy', 0.35); }
   /** Why the last swing met nothing, or null if there was none for this ball. */
   private missed: string | null = null;
 
@@ -720,7 +745,7 @@ export class Game {
     const c = this.club, r = c?.room; if (!c || !r || (c.kind === 'random' && !c.foe) || this.ui.get().screen !== 'lobby' || this.ui.get().mode !== 'demo') return;
     const at = this.place(r), mine = r.people.length > 1 && r.people[1]!.id === c.now.you, [a, b] = mine ? [r.people[1], r.people[0]] : r.people, dark = later(a, b), is = `${at} ${dark} ${a?.id}${a?.look}${a?.hand} ${b?.id}${b?.look}${b?.hand}`; this.facing = [a?.id ?? '', b?.id ?? ''];
     if (is !== this.lounged) {
-      this.lounged = is; this.world.go(at); this.sound.arena(PLACES[at].arena); const me = a?.id === c.now.you; this.world.setPlayer(0, look(me ? this.outfit : read(a?.look ?? '').outfit, !!a && a.id === dark), me ? this.hand : a?.hand ?? 1); if (b) this.world.setPlayer(1, this.opponent(b.name, b.look, b.id === dark).look, b.hand);
+      this.lounged = is; this.world.go(at); this.sound.arena(PLACES[at].arena); const me = a?.id === c.now.you; this.world.setPlayer(0, look(me ? this.outfit : read(a?.look ?? '').outfit, !!a && a.id === dark), me ? this.hand : a?.hand ?? 1, petOf(me ? this.outfit : read(a?.look ?? '').outfit)); if (b) this.world.setPlayer(1, this.opponent(b.name, b.look, b.id === dark).look, b.hand, petOf(read(b.look).outfit));
     }
     const l = r.last, n = l?.n ?? 0; if (this.danced < 0) this.danced = n; if (n === this.danced || !l) return; this.danced = n;
     const side = a?.id === l.won ? 0 : b?.id === l.won ? 1 : -1; if (side < 0) return; const w = this.world.cast[side as Side], o = this.world.cast[side ? 0 : 1];
@@ -752,7 +777,7 @@ export class Game {
   /** Puts both players on the court, the other one with their racket and in their hand. */
   private dress(fresh = false) {
     const c = this.club, o = c?.duel?.other, [a, b] = c?.room?.people ?? [], dark = later(a, b), me = look(this.outfit, !!dark && dark === c?.now.you), name = c?.foe?.name ?? this.rival.short, hand = o?.hand ?? 1, r = this.opponent(name, o?.look ?? c?.foe?.look ?? 'hero', !!dark && dark === c?.foe?.id), id = r.id + hand, rank = read(o?.look ?? '').level, plate = idOf(read(o?.look ?? c?.foe?.look ?? '').outfit, 'plate'), u = this.ui.get(); if (rank !== u.rank || plate !== u.plate) this.ui.set({ rank, plate });
-    if (fresh || this.world.cast[0]!.look !== me) this.world.setPlayer(0, me, this.hand); if (!fresh && id === this.worn) return; this.worn = id; this.rival = r; this.world.setPlayer(1, r.look, hand); this.world.cast[1]!.play('none', 0); this.ui.set({ rival: r });
+    if (fresh || this.world.cast[0]!.look !== me) this.world.setPlayer(0, me, this.hand, this.pet); if (!fresh && id === this.worn) return; this.worn = id; this.rival = r; this.world.setPlayer(1, r.look, hand, petOf(read(o?.look ?? c?.foe?.look ?? '').outfit)); this.world.cast[1]!.play('none', 0); this.ui.set({ rival: r });
   }
 
   /** Both are ready: here we go, from the score on which both agree. */
@@ -826,7 +851,7 @@ export class Game {
   /** Their rackets are known as soon as they have begun to play. */
   private robe() {
     const [a, b] = this.club!.room!.people; if (!a || !b) return; const is = `${a.id}${a.look}${a.hand} ${b.id}${b.look}${b.hand}`; if (is === this.shown) return; this.shown = is;
-    const dark = later(a, b); this.world.setPlayer(0, look(read(a.look).outfit, a.id === dark), a.hand); this.world.setPlayer(1, this.opponent(b.name, b.look, b.id === dark).look, b.hand); for (const p of this.world.cast) p!.play('none', 0);
+    const dark = later(a, b); this.world.setPlayer(0, look(read(a.look).outfit, a.id === dark), a.hand, petOf(read(a.look).outfit)); this.world.setPlayer(1, this.opponent(b.name, b.look, b.id === dark).look, b.hand, petOf(read(b.look).outfit)); for (const p of this.world.cast) p!.play('none', 0);
   }
   /** Once per picture: what the meeting place says about the match, and what to show while nothing happens. */
   private look() {
