@@ -1,4 +1,4 @@
-# Tests, builds and publishes the game. If a test fails, the version that is online stays.
+# Tests, builds and publishes the game and the meeting place. If a test fails, what is online stays as it is.
 name: Publish the game
 on:
   push: { branches: [main] }
@@ -8,7 +8,7 @@ concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v7
@@ -16,7 +16,11 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm run check
       - run: npm test
+      # The finished game in a real browser, with a meeting place of its own on this machine (e2e/). Only then does anything go live.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
       # The place where phones meet for online matches. Without the secret the game is built without that mode (docs/ONLINE.md).
       - id: meet
         env:

@@ -227,7 +227,7 @@ function RunCard({ game, r, who, haul, titles }: { game: Game; r: RunResult; who
   const shown = useCount(r.score), first = r.before === 0, near = !r.record && r.score >= r.before * 0.75, facts: [string, string, boolean][] = [['Opponents beaten', String(r.beaten), r.news.beaten], ['Returns', String(r.returns), r.news.returns], ['Longest streak', String(r.streak), r.news.streak], ['Best multiplier', `×${r.mult}`, r.news.mult]];
   return <div className="screen result runs"><div className="side"><div className="body" data-scroll>
     <h2>{r.record ? (first ? 'First record!' : 'New record!') : near ? 'Not far off' : r.beaten >= 8 ? 'What a run!' : 'Your score'}</h2>
-    <div className={`total ${r.record ? 'record' : ''}`}><b>{points(shown)}</b><span>{r.record ? (first ? 'Now try to beat it' : <><Crown />Before: {points(r.before)}</>) : <><Crown />{points(r.before)}{near && ` (${points(r.before - r.score + 1)} short)`}</>}</span></div><Mine game={game} />
+    <div className={`total ${r.record ? 'record' : ''}`}><b className={r.score > 999999 ? 'long' : undefined}>{points(shown)}</b><span>{r.record ? (first ? 'Now try to beat it' : <><Crown />Before: {points(r.before)}</>) : <><Crown />{points(r.before)}{near && ` (${points(r.before - r.score + 1)} short)`}</>}</span></div><Mine game={game} />
     <div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}, {r.place}</b>{who.won}</blockquote></div>
     <dl>{facts.map(([k, v, n]) => <div key={k} className={n ? 'new' : ''}><dt>{k}</dt><dd>{n && <i>Best</i>}{v}</dd></div>)}</dl>
     {haul && <Earned game={game} h={haul} titles={titles} rally />}

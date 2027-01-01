@@ -19,7 +19,7 @@ export const Rank = ({ n }: { n: number }) => (n > 0 ? <i className="rank" aria-
 export const Style = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style" aria-label={`Style points: ${n}`}><Spark />{plus && '+'}{points(n)}</em>;
 export const Coins = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style coins" aria-label={`Coins: ${n}`}><Coin />{plus && '+'}{points(n)}</em>;
 /** Both purses. */
-const Purse = ({ game }: P) => <span className="purse"><Coins n={game.saved.me.coins} /><Style n={game.saved.me.style} /></span>;
+const Purse = ({ game }: P) => <span className={`purse ${Math.max(game.saved.me.coins, game.saved.me.style) > 99999 ? 'long' : ''}`}><Coins n={game.saved.me.coins} /><Style n={game.saved.me.style} /></span>;
 /** What came with a level and has not been looked at yet. */
 const fresh = (game: Game) => ITEMS.filter(i => i.level && i.level > game.saved.me.seen && i.level <= game.me.level);
 

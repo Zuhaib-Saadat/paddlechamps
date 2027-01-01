@@ -7,7 +7,7 @@ const get = async (url: string) => { const r = await fetch(url, { signal: AbortS
 
 async function look(): Promise<string> {
   const page = await get(GAME), file = page.match(/assets\/index-[\w-]+\.js/)?.[0]; if (!file) throw new Error('the page has no program in it');
-  const code = await get(new URL(file, GAME).href), place = code.match(/https?:\/\/[a-z0-9.:-]+(?:workers\.dev|127\.0\.0\.1:\d+)/)?.[0]; if (!place) return 'The page and its program are there. It was built without online play.';
+  const code = await get(new URL(file, GAME).href), place = code.match(/https?:\/\/(?:[a-z0-9.-]+\.workers\.dev|127\.0\.0\.1:\d+)/)?.[0]; if (!place) return 'The page and its program are there. It was built without online play.';
   const key = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), [url, protocols] = pack(`${place}/lobby/watchman?key=${key}&make=1&name=Watchman`), t = Date.now();
   // Node lets a program say where it comes from; the meeting place only answers the game's own address.
   const ws = new WebSocket(url.replace(/^http/, 'ws'), { protocols, headers: { origin: new URL(GAME).origin } } as unknown as string[]);

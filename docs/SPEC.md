@@ -298,6 +298,7 @@ src/profile.ts, src/wardrobe.ts   levels, goals, coins and style points; what th
 ## 13. How it is tested
 
 - `npm test`: physics, aim, timing, rules, gestures, tilt, network, lessons, saving, web server; and that every opponent plays in character, gets harder one after the other, and never reacts to a swipe before the ball is hit.
+- `npm run e2e`: the finished game in a browser, from broken starts to friends in a lobby (`e2e/`). Runs before every publishing.
 - `npm run balance`: thousands of points between simulated players of different skill and every opponent.
 - `npm run balance:run`: whole endless rallies of the same simulated players.
 - `npm run balance:career`: the same people run after run, each with their own history and record. The tool for trying new `RULES`.
