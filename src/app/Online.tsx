@@ -1,16 +1,17 @@
 // Everything about playing against real people: friends in a lobby, or somebody unknown.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { EMOTES, LOBBY, STANDS, STICKERS, TYPING } from '../emotes.ts';
 import { PLACES, type PlaceId } from '../render/places.ts';
 import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
-import { Btn, Face, Flip, type P } from './App.tsx';
+import { Btn, Face, Flip, Pic, type P } from './App.tsx';
 import { STRANGERS, type ClubView } from './club.ts';
 import { Edit, Field } from './fields.tsx';
 import { Befriend, FriendList, Meet } from './Friends.tsx';
-import { Back, Ball, Crown, Gear, Shirt } from './icons.tsx';
+import { Back, Ball, Crown, Gear, Shirt, Smile } from './icons.tsx';
 import { Earned, Mine, Rank } from './Locker.tsx';
 import { Plate, PlateArt, fit, plateOf } from './plates.tsx';
-import type { PersonView } from '../net/meeting.ts';
+import type { PersonView, Talk } from '../net/meeting.ts';
 import { read } from '../wardrobe.ts';
 import { useUi, type Bubble, type Quip, type Result, type Wait } from './store.ts';
 
@@ -123,10 +124,23 @@ function Chat({ game, c }: P & { c: ClubView }) {
   useLayoutEffect(() => { const was = seen.current.at(-1), at = was ? c.chat.lastIndexOf(was) : -1, i = at < 0 && was ? c.chat.map(m => m.from + m.text).lastIndexOf(was.from + was.text) : at, fresh = c.chat.slice(i + 1); seen.current = c.chat; if (low.current || fresh.some(m => m.from === c.you)) down(); else if (fresh.length) miss(k => k + fresh.length); }, [c.chat]);
   // The keyboard and the list of players change its height: the newest message stays in sight.
   useLayoutEffect(() => { const r = new ResizeObserver(() => { if (low.current) down(); }); r.observe(box.current!); return () => r.disconnect(); }, []);
-  return <div className="chat">{missed > 0 && <button type="button" className="missed" onClick={() => down(true)}>{missed} new <Back /></button>}<div className="said" ref={box} data-scroll aria-live="polite" onScroll={e => { const t = e.currentTarget; low.current = t.scrollHeight - t.scrollTop - t.clientHeight < 24; if (low.current && missed) miss(0); }}>{n === 0 && <p className="none">Say hello!</p>}{c.chat.map((m, i) => <p key={i} className={m.from === c.you ? 'mine' : ''}><b>{m.name}</b>{m.text}</p>)}</div>
-    <Say game={game} /></div>;
+  return <div className="chat">{missed > 0 && <button type="button" className="missed" onClick={() => down(true)}>{missed} new <Back /></button>}<div className="said" ref={box} data-scroll aria-live="polite" onScroll={e => { const t = e.currentTarget; low.current = t.scrollHeight - t.scrollTop - t.clientHeight < 24; if (low.current && missed) miss(0); }}>{n === 0 && <p className="none">Say hello!</p>}{c.chat.map((m, i) => <p key={i} className={m.from === c.you ? 'mine' : ''}><b>{m.name}</b><Line game={game} m={m} look={m.from === c.you ? game.saved.outfit : c.room?.people.find(p => p.id === m.from)?.look} /></p>)}</div>
+    <Say game={game} stickers /></div>;
 }
-function Say({ game }: P) {
+/** What somebody has said. A sticker shows them as they look now; whoever has left is no longer known, and then its name has to do. */
+function Line({ game, m, look }: P & { m: Talk; look: string | undefined }) {
+  const img = useMemo(() => (m.say !== undefined && look !== undefined ? game.drawn(m.say, look) : ''), [game, m.say, look]);
+  return img ? <img src={img} alt={m.text} draggable={false} /> : <>{m.text}</>;
+}
+const Say = (o: P & { stickers?: boolean }) => (TYPING ? <Type game={o.game} /> : <Pick {...o} />);
+/** Ready-made phrases in a row that goes on to the side. In the lobby a button changes them for the player's own stickers. */
+function Pick({ game, stickers }: P & { stickers?: boolean }) {
+  const [pics, show] = useState(false), row = useRef<HTMLDivElement>(null); useLayoutEffect(() => { row.current!.scrollLeft = 0; }, [pics]);
+  return <div className="pick" role="group" aria-label="Say something">{stickers && <button type="button" className="more" aria-pressed={pics} aria-label="Stickers" onClick={() => { game.sound.click('soft'); show(!pics); }}><Smile /></button>}
+    <div ref={row} data-scroll onWheel={e => { e.currentTarget.scrollLeft += e.deltaY; }}>{pics ? STICKERS.map((n, i) => <button type="button" key={n} aria-label={EMOTES.get(n)!.text} onClick={() => game.chat(n)}><Pic game={game} n={n} late={i} /></button>)
+      : (stickers ? LOBBY : STANDS).map(n => <button type="button" key={n} className="word" onClick={() => game.chat(n)}>{EMOTES.get(n)!.text}</button>)}</div></div>;
+}
+function Type({ game }: P) {
   const [v, set] = useState(''), send = () => { const t = v.trim(); if (!t) return; game.chat(t); set(''); };
   // The button does not take the keyboard away: whoever has sent a message often writes another one.
   return <form className="say" onSubmit={e => { e.preventDefault(); send(); }}><Field value={v} maxLength={120} placeholder="Message" aria-label="Message" enterKeyHint="send" autoCorrect="on" spellCheck change={set} enter={send} /><button type="submit" className="btn send" aria-disabled={!v.trim()} onPointerDown={e => e.preventDefault()}><b>Send</b></button></form>;

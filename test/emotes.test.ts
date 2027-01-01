@@ -1,7 +1,7 @@
 // Faces, phrases and moves: their numbers go over the line, so an old game and a new one have to mean the same.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOW, DISCO, EMOTES, PAGES, PHRASES, PINS, TRICK, TWIST, answer, moveOf } from '../src/emotes.ts';
+import { BOW, DISCO, EMOTES, LOBBY, PAGES, STANDS, TYPING, PHRASES, PINS, TRICK, TWIST, answer, moveOf } from '../src/emotes.ts';
 import { Lesson, STEPS } from '../src/app/lesson.ts';
 import { Brain } from '../src/core/brain.ts';
 import { Match } from '../src/core/match.ts';
@@ -16,7 +16,7 @@ test('a number means the same for ever', () => {
   for (const n of EMOTES.keys()) assert.ok(Number.isInteger(n) && n >= 0 && n < 200, 'the meeting place passes on nothing above 199');
 });
 test('there is something to say at every moment, and it is short', () => { for (const l of Object.values(PHRASES)) { assert.equal(new Set(l).size, 2); assert.ok(l.every(n => EMOTES.get(n)?.kind === 'word')); assert.ok(l.reduce((a, n) => a + EMOTES.get(n)!.text.length, 0) <= 26, 'two have to fit side by side'); } });
-test('the tray has everything once, and every picture can be drawn', () => { const all = PAGES.flatMap(p => [...p.all]), hidden = [...EMOTES.keys()].filter(n => !all.includes(n)).map(n => EMOTES.get(n)!.text); assert.equal(new Set(all).size, all.length); for (const n of all) assert.ok(EMOTES.has(n)); assert.deepEqual(hidden, ['Yes!', 'Again!', 'Oh no!'], 'these are offered at the right moment'); for (const [n, e] of EMOTES) { assert.equal(!!e.pose, e.kind === 'sticker' || e.kind === 'move', String(n)); if (e.kind === 'word') assert.ok(e.text.length <= 18, e.text); } assert.equal(PINS.length, new Set(PINS).size); });
+test('the tray has everything once, and every picture can be drawn', () => { const all = PAGES.flatMap(p => [...p.all]), hidden = [...EMOTES.keys()].filter(n => !all.includes(n)); assert.equal(new Set(all).size, all.length); for (const n of all) assert.ok(EMOTES.has(n)); const offered = [...Object.values(PHRASES).flat(), ...LOBBY, ...STANDS]; for (const n of hidden) assert.ok(offered.includes(n), `${EMOTES.get(n)!.text} is offered nowhere`); for (const [n, e] of EMOTES) { assert.equal(!!e.pose, e.kind === 'sticker' || e.kind === 'move', String(n)); if (e.kind === 'word') assert.ok(e.text.length <= 18, e.text); } assert.equal(PINS.length, new Set(PINS).size); });
 test('the computer waits with its serve while somebody chooses, and not for good', () => {
   const m = new Match({ first: 1 }), b = new Brain(m, 1, RIVALS[0]!.style, 3); let tossed = -1; m.readyT = 0.35; const go = (until: number, busy: boolean) => { for (; m.t < until && tossed < 0; ) { if (busy) b.linger(0.7); b.step(); m.step(); for (const e of m.drain()) if (e.type === 'toss') tossed = m.t; } };
   go(8, true); assert.equal(tossed, -1); go(12, false); assert.ok(tossed > 8.5 && tossed < 9.2, `served at ${tossed}`);
@@ -32,3 +32,7 @@ test('a swipe up throws the racket, sideways are the two dances, down is a bow',
   assert.deepEqual([way(0, -120), way(140, -20), way(-140, 30), way(10, 120)], [TRICK, DISCO, TWIST, BOW]);
 });
 test('what others send is a number, nothing else', () => { assert.deepEqual(hear({ room: 'emote', from: 'p2', what: 91 }), { room: 'emote', from: 'p2', what: 91 }); assert.deepEqual(hear({ room: 'emote', from: 'p2', what: 'You smell' }), { room: 'emote', from: 'p2', what: 0 }); });
+
+test('friends choose from phrases instead of typing, and every one of them is a phrase with a place on the line', () => {
+  assert.equal(TYPING, false, 'the owner has decided so'); for (const l of [LOBBY, STANDS]) { assert.equal(new Set(l).size, l.length); for (const n of l) assert.equal(EMOTES.get(n)?.kind, 'word'); }
+});

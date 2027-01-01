@@ -141,9 +141,9 @@ export class Club {
   refuse(who: string) { this.line.send({ to: 'nofriend', who }); }
   throw(what: number) { this.line.send({ to: 'throw', what }); }
   /** Two quick messages, or one while the line is away for a moment, are sent as soon as the meeting place takes them. */
-  chat(text: string) { if (this.unsaid.length < 6) this.unsaid.push(text); this.utter(); }
-  private unsaid: string[] = []; private spokeAt = -9999;
-  private utter() { const t = performance.now(); if (!this.unsaid.length || !this.line.up || this.view.state !== 'open' || t - this.spokeAt < 800) return; this.spokeAt = t; this.line.send({ to: 'chat', text: this.unsaid.shift()! }); }
+  chat(what: number | string) { if (this.unsaid.length < 6) this.unsaid.push(what); this.utter(); }
+  private unsaid: (number | string)[] = []; private spokeAt = -9999;
+  private utter() { const t = performance.now(); if (!this.unsaid.length || !this.line.up || this.view.state !== 'open' || t - this.spokeAt < 800) return; this.spokeAt = t; const what = this.unsaid.shift()!; this.line.send({ to: 'chat', ...(typeof what === 'number' ? { say: what } : { text: what }) }); }
   /** Another outfit, the other hand or a new level. */
   wears() { const me = this.me(), is = me.look + me.hand; if (is === this.worn) return; this.worn = is; this.line.send({ to: 'wear', ...me }); this.duel?.dressed(me); }
   private worn = '';

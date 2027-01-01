@@ -807,7 +807,9 @@ export class Game {
   /** Back to the others, after a match or while waiting for its beginning. The place in the line stays. */
   toLobby() { this.sound.click(); this.club?.duel?.hold('lobby'); this.club?.willing(false); this.home(); }
   rename(name: string) { this.saved.name = name.trim().slice(0, 14); this.save(); this.club?.rename(this.saved.name); }
-  chat(text: string) { this.club?.chat(text); }
+  chat(what: number | string) { this.club?.chat(what); }
+  /** A sticker in the chat of the lobby, drawn as the one who sent it. */
+  drawn(n: number, outfit: string): string { const e = EMOTES.get(n); return e?.kind === 'sticker' ? this.world.sticker(look(read(outfit).outfit), n, e.pose!) : ''; }
   async invite(): Promise<'shared' | 'copied' | 'no'> {
     const url = this.club?.now.link; if (!url) return 'no'; this.sound.click();
     if (navigator.share && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ title: 'Paddle Champs', text: "Fancy some table tennis on our phones? I'm waiting here:", url }); return 'shared'; } catch (e) { if ((e as Error).name === 'AbortError') return 'no'; }

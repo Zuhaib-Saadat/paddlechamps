@@ -163,7 +163,7 @@ function Hud({ game }: P) {
 }
 
 /** The picture of a sticker or a move. It is drawn by the game when it is first needed, one after the other. */
-function Pic({ game, n, late = 0 }: P & { n: number; late?: number }) {
+export function Pic({ game, n, late = 0 }: P & { n: number; late?: number }) {
   const e = EMOTES.get(n)!, look = game.saved.outfit, [url, set] = useState(() => (game.stickerReady(n) ? game.sticker(n) : ''));
   useEffect(() => { if (!e.pose) return; if (game.stickerReady(n)) return set(game.sticker(n)); let t: ReturnType<typeof setTimeout> | undefined, on = true; void game.studio().then(() => { if (on) t = setTimeout(() => set(game.sticker(n)), late * 50); }); return () => { on = false; clearTimeout(t); }; }, [game, n, late, look, e.pose]);
   return e.pose ? <span className="pic">{url && <img src={url} alt="" draggable={false} />}</span> : <span className="emoji">{e.text}</span>;

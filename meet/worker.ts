@@ -2,6 +2,7 @@
 // one more pairs up people who look for anybody, and every player who has friends has a desk (desk.ts). Keeps nothing but the line of a lobby,
 // which it forgets an hour after the last one left, and the desks, which it forgets half a year after the last visit.
 import { Desk, idOf, link, type Data as DeskData, type On, type What } from './desk.ts';
+import { EMOTES, TYPING } from '../src/emotes.ts';
 import { Bucket, CHANGES, TALK } from './limit.ts';
 import { A_DAY, Passes } from './pass.ts';
 import { Room, cleanChat, cleanName, type Data, type Kind } from './room.ts';
@@ -53,7 +54,7 @@ const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket
 
 export class Rooms {
   private ctx: Ctx; private room!: Room; private known = false; private passes: Passes;
-  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private met = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private talk = new WeakMap<Sock, Bucket>(); private changes = new Map<string, Bucket>();
+  private chat: { from: string; name: string; text: string; say?: number }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private met = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private talk = new WeakMap<Sock, Bucket>(); private changes = new Map<string, Bucket>();
   /** What was written down last, and when; the next time for it, and when the clock will ring. */
   private wrote = ''; private wroteAt = 0; private due: ReturnType<typeof setTimeout> | undefined; private ringsAt = Infinity;
   private desks: ReturnType<typeof caller>; private busy = new Set<string>();
@@ -109,8 +110,10 @@ export class Rooms {
     if (CHANGING.has(m.to as string)) { let b = this.changes.get(id); if (!b) this.changes.set(id, b = new Bucket(CHANGES.most, CHANGES.perSecond)); if (!b.take(now)) return; }
     switch (m.to) {
       case 'chat': {
-        const p = this.room.find(id), text = cleanChat(String(m.text ?? '')); if (!p || !text || this.room.d.kind !== 'lobby' || now - (this.talked.get(id) ?? 0) < 0.7) return; this.talked.set(id, now);
-        const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 100) this.chat.shift(); return this.all({ room: 'talk', chat: [line] });
+        // One of the phrases, by its number. Its text goes along for games that don't know the number yet.
+        const e = EMOTES.get(m.say as number), said = e && e.kind !== 'move' ? e.text : '', typed = said ? '' : cleanChat(String(m.text ?? '')), text = said || typed, p = this.room.find(id); if (!p || !text || this.room.d.kind !== 'lobby' || now - (this.talked.get(id) ?? 0) < 0.7) return; this.talked.set(id, now);
+        if (typed && !TYPING) return say(ws, { room: 'talk', chat: [{ from: '', name: 'Paddle Champs', text: 'Nobody else can see that, because typing is off for now. Load the game again and you can pick a phrase.' }] });
+        const line = { from: id, name: p.name, text, ...(said ? { say: m.say as number } : {}) }; this.chat.push(line); if (this.chat.length > 100) this.chat.shift(); return this.all({ room: 'talk', chat: [line] });
       }
       case 'watch': if (this.room.d.kind === 'lobby') { const was = this.eyes; this.tag(ws, { id, eyes: m.on === true }); if (this.eyes !== was) return this.tell(now); } return;
       case 'throw': if (this.room.d.kind !== 'lobby' || this.room.rival(id) || now - (this.threw.get(id) ?? 0) < 0.25) return; this.threw.set(id, now); return this.all({ room: 'thrown', from: id, what: num(m.what) });

@@ -16,6 +16,7 @@ const WORDS: [string, Mood?, Act?][] = [
   ['Wow!', 'shock', 'hop'], ['My turn now!', 'effort'], ['Well played!', 'happy', 'bow'], ['Phew!', 'shock'], ['You got me!', 'happy', 'shrug'], ["We'll see!", 'smug'], ['Nice try!', 'happy'], ['Next, please!', 'smug', 'wave'],
   ['Sorry!', 'sad', 'bow'], ['Unlucky!', 'sad', 'shrug'], ['Respect!', 'happy', 'bow'], ['One more?', 'happy', 'wave'], ['Ready?', 'smug'], ['Bye!', 'happy', 'wave'],
   ['Is that all?', 'smug', 'shrug'], ['Watch this!', 'effort', 'pump'], ['I meant that!', 'smug', 'shrug'], ['Blame my racket!', 'sad', 'shrug'], ['The sun got me!', 'sad', 'shrug'], ['Was that the ball?', 'shock', 'shrug'], ['Just warming up!', 'smug', 'pump'], ['Too slow!', 'smug'], ['Bring it on!', 'effort', 'pump'], ['Catch me!', 'smug', 'hop'], ['Oh no!', 'shock', 'sulk'], ['No way!', 'shock', 'shrug'],
+  ['One moment!'], ['Be right back!'], ['Where are you?'], ["Who's next?"], ['Your turn!'], ['Last one for me!'], ['Coming!'], ["I'm next!"],
 ];
 const MOVES: [string, Act, number, Mood, Pose][] = [
   ['Racket flip', 'trick', 1.7, 'effort', { mood: 'happy', act: 'trick', at: 0.38, body: true }], ['Disco', 'disco', 3.7, 'happy', { mood: 'happy', act: 'disco', at: 0.32, body: true, with: 'notes' }], ['Twist', 'twist', 3.2, 'happy', { mood: 'happy', act: 'twist', at: 1.08, body: true, with: 'notes' }], ['Bow', 'bow', 1.6, 'happy', { mood: 'blink', act: 'bow', at: 0.5, body: true }],
@@ -39,6 +40,13 @@ export const TRICK = MOVE, DISCO = MOVE + 1, TWIST = MOVE + 2, BOW = MOVE + 3;
 export const STICKERS: readonly number[] = PICS.map((_, i) => STICKER + i);
 export const [HAHA, COOL, WHOA, CRYING, LOVE, FIRE, ANGRY, PHEW, YAWN, HMM, DIZZY, HOORAY] = STICKERS as unknown as [number, number, number, number, number, number, number, number, number, number, number, number];
 const word = (s: string) => { const i = WORDS.findIndex(w => w[0] === s); if (i < 0) throw new Error(s); return WORD + i; }, words = (...l: string[]) => l.map(word) as readonly number[];
+
+/** Whether friends may also write to each other what they like in the lobby and the stands. Off: then there is nothing anybody would have to
+    watch over (the owner's decision, 2027-01-01). The meeting place keeps to it as well. Names of players and lobbies are typed all the same. */
+export const TYPING: boolean = false;
+/** What can be said in the lobby, next to the stickers, and in the stands. */
+export const LOBBY = words('Hello!', 'Ready?', "Let's go!", 'Coming!', 'One moment!', 'Where are you?', "Who's next?", 'Your turn!', 'My turn now!', 'Good luck!', 'Good game!', 'Well played!', 'One more?', 'Again!', 'Last one for me!', 'Thanks!', 'Sorry!', 'Be right back!', 'Bye!');
+export const STANDS = words("Let's go!", 'Nice shot!', 'Wow!', 'What a rally!', 'So close!', 'Unlucky!', 'Nice try!', 'No way!', 'Oh no!', 'Good luck!', "I'm next!", 'Good game!', 'Well played!', 'Respect!', 'Hello!', 'Bye!');
 
 /** The pages of the tray. */
 export const PAGES = [
