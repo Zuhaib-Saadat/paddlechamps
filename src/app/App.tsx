@@ -339,7 +339,7 @@ function RunBoard({ r }: { r: RunView }) {
     way = r.goal ? Math.min(1, r.score / r.goal) : 0;
   return (
     <div className="run" style={{ '--h': color } as React.CSSProperties}>
-      <div className="balls" aria-label={`Balls left: ${r.balls}`}>
+      <div className="balls" role="img" aria-label={`Balls left: ${r.balls}`}>
         {[1, 2, 3].map(i => (
           <i key={i} className={i <= r.balls ? '' : 'gone'}>
             <Ball />

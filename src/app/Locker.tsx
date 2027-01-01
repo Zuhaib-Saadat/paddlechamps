@@ -25,19 +25,19 @@ export const Ring = ({ n, k }: { n: number; k: number }) => (
 /** The level of somebody else, next to their name. */
 export const Rank = ({ n }: { n: number }) =>
   n > 0 ? (
-    <i className="rank" aria-label={`level ${n}`}>
+    <i className="rank" role="img" aria-label={`level ${n}`}>
       {n}
     </i>
   ) : null;
 export const Style = ({ n, plus }: { n: number; plus?: boolean }) => (
-  <em className="style" aria-label={`Style points: ${n}`}>
+  <em className="style" role="img" aria-label={`Style points: ${n}`}>
     <Spark />
     {plus && '+'}
     {points(n)}
   </em>
 );
 export const Coins = ({ n, plus }: { n: number; plus?: boolean }) => (
-  <em className="style coins" aria-label={`Coins: ${n}`}>
+  <em className="style coins" role="img" aria-label={`Coins: ${n}`}>
     <Coin />
     {plus && '+'}
     {points(n)}
@@ -218,7 +218,6 @@ export function Locker({ game }: P) {
               type="button"
               role="tab"
               key={v}
-              aria-pressed={v === tab}
               aria-selected={v === tab}
               onClick={() => {
                 game.sound.click('soft');
@@ -598,7 +597,7 @@ function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: Rea
                   : `Today ${Math.min(c.n, c.goal)} of ${c.goal}. Petting and feeding both count`}
               </small>
             </span>
-            <i className="paws" aria-label={`${c.days} of ${CARE.days} days`}>
+            <i className="paws" role="img" aria-label={`${c.days} of ${CARE.days} days`}>
               {Array.from({ length: CARE.days }, (_, i) => (
                 <span key={i} className={i < c.days ? 'on' : ''}>
                   <Paw />

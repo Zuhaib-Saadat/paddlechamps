@@ -35,7 +35,8 @@ Needs Node 22.15 or newer.
 ```
 npm install
 npm run dev       # http://127.0.0.1:5195, reloads by itself
-npm run check     # types
+npm run check     # types, format and linter
+npm run tidy      # puts the format right
 npm test          # rules, physics, gestures, tilt, opponents, network
 npm run e2e       # the finished game in a real browser; once before: npx playwright install chromium
 npm run balance   # simulated people of different skill against all opponents

@@ -440,7 +440,8 @@ export const nameOf = (part: Part, id: string) =>
 export type Lock =
   | { coins: number | null; style: number }
   | { level: number }
-  | { deed: Deed; n: number /** What it costs then, or null if it is given. */; then: number | null }
+  /** `then` is what it costs then, or null if it is given. */
+  | { deed: Deed; n: number; then: number | null }
   | { beat: string }
   | null;
 export function lock(

@@ -43,7 +43,7 @@ export const Star = ({ on }: { on: boolean }) => (
   </svg>
 );
 export const Stars = ({ n }: { n: number }) => (
-  <span className="stars" aria-label={`${n} of 3 stars`}>
+  <span className="stars" role="img" aria-label={`${n} of 3 stars`}>
     {[1, 2, 3].map(i => (
       <Star key={i} on={i <= n} />
     ))}

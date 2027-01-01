@@ -404,7 +404,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
               )}
             </span>
             {!alone && (
-              <span className={`wins ${p.wins > 0 && p.wins === most ? 'top' : ''}`} aria-label={`Wins: ${p.wins}`}>
+              <span className={`wins ${p.wins > 0 && p.wins === most ? 'top' : ''}`} role="img" aria-label={`Wins: ${p.wins}`}>
                 <Crown />
                 {p.wins}
               </span>

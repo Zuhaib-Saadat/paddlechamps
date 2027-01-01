@@ -3,7 +3,7 @@
 // 2. grade: how well it was timed.
 // 3. strike: launches the ball, bent away from the plan by bad timing, stretching and the spin it came with.
 // Nothing here is random: the same stroke at the same moment always gives the same ball. That is what makes it learnable.
-import { type Ball } from './ball.ts';
+import type { Ball } from './ball.ts';
 import { BALL, CEILING, TABLE } from './constants.ts';
 import { clamp, lerp, span } from './math.ts';
 import { aimAt, type Spot } from './solver.ts';

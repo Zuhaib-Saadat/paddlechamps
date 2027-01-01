@@ -624,7 +624,7 @@ blockquote::after {
   white-space: nowrap;
   touch-action: manipulation;
 }
-.pick button[aria-pressed="true"] {
+.pick button:is([aria-pressed="true"], [aria-selected="true"]) {
   background: #fff;
   color: var(--night);
 }
@@ -2560,7 +2560,6 @@ dd {
   max-width: 34ch;
 }
 .juggle {
-  display: block;
   height: calc(15 * var(--u));
   display: flex;
   align-items: flex-end;

@@ -1,5 +1,5 @@
 // What is printed on the rubber of the rackets from the locker. Whatever stands out from it (seeds, sprinkles, eyes) is a shape of its own, see bat.ts.
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { Design } from './looks.ts';
 import { drawn } from './shape.ts';
 
