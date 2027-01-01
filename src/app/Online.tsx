@@ -98,7 +98,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
       <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>{p.id === c.you ? <b><Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} /></b> : <b>{p.name}</b>}{p.id === c.you ? <button type="button" className="dress" aria-label="My player: change clothes" onClick={() => game.locker()}><Shirt /></button> : <><Befriend game={game} c={c} id={p.id} desk={p.desk} /><Rank n={read(p.look).level} /></>}
       <span>{!p.here ? 'no connection' : p.apart ? 'in another app' : r!.started && i < 2 ? <em>{r!.score[i]}</em> : i < 2 && !alone ? (p.ready ? 'ready' : '') : i === 2 ? 'after that' : ''}</span>
       {!alone && <span className={`wins ${p.wins > 0 && p.wins === most ? 'top' : ''}`} aria-label={`Wins: ${p.wins}`}><Crown />{p.wins}</span>}</li>)}
-      {alone && <li className="free"><i /><b>{c.state === 'connecting' ? 'Connecting…' : 'Waiting for friends'}</b></li>}</ol>
+      {alone && <li className="free"><i /><b>{c.state !== 'connecting' ? 'Waiting for friends' : c.stuck ? 'No answer so far. Online play may be down right now' : 'Connecting…'}</b></li>}</ol>
     {c.gap ? <Gap gap={c.gap} /> : <>
       {alone && <HowTo game={game} />}
       <Meet game={game} c={c} />

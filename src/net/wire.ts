@@ -25,6 +25,8 @@ export type MakeFast = (lead: boolean, host: FastHost) => Fast;
 const AGAIN = 0.05, PACK = 40, MOST = 150;
 /** Seconds without a word on the direct way: it counts as gone; it is opened anew. */
 const QUIET = 3, DEAD = 6;
+/** Nothing heard on it for so long: where this player stands goes over the meeting place as well. */
+const NEAR = 0.35;
 type Msg = Record<string, unknown>;
 const obj = (x: unknown): x is Msg => typeof x === 'object' && x !== null && !Array.isArray(x);
 const count = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0;
@@ -38,6 +40,8 @@ export class Wire implements Link {
   onNew: () => void = () => {};
   /** The long way was broken and is back. Nothing is lost. */
   onBack: () => void = () => {};
+  /** Somebody in the stands wants to see where the players are. */
+  watched = true;
   private relay: Link; private now: () => number; private make: MakeFast | null; private fast: Fast | null = null; private lead = false;
   /** This end and the one it knows. */
   private readonly id = word(); private peer = '';
@@ -77,7 +81,8 @@ export class Wire implements Link {
     if (!obj(m) || this.s < 0) return; const t = this.now(), fast = !!this.fast?.open;
     // How far this end has heard goes along with the measuring, so that it is known over there also without a direct way.
     if (m.k === 'ping' || m.k === 'pong') { const x = { ...m, s: this.s, n: this.next }; this.relay.send(x); if (fast) { this.echo.push({ left: 3, m: x }); this.flush(t); } return; }
-    if (m.k === 'pose') { const x = { ...m, s: this.s, i: ++this.posed }; this.relay.send(x); if (fast) this.flush(t, x); return; }
+    // Where somebody stands is most of what there is to say. While the other phone is heard directly and nobody watches, the meeting place gets only every fifth of it, in case the direct way works in one direction only.
+    if (m.k === 'pose') { const x = { ...m, s: this.s, i: ++this.posed }; if (this.watched || !fast || t - this.heardAt > NEAR || this.posed % 5 === 0) this.relay.send(x); if (fast) this.flush(t, x); return; }
     const x = { ...m, s: this.s, i: ++this.out }; this.relay.send(x); this.open.push({ i: this.out, m: x }); if (fast) this.flush(t);
     // Never happens as long as the match stops when nobody answers. If it did, both would begin anew at the next hello.
     if (this.open.length > MOST) { this.open = []; this.peer = ''; }

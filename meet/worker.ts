@@ -2,6 +2,7 @@
 // one more pairs up people who look for anybody, and every player who has friends has a desk (desk.ts). Keeps nothing but the line of a lobby,
 // which it forgets an hour after the last one left, and the desks, which it forgets half a year after the last visit.
 import { Desk, idOf, link, type Data as DeskData, type On, type What } from './desk.ts';
+import { Bucket, CHANGES, TALK } from './limit.ts';
 import { A_DAY, Passes } from './pass.ts';
 import { Room, cleanChat, cleanName, type Data, type Kind } from './room.ts';
 
@@ -9,7 +10,7 @@ import { Room, cleanChat, cleanName, type Data, type Kind } from './room.ts';
 interface Sock extends WebSocket { serializeAttachment(x: unknown): void; deserializeAttachment(): unknown }
 interface Ctx { acceptWebSocket(ws: Sock): void; getWebSockets(): Sock[]; setWebSocketAutoResponse(p: unknown): void; getWebSocketAutoResponseTimestamp(ws: Sock): Date | null; blockConcurrencyWhile(f: () => Promise<void>): void; storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void>; deleteAll(): Promise<void>; setAlarm(t: number): Promise<void> } }
 interface Space { idFromName(s: string): unknown; get(id: unknown, o?: { locationHint?: string }): { fetch(r: Request | string): Promise<Response> } }
-interface Env { ROOMS: Space; QUEUE: Space; DESKS: Space; /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */ ORIGINS?: string; /** The key for the relay, see pass.ts. Secrets: they are never written anywhere. */ TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string }
+interface Env { ROOMS: Space; QUEUE: Space; DESKS: Space; /** Addresses of the game, separated by commas. Nothing set: anybody may connect. */ ORIGINS?: string; /** So many new lines a minute from one address, see wrangler.jsonc. */ VISITS?: { limit(o: { key: string }): Promise<{ success: boolean }> }; /** The key for the relay, see pass.ts. Secrets: they are never written anywhere. */ TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string }
 declare const WebSocketPair: new () => { 0: Sock; 1: Sock };
 declare const WebSocketRequestResponsePair: new (a: string, b: string) => unknown;
 
@@ -22,6 +23,8 @@ const SEEN = new Set(['pose', 'hit', 'miss', 'toss', 'catch', 'let', 'point', 's
  *  nearer. A room stays where it was opened first, and this is only a wish. */
 const SOUTH = new Set('KHI LHE ISB DEL BOM MAA BLR HYD CCU AMD COK NAG KNU CNN IXC PAT CMB MLE DAC CGP JSR KTM PBH DXB AUH FJR DOH MCT KWI BAH RUH JED DMM BGW BSR NJF EBL ISU KIK XNH'.split(' '));
 const near = (r: Request) => { const at = (r as { cf?: { colo?: unknown } }).cf?.colo; return typeof at === 'string' && SOUTH.has(at) ? { locationHint: 'apac-se' } : {}; };
+/** What changes the lobby for everybody in it. */
+const CHANGING = new Set(['watch', 'house', 'name', 'wear', 'ready', 'start', 'over', 'here', 'deaf', 'friend', 'nofriend', 'again']);
 /** What a phone's line is known by. eyes: sits in the stands and wants to see the match. */
 interface Tag { id: string; eyes: boolean }
 
@@ -32,6 +35,8 @@ export default {
     if (!code || more !== undefined || !CODE.test(code) || !KEY.test(url.searchParams.get('key') ?? '')) return new Response('not found', { status: 404 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
     const from = env.ORIGINS?.split(',').map(s => s.trim().toLowerCase()).filter(Boolean); if (from?.length && !from.includes((req.headers.get('origin') ?? '').toLowerCase())) return new Response('no', { status: 403 });
+    // One visitor alone must not use up what is there for everybody. The address is only counted, for a minute, and never kept.
+    if (env.VISITS && !(await env.VISITS.limit({ key: req.headers.get('cf-connecting-ip') ?? 'nobody' })).success) return new Response('too often', { status: 429 });
     if (what === 'lobby' || what === 'random') return env.ROOMS.get(env.ROOMS.idFromName(`${what}/${code}`), near(req)).fetch(req);
     if (what === 'queue') return env.QUEUE.get(env.QUEUE.idFromName(code), near(req)).fetch(req);
     // Only whoever knows the secret number gets to a desk, and nothing from outside can ask for anything else there.
@@ -48,7 +53,9 @@ const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket
 
 export class Rooms {
   private ctx: Ctx; private room!: Room; private known = false; private passes: Passes;
-  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private met = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
+  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private met = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private talk = new WeakMap<Sock, Bucket>(); private changes = new Map<string, Bucket>();
+  /** What was written down last, and when; the next time for it, and when the clock will ring. */
+  private wrote = ''; private wroteAt = 0; private due: ReturnType<typeof setTimeout> | undefined; private ringsAt = Infinity;
   private desks: ReturnType<typeof caller>; private busy = new Set<string>();
   constructor(ctx: Ctx, env: Env) {
     this.ctx = ctx; this.desks = caller(env); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE));
@@ -75,12 +82,20 @@ export class Rooms {
   }
 
   /** Everybody learns how things stand, and it is written down. */
-  private async tell(now: number) { for (const s of this.line) if (open(s.ws)) say(s.ws, this.room.view(s.id)); await this.ctx.storage.put('room', this.room.d); await this.ctx.storage.setAlarm(this.room.next(now) * 1000); }
+  private async tell(now: number) { const eyes = this.eyes; for (const s of this.line) if (open(s.ws)) say(s.ws, { ...this.room.view(s.id), eyes }); await this.keep(now); }
+  /** Whether anybody watches. If not, the two who play send most of it only to each other. */
+  private get eyes() { return this.line.some(s => s.eyes); }
+  /** Writing costs, and there is only so much of it a day for everybody: only what has changed, and once a second at most. The clock is only ever put forward. Ringing too early does no harm. */
+  private async keep(now: number) {
+    const next = this.room.next(now); if (next < this.ringsAt - 0.5) { this.ringsAt = next; await this.ctx.storage.setAlarm(next * 1000); }
+    const text = JSON.stringify(this.room.d); if (text === this.wrote) return;
+    if (now - this.wroteAt < 1) { this.due ??= setTimeout(() => { this.due = undefined; if (this.known) void this.keep(Date.now() / 1000); }, 1050); return; }
+    this.wroteAt = now; this.wrote = text; await this.ctx.storage.put('room', this.room.d);
+  }
 
   async webSocketMessage(ws: Sock, raw: string | ArrayBuffer) {
     const id = this.who(ws), now = Date.now() / 1000; if (!id || typeof raw !== 'string') return;
-    // A match needs about 25 messages a second.
-    const c = this.count.get(ws) ?? { t: now, n: 0 }; if (now - c.t > 2) { c.t = now; c.n = 0; } c.n++; this.count.set(ws, c); if (raw.length > 6000 || c.n > 240) { ws.close(4002, 'too much'); return; }
+    let c = this.talk.get(ws); if (!c) this.talk.set(ws, c = new Bucket(TALK.most, TALK.perSecond)); if (raw.length > 6000 || !c.take(now)) { ws.close(4002, 'too much'); return; }
     let m: Record<string, unknown>; try { m = JSON.parse(raw) as typeof m; } catch { return; } if (typeof m !== 'object' || m === null) return;
     if ('room' in m) return; // only this place speaks like that
     // Two phones in a lobby introduce themselves to each other, see src/net/direct.ts. Nothing else needs to be long.
@@ -91,12 +106,13 @@ export class Rooms {
       let text = ''; for (const s of this.line) if (s.eyes && s.id !== id && s.id !== r.id && open(s.ws)) say(s.ws, text ||= `{"room":"seen","by":${this.room.d.people[0]!.id === id ? 0 : 1},"m":${raw}}`); return;
     }
     const pair = Number(m.pair), num = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 200 ? (v as number) : 0);
+    if (CHANGING.has(m.to as string)) { let b = this.changes.get(id); if (!b) this.changes.set(id, b = new Bucket(CHANGES.most, CHANGES.perSecond)); if (!b.take(now)) return; }
     switch (m.to) {
       case 'chat': {
         const p = this.room.find(id), text = cleanChat(String(m.text ?? '')); if (!p || !text || this.room.d.kind !== 'lobby' || now - (this.talked.get(id) ?? 0) < 0.7) return; this.talked.set(id, now);
         const line = { from: id, name: p.name, text }; this.chat.push(line); if (this.chat.length > 100) this.chat.shift(); return this.all({ room: 'talk', chat: [line] });
       }
-      case 'watch': if (this.room.d.kind === 'lobby') this.tag(ws, { id, eyes: m.on === true }); return;
+      case 'watch': if (this.room.d.kind === 'lobby') { const was = this.eyes; this.tag(ws, { id, eyes: m.on === true }); if (this.eyes !== was) return this.tell(now); } return;
       case 'throw': if (this.room.d.kind !== 'lobby' || this.room.rival(id) || now - (this.threw.get(id) ?? 0) < 0.25) return; this.threw.set(id, now); return this.all({ room: 'thrown', from: id, what: num(m.what) });
       // One of the few faces, phrases and moves that every game knows. Strangers may use them too, because nothing is typed.
       case 'emote': if (now - (this.felt.get(id) ?? 0) < 0.4) return; this.felt.set(id, now); return this.all({ room: 'emote', from: id, what: num(m.what) });
@@ -126,7 +142,7 @@ export class Rooms {
   }
   async webSocketClose(ws: Sock, code: number) { const id = this.who(ws); try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* closed already */ } if (!id) return; this.tag(ws, null); const now = Date.now() / 1000; this.room.away(id, now); await this.tell(now); }
   async webSocketError(ws: Sock) { await this.webSocketClose(ws, 1006); }
-  async alarm() { const now = Date.now() / 1000; if (!this.known || this.room.dead(now)) { this.known = false; await this.ctx.storage.deleteAll(); return; } this.room.tick(now); await this.tell(now); }
+  async alarm() { const now = Date.now() / 1000; this.ringsAt = Infinity; if (!this.known || this.room.dead(now)) { this.known = false; this.wrote = ''; this.changes.clear(); await this.ctx.storage.deleteAll(); return; } this.room.tick(now); await this.tell(now); }
 }
 
 /** One of these also counts the passes for the relay. From outside every address begins with /queue/, so nobody can ask for these two. */

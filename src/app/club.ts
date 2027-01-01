@@ -19,6 +19,7 @@ export interface ClubView {
   foe: PersonView | null;
   /** The other one would like to begin (again). */
   wants: boolean;
+  /** The meeting place has not answered for a while. */ stuck: boolean;
   /** Their game is newer (1) or older (-1) than this one. */
   gap: number;
   /** 0: you play. 1: you are next. */
@@ -60,7 +61,7 @@ export class Club {
 
   constructor(kind: 'lobby' | 'random', code: string | null, name: string, me: () => { look: string; hand: 1 | -1 }, host: Host, /** The number of this player's desk, or nothing. */ desk: () => string = () => '') {
     this.kind = kind; this.desk = desk; this.host = host; this.me = me; this.code = kind === 'lobby' ? code ?? newCode() : null;
-    this.view = { kind, state: 'connecting', link: this.code ? `${location.origin}${location.pathname}?with=${this.code}` : '', you: '', room: null, chat: [], name: name || nick(key()), foe: null, wants: false, gap: 0, place: 0 };
+    this.view = { kind, state: 'connecting', link: this.code ? `${location.origin}${location.pathname}?with=${this.code}` : '', you: '', room: null, chat: [], name: name || nick(key()), foe: null, wants: false, stuck: false, gap: 0, place: 0 };
     this.line = this.dial(code === null);
   }
   private dial(make: boolean): Meeting {
@@ -69,7 +70,7 @@ export class Club {
     l.onRoom = m => { if (l === this.line) this.told(m); }; l.onLine = up => { if (l === this.line) this.lineUp(up); }; return l;
   }
 
-  get now(): ClubView { const d = this.duel; return { ...this.view, wants: !!d?.theirs && d.silence < 6, gap: d?.gap ?? 0 }; }
+  get now(): ClubView { const d = this.duel; return { ...this.view, wants: !!d?.theirs && d.silence < 6, gap: d?.gap ?? 0, stuck: this.line.failing }; }
   get foe() { return this.view.foe; }
   get room() { return this.view.room; }
   get state() { return this.view.state; }
@@ -109,7 +110,7 @@ export class Club {
       // A stranger must not learn this phone's address, so there everything goes through the meeting place.
       const now = () => performance.now() / 1000, w = this.wire = new Wire(this.line, now, this.kind === 'lobby' && canDirect() ? (lead, host) => new Direct(lead, host, this.relay) : null), d = this.duel = new Duel(w, now, this.me(), this.host);
       w.onWay = () => d.measure(); w.onNew = () => d.joined(i as Side); w.onBack = () => d.back(); this.swap(foe); } else v.foe = foe;
-    if (this.result && r.rest) this.result = null;
+    this.wire!.watched = r.eyes; if (this.result && r.rest) this.result = null;
     const met = foe.here && r.meet !== this.meet; if (met) { this.meet = r.meet; this.wire!.meet(r.meet, i === 0); } if (met || this.returned) this.report(); this.returned = false;
   }
   /** A pass for the relay, or nothing if there is none. Whoever waits for it does not wait long. */

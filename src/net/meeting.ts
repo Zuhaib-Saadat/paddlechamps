@@ -5,7 +5,7 @@ import type { Link } from './link.ts';
 export interface PersonView { id: string; name: string; here: boolean; /** Is on the line, but looks at another app. */ apart: boolean; ready: boolean; wins: number; /** What they wear and their level, as the code of wardrobe.ts, and their hand. */ look: string; hand: 1 | -1; /** What friends know them by. Empty: they have no friends yet. */ desk: string }
 /** The last match that was played to its end. n counts them. names: winner, loser. */
 export interface LastView { n: number; won: string; lost: string; names: [string, string]; score: [number, number] }
-export interface RoomView { kind: 'lobby' | 'random'; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; /** Who served first in the running match. */ first: 0 | 1; /** Goes up whenever play begins or goes on after a stop. */ go: number; /** Who may choose the lobby's name and its arena. */ host: string; title: string; arena: string; last: LastView | null; /** Who asks you to be friends, whom you have asked, and who has become your friend in this lobby. */ asks: string[]; asked: string[]; pals: string[]; people: PersonView[] }
+export interface RoomView { kind: 'lobby' | 'random'; you: string; pair: number; meet: number; rest: boolean; started: boolean; streak: { id: string; n: number }; score: [number, number]; /** Who served first in the running match. */ first: 0 | 1; /** Goes up whenever play begins or goes on after a stop. */ go: number; /** Who may choose the lobby's name and its arena. */ host: string; title: string; arena: string; last: LastView | null; /** Who asks you to be friends, whom you have asked, and who has become your friend in this lobby. */ asks: string[]; asked: string[]; pals: string[]; /** Somebody sits in the stands and watches. */ eyes: boolean; people: PersonView[] }
 export interface Talk { from: string; name: string; text: string }
 /** So many messages stay, to scroll back to. */
 export const LINES = 100;
@@ -15,6 +15,8 @@ export interface Ice { urls: string[]; username: string; credential: string }
 const WAY = /^(stun|turns?):[a-z0-9.-]{1,80}(:\d{1,5})?(\?transport=(udp|tcp))?$/;
 
 const PULSE = '.', EVERY = 2000;
+/** How long to wait before the next try, in milliseconds: quick at first, because a match may be waiting, and slower if nobody answers for a minute. If the place is down, not every phone has to knock all the time. */
+export const patience = (tries: number) => (tries < 8 ? Math.min(900, 300 * 2 ** tries) : (tries < 20 ? 4000 : 30000) * (0.75 + Math.random() * 0.5));
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null, str = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : ''), int = (x: unknown) => (Number.isInteger(x) && Math.abs(x as number) < 1e9 ? (x as number) : 0);
 const two = (x: unknown): [number, number] => (Array.isArray(x) ? [int(x[0]), int(x[1])] : [0, 0]);
 
@@ -24,7 +26,7 @@ const ids = (x: unknown): string[] => (Array.isArray(x) ? x.slice(0, 20).filter(
 export function hear(m: unknown): FromRoom | null {
   if (!obj(m)) return null;
   switch (m.room) {
-    case 'state': { const s = obj(m.streak) ? m.streak : {}, l = obj(m.last) ? m.last : null, names = l && Array.isArray(l.names) ? l.names : []; if (!Array.isArray(m.people)) return null; return { room: 'state', kind: m.kind === 'random' ? 'random' : 'lobby', you: str(m.you, 20), pair: int(m.pair), meet: int(m.meet), rest: m.rest === true, started: m.started === true, streak: { id: str(s.id, 20), n: int(s.n) }, score: two(m.score), first: m.first === 1 ? 1 : 0, go: int(m.go), host: str(m.host, 20), title: str(m.title, 24), arena: str(m.arena, 16) || 'mix', last: l && { n: int(l.n), won: str(l.won, 20), lost: str(l.lost, 20), names: [str(names[0], 20) || 'Player', str(names[1], 20) || 'Player'], score: two(l.score) }, asks: ids(m.asks), asked: ids(m.asked), pals: ids(m.pals), people: m.people.slice(0, 20).filter(obj).map(p => ({ id: str(p.id, 20), name: str(p.name, 20) || 'Player', here: p.here === true, apart: p.apart === true, ready: p.ready === true, wins: int(p.wins), look: str(p.look, 40), hand: p.hand === -1 ? -1 as const : 1 as const, desk: /^[a-f0-9]{32}$/.test(str(p.desk, 40)) ? str(p.desk, 32) : '' })) }; }
+    case 'state': { const s = obj(m.streak) ? m.streak : {}, l = obj(m.last) ? m.last : null, names = l && Array.isArray(l.names) ? l.names : []; if (!Array.isArray(m.people)) return null; return { room: 'state', eyes: m.eyes !== false, kind: m.kind === 'random' ? 'random' : 'lobby', you: str(m.you, 20), pair: int(m.pair), meet: int(m.meet), rest: m.rest === true, started: m.started === true, streak: { id: str(s.id, 20), n: int(s.n) }, score: two(m.score), first: m.first === 1 ? 1 : 0, go: int(m.go), host: str(m.host, 20), title: str(m.title, 24), arena: str(m.arena, 16) || 'mix', last: l && { n: int(l.n), won: str(l.won, 20), lost: str(l.lost, 20), names: [str(names[0], 20) || 'Player', str(names[1], 20) || 'Player'], score: two(l.score) }, asks: ids(m.asks), asked: ids(m.asked), pals: ids(m.pals), people: m.people.slice(0, 20).filter(obj).map(p => ({ id: str(p.id, 20), name: str(p.name, 20) || 'Player', here: p.here === true, apart: p.apart === true, ready: p.ready === true, wins: int(p.wins), look: str(p.look, 40), hand: p.hand === -1 ? -1 as const : 1 as const, desk: /^[a-f0-9]{32}$/.test(str(p.desk, 40)) ? str(p.desk, 32) : '' })) }; }
     case 'score': return { room: 'score', pair: int(m.pair), score: two(m.score) };
     case 'talk': return Array.isArray(m.chat) ? { room: 'talk', all: m.all === true, chat: m.chat.slice(-LINES).filter(obj).map(c => ({ from: str(c.from, 20), name: str(c.name, 20), text: str(c.text, 140) })) } : null;
     case 'match': return typeof m.code === 'string' && /^[a-z0-9]{6,16}$/.test(m.code) ? { room: 'match', code: m.code } : null;
@@ -72,7 +74,9 @@ export class Meeting implements Link {
   }
   /** Lets go of the socket without listening to it any longer: a dead line can take minutes to notice that it is dead. */
   private drop() { const w = this.ws; this.ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch { /* was never open */ } } }
-  private retry() { this.drop(); if (this.over) return; if (this.up) { this.up = false; this.onLine(false); } clearTimeout(this.again); this.again = setTimeout(() => this.open(), Math.min(4000, 300 * 2 ** this.tries++)); }
+  private retry() { this.drop(); if (this.over) return; if (this.up) { this.up = false; this.onLine(false); } if (this.tries === 6) this.onLine(false); clearTimeout(this.again); this.again = setTimeout(() => this.open(), patience(this.tries++)); }
+  /** Has tried for a while without getting through. */
+  get failing() { return !this.up && this.tries > 5; }
   private check() { if (document.hidden) return; if (this.ws && performance.now() - this.heard > this.deaf) return this.retry(); if (this.ws?.readyState === 1) this.ws.send(PULSE); }
   /** Tells whether the player looks at the game or at another app: the line may live on, but nobody answers. */
   private seen() { this.send({ to: 'here', on: !document.hidden }); }

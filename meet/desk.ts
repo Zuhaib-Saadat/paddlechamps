@@ -3,6 +3,7 @@
 //
 // A phone opens its desk with a secret number. Others know only what is made out of it (`idOf`), and with that they get nothing unless they
 // are on this desk's list. Friendship is written down on both desks: who is missing on one of them is soon taken off the other (`list`).
+import { Bucket } from './limit.ts';
 import { cleanName } from './room.ts';
 
 export const FRIENDS = 50;
@@ -37,6 +38,8 @@ export function cleanCard(x: unknown): Card {
 }
 
 export class Desk {
+  /** Each look asks every friend's desk. The game looks every twelve seconds. */
+  private looks = new Bucket(10, 0.2); private cards = new Bucket(20, 0.2);
   d: Data; private io: Io; private asked = new Map<string, number>();
   constructor(me: string, io: Io, d?: Data) { this.io = io; this.d = { me, card: cleanCard(null), friends: [], asks: [], seen: 0, ...d }; }
   knows(id: unknown) { return this.d.friends.find(f => f.id === id); }
@@ -71,8 +74,8 @@ export class Desk {
   async hear(m: Record<string, unknown>, now: number): Promise<void> {
     const d = this.d, who = String(m.who ?? ''), f = this.knows(who);
     switch (m.to) {
-      case 'card': { if (!d.friends.length) return; const c = cleanCard(m.card); if (JSON.stringify(c) === JSON.stringify(d.card)) return; d.card = c; return this.io.save(); }
-      case 'list': return this.list();
+      case 'card': { if (!d.friends.length) return; const c = cleanCard(m.card); if (JSON.stringify(c) === JSON.stringify(d.card) || !this.cards.take(now)) return; d.card = c; return this.io.save(); }
+      case 'list': return this.looks.take(now) ? this.list() : undefined;
       case 'invite': {
         const code = String(m.code ?? ''); if (!f || !CODE.test(code)) return; if (now - (this.asked.get(who) ?? -99) < ASK.again) return; this.asked.set(who, now);
         const r = await this.io.call(who, 'ask', { from: d.me, name: d.card.name, code }); return this.io.say({ desk: 'sent', who, on: r?.ok ? r.on : 'off' });

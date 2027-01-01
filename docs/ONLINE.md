@@ -94,7 +94,13 @@ Open the game in two different browsers (or one of them in a private window): tw
 
 ## What it costs
 
-Nothing up to 100,000 requests a day; 20 messages count as one request. A match of five minutes needs about 650, so about 150 matches a day. After that new matches fail until midnight UTC. Nothing is ever charged on the free plan.
+Nothing up to 100,000 requests a day; 20 messages count as one request. Measured on 2027-01-01: a match of five minutes needs about 200 while the phones hear each other directly, and about 600 if they don't or if somebody watches. That makes 160 to 500 matches a day. After that new matches fail until midnight UTC. Nothing is ever charged on the free plan.
+
+Three things keep it that low:
+
+- **Positions** are most of the messages. While the direct way works and nobody watches, the meeting place gets only every fifth (`watched` in `src/net/wire.ts`). Points, shots and stops always go both ways.
+- **Writing:** a lobby is written down only when something has changed, once a second at most (`keep` in `meet/worker.ts`).
+- **Limits** (`meet/limit.ts`): so many messages and changes for each person, and so many new lines a minute from one internet address (`VISITS` in `meet/wrangler.jsonc`). That address is counted for a minute and never kept. Who gets no answer tries again quickly for a few seconds, because a match may be waiting, and then more and more slowly (`patience` in `src/net/meeting.ts`).
 
 Friends add a little: opening the game costs one request, and looking at the list one per friend every 12 seconds. Ten friends, looked at for a minute, are about 50 requests.
 
