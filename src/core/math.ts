@@ -7,7 +7,9 @@ export const smooth = (k: number) => k * k * (3 - 2 * k);
 /** Small seeded random source, so that a match can be replayed and tests always see the same rallies. */
 export class Rng {
   private s: number;
-  constructor(seed = 1) { this.s = (seed >>> 0) || 1; }
+  constructor(seed = 1) {
+    this.s = seed >>> 0 || 1;
+  }
   next(): number {
     this.s = (this.s + 0x6d2b79f5) >>> 0;
     let t = this.s;
@@ -15,8 +17,14 @@ export class Rng {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
-  range(a: number, b: number) { return a + (b - a) * this.next(); }
+  range(a: number, b: number) {
+    return a + (b - a) * this.next();
+  }
   /** Roughly normal, spread 1, never beyond 2.6. */
-  bell() { return clamp((this.next() + this.next() + this.next() + this.next() - 2) * 1.732, -2.6, 2.6); }
-  pick<T>(list: readonly T[]): T { return list[Math.floor(this.next() * list.length)]!; }
+  bell() {
+    return clamp((this.next() + this.next() + this.next() + this.next() - 2) * 1.732, -2.6, 2.6);
+  }
+  pick<T>(list: readonly T[]): T {
+    return list[Math.floor(this.next() * list.length)]!;
+  }
 }

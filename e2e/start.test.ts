@@ -6,24 +6,85 @@ import { KNOWN, finish, open, sleep } from './browser.ts';
 after(finish);
 
 test('the game starts, and starts again without internet', async () => {
-  const p = await open({ saved: KNOWN }); assert.equal(await p.at(), 'title'); await p.page.evaluate('navigator.serviceWorker.ready'); await p.page.waitForFunction("caches.keys().then(k => k.length > 0)");
-  await p.context.setOffline(true); await p.page.reload(); await p.page.waitForFunction("window.game?.ui.get().screen === 'title'"); await p.do("g.sensorAsked = true; g.begin('rally')"); await p.until("return u.screen === 'play'"); await p.close(/getRegistration|ServiceWorker|fetching the script/);
+  const p = await open({ saved: KNOWN });
+  assert.equal(await p.at(), 'title');
+  await p.page.evaluate('navigator.serviceWorker.ready');
+  await p.page.waitForFunction('caches.keys().then(k => k.length > 0)');
+  await p.context.setOffline(true);
+  await p.page.reload();
+  await p.page.waitForFunction("window.game?.ui.get().screen === 'title'");
+  await p.do("g.sensorAsked = true; g.begin('rally')");
+  await p.until("return u.screen === 'play'");
+  await p.close(/getRegistration|ServiceWorker|fetching the script/);
 });
 test('a program that does not arrive is no empty page', async () => {
-  const p = await open({ fails: true, before: x => x.route('**/*.js', r => r.abort()) }); await sleep(800); assert.match(await p.read(), /didn't load.*Try again/); await p.close();
-  const q = await open({ fails: true, before: x => x.route('**/assets/*.js', async r => { const b = await (await r.fetch()).body(); await r.fulfill({ contentType: 'text/javascript', body: b.subarray(0, b.length >> 1) }); }) }); await sleep(1500); assert.match(await q.read(), /didn't start.*Try again/); await q.close(/SyntaxError/);
+  const p = await open({ fails: true, before: x => x.route('**/*.js', r => r.abort()) });
+  await sleep(800);
+  assert.match(await p.read(), /didn't load.*Try again/);
+  await p.close();
+  const q = await open({
+    fails: true,
+    before: x =>
+      x.route('**/assets/*.js', async r => {
+        const b = await (await r.fetch()).body();
+        await r.fulfill({ contentType: 'text/javascript', body: b.subarray(0, b.length >> 1) });
+      }),
+  });
+  await sleep(1500);
+  assert.match(await q.read(), /didn't start.*Try again/);
+  await q.close(/SyntaxError/);
 });
-test('fonts that never arrive hold nobody up for long', async () => { const p = await open({ before: x => x.route('**/*.woff2', () => undefined) }); assert.equal(await p.at(), 'title'); await p.close(); });
+test('fonts that never arrive hold nobody up for long', async () => {
+  const p = await open({ before: x => x.route('**/*.woff2', () => undefined) });
+  assert.equal(await p.at(), 'title');
+  await p.close();
+});
 test('a phone that saves nothing says so, and the game goes on', async () => {
-  const p = await open({ before: x => x.addInitScript("Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }") }); await p.do('g.set({ sound: 0 })'); await sleep(200); assert.match(await p.read(), /Nothing gets saved/); await p.tap(/^OK/); await p.do("g.begin('rally')"); await p.until("return u.screen === 'play'"); await p.close();
-  const q = await open({ before: x => x.addInitScript("Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } })") }); assert.equal(await q.at(), 'title'); await q.close();
+  const p = await open({
+    before: x => x.addInitScript("Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }"),
+  });
+  await p.do('g.set({ sound: 0 })');
+  await sleep(200);
+  assert.match(await p.read(), /Nothing gets saved/);
+  await p.tap(/^OK/);
+  await p.do("g.begin('rally')");
+  await p.until("return u.screen === 'play'");
+  await p.close();
+  const q = await open({
+    before: x =>
+      x.addInitScript("Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } })"),
+  });
+  assert.equal(await q.at(), 'title');
+  await q.close();
 });
-test('without 3D there is an explanation', async () => { const p = await open({ fails: true, before: x => x.addInitScript("HTMLCanvasElement.prototype.getContext = () => null") }); await sleep(1500); assert.match(await p.read(), /no WebGL/); await p.close(); });
+test('without 3D there is an explanation', async () => {
+  const p = await open({ fails: true, before: x => x.addInitScript('HTMLCanvasElement.prototype.getContext = () => null') });
+  await sleep(1500);
+  assert.match(await p.read(), /no WebGL/);
+  await p.close();
+});
 test('an error that keeps coming back ends on a page with a way out, and nothing is lost', async () => {
-  const p = await open({ saved: { ...KNOWN, stars: { gramps: 2 } } }); await p.do("g.paint = () => { throw new Error('made by the test'); }"); await p.page.waitForSelector('.broken'); const t = await p.page.innerText('.broken'); assert.match(t, /Something broke/); assert.match(t, /Load again/); assert.match(t, /Copy details/);
-  assert.equal(await p.page.evaluate("JSON.parse(localStorage.pongerchamps).stars.gramps"), 2); await p.close(/made by the test/);
+  const p = await open({ saved: { ...KNOWN, stars: { gramps: 2 } } });
+  await p.do("g.paint = () => { throw new Error('made by the test'); }");
+  await p.page.waitForSelector('.broken');
+  const t = await p.page.innerText('.broken');
+  assert.match(t, /Something broke/);
+  assert.match(t, /Load again/);
+  assert.match(t, /Copy details/);
+  assert.equal(await p.page.evaluate('JSON.parse(localStorage.pongerchamps).stars.gramps'), 2);
+  await p.close(/made by the test/);
 });
 test('graphics that the phone takes away pause the match, and it goes on when they are back', async () => {
-  const p = await open({ saved: KNOWN }); await p.do("g.begin('rally')"); await p.until("return u.screen === 'play'"); await p.do("window.chip = g.world.stage.gl.getContext().getExtension('WEBGL_lose_context'); window.chip.loseContext()"); await sleep(200); assert.equal(await p.at(), 'play/pause');
-  await p.do('window.chip.restoreContext()'); await sleep(7000); assert.equal(await p.at(), 'play/pause', 'not given up on'); await p.tap(/^Continue/); await p.until("return u.screen === 'play' && !u.panel"); await p.close();
+  const p = await open({ saved: KNOWN });
+  await p.do("g.begin('rally')");
+  await p.until("return u.screen === 'play'");
+  await p.do("window.chip = g.world.stage.gl.getContext().getExtension('WEBGL_lose_context'); window.chip.loseContext()");
+  await sleep(200);
+  assert.equal(await p.at(), 'play/pause');
+  await p.do('window.chip.restoreContext()');
+  await sleep(7000);
+  assert.equal(await p.at(), 'play/pause', 'not given up on');
+  await p.tap(/^Continue/);
+  await p.until("return u.screen === 'play' && !u.panel");
+  await p.close();
 });

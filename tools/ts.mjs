@@ -8,9 +8,12 @@ import { transformSync } from 'rolldown/utils';
 registerHooks({
   load(url, context, next) {
     if (!/\.tsx?$/.test(url)) return next(url, context);
-    const file = fileURLToPath(url), out = transformSync(file, readFileSync(file, 'utf8'), { sourcemap: true });
+    const file = fileURLToPath(url),
+      out = transformSync(file, readFileSync(file, 'utf8'), { sourcemap: true });
     if (out.errors?.length) throw new Error(out.errors.map(e => e.message ?? e).join('\n'));
-    const map = out.map ? `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(out.map)).toString('base64')}` : '';
+    const map = out.map
+      ? `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(out.map)).toString('base64')}`
+      : '';
     return { format: 'module', source: out.code + map, shortCircuit: true };
   },
 });

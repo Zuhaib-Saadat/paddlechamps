@@ -6,15 +6,22 @@ import type { Grade } from '../core/shots.ts';
 
 const FAR = 3.1;
 export const CUE_TIME = 0.62;
-export const GRADE = { perfect: '#ffd23e', good: '#7dffa8', early: '#7fd4ff', late: '#ff9b6b', miss: '#ff5470' } as const satisfies Record<Grade, string>;
+export const GRADE = { perfect: '#ffd23e', good: '#7dffa8', early: '#7fd4ff', late: '#ff9b6b', miss: '#ff5470' } as const satisfies Record<
+  Grade,
+  string
+>;
 
 export interface CueState {
-  x: number; y: number; z: number;
+  x: number;
+  y: number;
+  z: number;
   /** Seconds until the best moment to swipe; negative afterwards. */
   left: number;
   /** Half the length of the perfect window in seconds. */
   window: number;
-  reach: boolean; high: boolean; held: boolean;
+  reach: boolean;
+  high: boolean;
+  held: boolean;
   /** A high ball on its way down: the ring is there early, broken into dashes. That means: come here and wait. */
   tall: boolean;
   /** The low ball for the snake shot: purple, with an S in it, and dashed as long as it means waiting. */
@@ -28,7 +35,20 @@ export const ESS = `float bow(vec2 q, float k) { vec2 a = q - vec2(0., k); float
 
 export class Cue {
   readonly mesh: THREE.Mesh;
-  private u = { size: { value: 0.16 }, left: { value: 9 }, band: { value: 0.1 }, color: { value: new THREE.Color('#fff') }, alpha: { value: 0 }, flash: { value: 0 }, flashColor: { value: new THREE.Color('#fff') }, fill: { value: 0 }, off: { value: 0 }, time: { value: 0 }, wait: { value: 0 }, low: { value: 0 } };
+  private u = {
+    size: { value: 0.16 },
+    left: { value: 9 },
+    band: { value: 0.1 },
+    color: { value: new THREE.Color('#fff') },
+    alpha: { value: 0 },
+    flash: { value: 0 },
+    flashColor: { value: new THREE.Color('#fff') },
+    fill: { value: 0 },
+    off: { value: 0 },
+    time: { value: 0 },
+    wait: { value: 0 },
+    low: { value: 0 },
+  };
   private shown = 0;
   private last = new THREE.Vector3();
   private flashT = 9;
@@ -38,7 +58,10 @@ export class Cue {
   constructor() {
     // One square that always faces the camera; the rings are drawn by the shader, so they stay sharp at any size.
     const mat = new THREE.ShaderMaterial({
-      uniforms: this.u, transparent: true, depthTest: false, depthWrite: false,
+      uniforms: this.u,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
       vertexShader: `uniform float size; varying vec2 p; void main() { p = position.xy * ${(FAR + 0.4).toFixed(2)}; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += p * size; gl_Position = projectionMatrix * c; }`,
       fragmentShader: `
         uniform float left, band, alpha, flash, fill, off, time, wait, low; uniform vec3 color, flashColor; varying vec2 p;
@@ -67,28 +90,43 @@ export class Cue {
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 20;
   }
 
   /** Tells how well the swipe was timed, in the grade's colour. */
-  flash(grade: Grade) { this.u.flashColor.value.set(GRADE[grade]); this.flashT = 0; }
+  flash(grade: Grade) {
+    this.u.flashColor.value.set(GRADE[grade]);
+    this.flashT = 0;
+  }
 
   update(dt: number, s: CueState | null) {
-    this.u.time.value += dt; this.flashT += dt;
-    const waiting = !!s && (s.tall || s.low) && s.left >= CUE_TIME, on = s && (s.left < CUE_TIME || waiting) && s.left > -0.16 && this.strength > 0;
+    this.u.time.value += dt;
+    this.flashT += dt;
+    const waiting = !!s && (s.tall || s.low) && s.left >= CUE_TIME,
+      on = s && (s.left < CUE_TIME || waiting) && s.left > -0.16 && this.strength > 0;
     this.shown += ((on ? 1 : 0) - this.shown) * Math.min(1, dt * (on ? 16 : 26));
     if (s && on) {
-      if (this.shown < 0.1) this.last.set(s.x, s.y, s.z); else this.last.lerp(P.set(s.x, s.y, s.z), Math.min(1, dt * 22));
-      this.u.left.value = s.left; this.u.band.value = clamp(s.window * (FAR - 1) / CUE_TIME, 0.07, 0.3);
-      this.u.color.value.lerp(C.set(!s.reach ? '#ff7d8f' : s.low ? (waiting ? '#e2c2ff' : '#c77dff') : waiting ? '#d5e8ff' : s.high ? '#ffcf30' : '#ffffff'), Math.min(1, dt * 24));
+      if (this.shown < 0.1) this.last.set(s.x, s.y, s.z);
+      else this.last.lerp(P.set(s.x, s.y, s.z), Math.min(1, dt * 22));
+      this.u.left.value = s.left;
+      this.u.band.value = clamp((s.window * (FAR - 1)) / CUE_TIME, 0.07, 0.3);
+      this.u.color.value.lerp(
+        C.set(!s.reach ? '#ff7d8f' : s.low ? (waiting ? '#e2c2ff' : '#c77dff') : waiting ? '#d5e8ff' : s.high ? '#ffcf30' : '#ffffff'),
+        Math.min(1, dt * 24),
+      );
       this.u.wait.value += ((waiting ? 1 : 0) - this.u.wait.value) * Math.min(1, dt * 18);
       this.u.low.value += ((s.low ? 1 : 0) - this.u.low.value) * Math.min(1, dt * 18);
-      this.u.fill.value += (((s.held ? 0.5 : 0) + (Math.abs(s.left) < s.window ? 0.45 : 0)) - this.u.fill.value) * Math.min(1, dt * 40);
-      this.u.off.value = s.reach ? 0 : s.off; this.u.size.value = s.high ? 0.185 : 0.16;
+      this.u.fill.value += ((s.held ? 0.5 : 0) + (Math.abs(s.left) < s.window ? 0.45 : 0) - this.u.fill.value) * Math.min(1, dt * 40);
+      this.u.off.value = s.reach ? 0 : s.off;
+      this.u.size.value = s.high ? 0.185 : 0.16;
     }
     this.u.alpha.value = this.shown * this.strength;
     this.u.flash.value = this.flashT < 0.34 ? Math.max(0.002, this.flashT / 0.34) : 0;
-    this.mesh.position.copy(this.last); this.mesh.visible = this.shown > 0.01 || this.flashT < 0.34;
+    this.mesh.position.copy(this.last);
+    this.mesh.visible = this.shown > 0.01 || this.flashT < 0.34;
   }
 }
-const P = new THREE.Vector3(), C = new THREE.Color();
+const P = new THREE.Vector3(),
+  C = new THREE.Color();

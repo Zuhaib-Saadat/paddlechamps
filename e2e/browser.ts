@@ -12,38 +12,104 @@ export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 let browser: Promise<Browser> | undefined;
 const launch = () => (browser ??= chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] }));
-export const finish = async () => { await (await browser)?.close(); browser = undefined; };
+export const finish = async () => {
+  await (await browser)?.close();
+  browser = undefined;
+};
 
-export interface Options { size?: [number, number]; saved?: object; query?: string; /** The same phone as another page. */ on?: BrowserContext; /** Time only goes on when told to. */ clock?: boolean; before?: (p: Page) => Promise<unknown>; /** The game is not expected to start. */ fails?: boolean }
+export interface Options {
+  size?: [number, number];
+  saved?: object;
+  query?: string /** The same phone as another page. */;
+  on?: BrowserContext /** Time only goes on when told to. */;
+  clock?: boolean;
+  before?: (p: Page) => Promise<unknown> /** The game is not expected to start. */;
+  fails?: boolean;
+}
 
 export class Phone {
-  page: Page; context: BrowserContext; errors: string[] = [];
-  constructor(page: Page, context: BrowserContext) { this.page = page; this.context = context; }
+  page: Page;
+  context: BrowserContext;
+  errors: string[] = [];
+  constructor(page: Page, context: BrowserContext) {
+    this.page = page;
+    this.context = context;
+  }
   /** Runs in the page; `g` is the game. */
-  do<T>(f: string): Promise<T> { return this.page.evaluate(`(async () => { const g = window.game, u = g?.ui.get(); ${f} })()`); }
+  do<T>(f: string): Promise<T> {
+    return this.page.evaluate(`(async () => { const g = window.game, u = g?.ui.get(); ${f} })()`);
+  }
   /** Where the player is: screen, panel, mode. */
-  at(): Promise<string> { return this.do("return [u.screen, u.panel].filter(Boolean).join('/')"); }
+  at(): Promise<string> {
+    return this.do("return [u.screen, u.panel].filter(Boolean).join('/')");
+  }
   /** What can be read. */
-  read(): Promise<string> { return this.page.evaluate("document.getElementById('ui').innerText.replace(/\\s+/g, ' ')"); }
+  read(): Promise<string> {
+    return this.page.evaluate("document.getElementById('ui').innerText.replace(/\\s+/g, ' ')");
+  }
   /** Taps a button by what it says. */
-  async tap(what: RegExp) { const ok = await this.page.evaluate(`(() => { const b = [...document.querySelectorAll('#ui button')].find(b => ${what}.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') ?? ''))); b?.click(); return !!b; })()`); assert.ok(ok, `no button ${what} among: ${(await this.read()).slice(0, 300)}`); }
+  async tap(what: RegExp) {
+    const ok = await this.page.evaluate(
+      `(() => { const b = [...document.querySelectorAll('#ui button')].find(b => ${what}.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') ?? ''))); b?.click(); return !!b; })()`,
+    );
+    assert.ok(ok, `no button ${what} among: ${(await this.read()).slice(0, 300)}`);
+  }
   /** Milliseconds of game time, only with `clock`. */
-  run(ms: number) { return this.page.clock.runFor(ms); }
+  run(ms: number) {
+    return this.page.clock.runFor(ms);
+  }
   /** Waits until f says yes, in game time with `clock` and in real time without. */
-  async until(f: string, secs = 20, clock = false) { for (let t = 0; t < secs * 1000; t += clock ? 250 : 60) { if (await this.do(f)) return; await (clock ? this.run(250) : sleep(60)); } assert.fail(`never happens within ${secs} s: ${f} (now ${await this.at().catch(() => 'not started')})`); }
-  audit(): Promise<string[]> { return this.page.evaluate('window.audit()'); }
-  async close(expected?: RegExp) { const bad = this.errors.filter(e => !expected?.test(e)); await this.context.close(); assert.deepEqual(bad, [], 'errors in the page'); }
+  async until(f: string, secs = 20, clock = false) {
+    for (let t = 0; t < secs * 1000; t += clock ? 250 : 60) {
+      if (await this.do(f)) return;
+      await (clock ? this.run(250) : sleep(60));
+    }
+    assert.fail(`never happens within ${secs} s: ${f} (now ${await this.at().catch(() => 'not started')})`);
+  }
+  audit(): Promise<string[]> {
+    return this.page.evaluate('window.audit()');
+  }
+  async close(expected?: RegExp) {
+    const bad = this.errors.filter(e => !expected?.test(e));
+    await this.context.close();
+    assert.deepEqual(bad, [], 'errors in the page');
+  }
 }
 
 export async function open(o: Options = {}): Promise<Phone> {
-  const [width, height] = o.size ?? [414, 900], context = o.on ?? await (await launch()).newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true }), page = await context.newPage(), phone = new Phone(page, context);
-  page.on('pageerror', e => phone.errors.push(String(e.stack || e).slice(0, 600))); page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource|WebSocket|Blocked call to navigator.vibrate/.test(m.text())) phone.errors.push(m.text().slice(0, 400)); });
-  await page.addInitScript(text('./chip.js')); await page.addInitScript(text('./audit.js')); await page.addInitScript('Element.prototype.requestFullscreen = async () => {};');
-  if (o.saved) await page.addInitScript(s => { if (!localStorage.getItem('pongerchamps')) localStorage.setItem('pongerchamps', s); }, JSON.stringify(o.saved));
+  const [width, height] = o.size ?? [414, 900],
+    context =
+      o.on ?? (await (await launch()).newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })),
+    page = await context.newPage(),
+    phone = new Phone(page, context);
+  page.on('pageerror', e => phone.errors.push(String(e.stack || e).slice(0, 600)));
+  page.on('console', m => {
+    if (m.type() === 'error' && !/ERR_|Failed to load resource|WebSocket|Blocked call to navigator.vibrate/.test(m.text()))
+      phone.errors.push(m.text().slice(0, 400));
+  });
+  await page.addInitScript(text('./chip.js'));
+  await page.addInitScript(text('./audit.js'));
+  await page.addInitScript('Element.prototype.requestFullscreen = async () => {};');
+  if (o.saved)
+    await page.addInitScript(s => {
+      if (!localStorage.getItem('pongerchamps')) localStorage.setItem('pongerchamps', s);
+    }, JSON.stringify(o.saved));
   if (o.clock) await page.clock.install({ time: new Date('2027-01-05T15:00:00') });
-  await o.before?.(page); await page.goto(URL_ + (o.query ?? ''), { waitUntil: 'commit' }); if (o.fails) return phone;
-  if (o.clock) { for (let i = 0; i < 600 && !(await page.evaluate("window.game?.ui.get().screen === 'title' || window.game?.ui.get().screen === 'lobby'")); i++) { await page.clock.runFor(50); await sleep(10); } } else await page.waitForFunction("window.game && window.game.ui.get().screen !== 'boot'", null, { timeout: 30000 });
-  await page.evaluate(BOT); return phone;
+  await o.before?.(page);
+  await page.goto(URL_ + (o.query ?? ''), { waitUntil: 'commit' });
+  if (o.fails) return phone;
+  if (o.clock) {
+    for (
+      let i = 0;
+      i < 600 && !(await page.evaluate("window.game?.ui.get().screen === 'title' || window.game?.ui.get().screen === 'lobby'"));
+      i++
+    ) {
+      await page.clock.runFor(50);
+      await sleep(10);
+    }
+  } else await page.waitForFunction("window.game && window.game.ui.get().screen !== 'boot'", null, { timeout: 30000 });
+  await page.evaluate(BOT);
+  return phone;
 }
 
 /** A player that returns every ball while `bot.on`, and against friends serves in any case; and a phone that is held still. */

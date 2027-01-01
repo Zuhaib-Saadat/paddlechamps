@@ -120,9 +120,8 @@ export function SpeedTest({ game }: { game: Game }) {
       <div className="stack backup">
         {text === null ? (
           <p>
-            Start it and put your phone down for three minutes. Two computer players play in all six arenas, and the game
-            counts how smoothly your phone draws them. At the end you swipe a few times. Nothing is sent. You get the numbers
-            to copy.
+            Start it and put your phone down for three minutes. Two computer players play in all six arenas, and the game counts how
+            smoothly your phone draws them. At the end you swipe a few times. Nothing is sent. You get the numbers to copy.
           </p>
         ) : (
           <textarea className="numbers" ref={field} rows={9} readOnly value={text} aria-label="The numbers" data-scroll />

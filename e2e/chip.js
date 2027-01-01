@@ -24,19 +24,26 @@
     let lost = false;
     const own = {
       canvas,
-      getParameter: p => (p === K.SCISSOR_BOX || p === K.VIEWPORT ? [0, 0, canvas.width, canvas.height] : limits.get(p) ?? 0),
+      getParameter: p => (p === K.SCISSOR_BOX || p === K.VIEWPORT ? [0, 0, canvas.width, canvas.height] : (limits.get(p) ?? 0)),
       getContextAttributes: () => ({ alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true }),
       getSupportedExtensions: () => [],
       getExtension: name =>
         name === 'WEBGL_lose_context'
           ? {
-              loseContext: () => { lost = true; canvas.dispatchEvent(new WebGLContextEvent('webglcontextlost', { cancelable: true })); },
-              restoreContext: () => { lost = false; canvas.dispatchEvent(new WebGLContextEvent('webglcontextrestored')); },
+              loseContext: () => {
+                lost = true;
+                canvas.dispatchEvent(new WebGLContextEvent('webglcontextlost', { cancelable: true }));
+              },
+              restoreContext: () => {
+                lost = false;
+                canvas.dispatchEvent(new WebGLContextEvent('webglcontextrestored'));
+              },
             }
           : null,
       getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
       getShaderParameter: () => true,
-      getProgramParameter: (_, what) => (what === K.ACTIVE_UNIFORMS || what === K.ACTIVE_ATTRIBUTES || what === K.ACTIVE_UNIFORM_BLOCKS ? 0 : true),
+      getProgramParameter: (_, what) =>
+        what === K.ACTIVE_UNIFORMS || what === K.ACTIVE_ATTRIBUTES || what === K.ACTIVE_UNIFORM_BLOCKS ? 0 : true,
       getShaderInfoLog: () => '',
       getProgramInfoLog: () => '',
       getAttribLocation: () => -1,
@@ -47,7 +54,8 @@
       isContextLost: () => lost,
       clientWaitSync: () => K.ALREADY_SIGNALED,
     };
-    for (const what of ['Buffer', 'Framebuffer', 'Program', 'Renderbuffer', 'Shader', 'Texture', 'VertexArray', 'Query', 'Sampler']) own['create' + what] = () => ({});
+    for (const what of ['Buffer', 'Framebuffer', 'Program', 'Renderbuffer', 'Shader', 'Texture', 'VertexArray', 'Query', 'Sampler'])
+      own['create' + what] = () => ({});
     own.fenceSync = () => ({});
     const nothing = () => undefined;
     return new Proxy(own, {
@@ -69,5 +77,7 @@
   };
   // A chip that draws nothing also has no picture to hand out.
   const url = HTMLCanvasElement.prototype.toDataURL;
-  HTMLCanvasElement.prototype.toDataURL = function (...a) { return made.has(this) ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : url.apply(this, a); };
+  HTMLCanvasElement.prototype.toDataURL = function (...a) {
+    return made.has(this) ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : url.apply(this, a);
+  };
 })();

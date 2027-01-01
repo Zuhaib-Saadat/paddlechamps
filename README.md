@@ -4,19 +4,19 @@
 
 ## How to play
 
-| Phone | What happens | Computer |
-|---|---|---|
-| turn it like a steering wheel | run left and right | A, D |
-| tip it forward or back | step to the table and lean in over it for a short ball, or step away | W, S |
-| swipe up as the ring closes | drive (topspin); a faster flick is a faster ball | drag the mouse |
-| swipe diagonally | aim | |
-| swipe up in an arc | the ball bends the same way | |
-| swipe down | chop (backspin); short and gentle is a drop shot | |
-| tap | block, the safest answer to a smash; from far back a lob | Space or click |
-| hold, then swipe up | power shot, and a smash when the ring is gold. Mistime it and you miss | |
-| draw a circle, done as the ring closes | around the world: once around yourself and into the ball | |
-| step back into the purple circle, let the ball drop, draw an S | snake: from below the table, bends in the air and kicks away | |
-| tap, press again at once and hold, swipe up at the top of the bounce | jump smash: no ring helps with this one | |
+| Phone                                                                | What happens                                                           | Computer       |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------- |
+| turn it like a steering wheel                                        | run left and right                                                     | A, D           |
+| tip it forward or back                                               | step to the table and lean in over it for a short ball, or step away   | W, S           |
+| swipe up as the ring closes                                          | drive (topspin); a faster flick is a faster ball                       | drag the mouse |
+| swipe diagonally                                                     | aim                                                                    |                |
+| swipe up in an arc                                                   | the ball bends the same way                                            |                |
+| swipe down                                                           | chop (backspin); short and gentle is a drop shot                       |                |
+| tap                                                                  | block, the safest answer to a smash; from far back a lob               | Space or click |
+| hold, then swipe up                                                  | power shot, and a smash when the ring is gold. Mistime it and you miss |                |
+| draw a circle, done as the ring closes                               | around the world: once around yourself and into the ball               |                |
+| step back into the purple circle, let the ball drop, draw an S       | snake: from below the table, bends in the air and kicks away           |                |
+| tap, press again at once and hold, swipe up at the top of the bounce | jump smash: no ring helps with this one                                |                |
 
 Timing is everything: on the beat the ball goes exactly where you aimed. Too late and it floats up, an invitation for the other side to smash. Too early and it dives.
 
@@ -54,20 +54,20 @@ Online matches need a small meeting place at Cloudflare (free): [docs/ONLINE.md]
 
 Every push to `main` runs the tests, builds the game and publishes it on GitHub Pages. If a test fails, the version online stays.
 
-| Folder | What is in it |
-|---|---|
-| `src/core` | the rules: ball, shots, timing, match, computer opponent. No screen, no browser, 120 steps a second, exactly repeatable |
-| `src/input` | sensor to lean, thumb to stroke, stick and keyboard as fallback |
-| `src/render` | the 3D world: arenas, characters, ball, effects, camera |
-| `src/audio` | sounds and music, made in code |
-| `src/app` | menus, score, settings, tutorial, saved progress (React) |
-| `src/net` | what two phones tell each other, tested over a simulated bad line |
-| `src/profile.ts` | experience, levels, style points and the goals of the day |
-| `src/wardrobe.ts` | everything in the locker, what it costs, and an outfit as a short code |
-| `src/care.ts` | looking after the pet |
-| `src/game.ts` | the conductor that connects all of them |
-| `src/road.ts` | the way through the endless rally: who comes when, where, and how good |
-| `src/roster.ts` | the eight opponents: how they play, look and talk |
-| `tools` | simulated matches, simulated people, and `lab.html`, a page that shows single characters and arenas |
+| Folder            | What is in it                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `src/core`        | the rules: ball, shots, timing, match, computer opponent. No screen, no browser, 120 steps a second, exactly repeatable |
+| `src/input`       | sensor to lean, thumb to stroke, stick and keyboard as fallback                                                         |
+| `src/render`      | the 3D world: arenas, characters, ball, effects, camera                                                                 |
+| `src/audio`       | sounds and music, made in code                                                                                          |
+| `src/app`         | menus, score, settings, tutorial, saved progress (React)                                                                |
+| `src/net`         | what two phones tell each other, tested over a simulated bad line                                                       |
+| `src/profile.ts`  | experience, levels, style points and the goals of the day                                                               |
+| `src/wardrobe.ts` | everything in the locker, what it costs, and an outfit as a short code                                                  |
+| `src/care.ts`     | looking after the pet                                                                                                   |
+| `src/game.ts`     | the conductor that connects all of them                                                                                 |
+| `src/road.ts`     | the way through the endless rally: who comes when, where, and how good                                                  |
+| `src/roster.ts`   | the eight opponents: how they play, look and talk                                                                       |
+| `tools`           | simulated matches, simulated people, and `lab.html`, a page that shows single characters and arenas                     |
 
 The design and the reasons behind it: [docs/SPEC.md](docs/SPEC.md). Other people's work: [CREDITS.md](CREDITS.md).

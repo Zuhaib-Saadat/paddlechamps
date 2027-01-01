@@ -9,43 +9,168 @@ const IN = "return g.club?.state === 'open'";
 const person = (name: string) => ({ ...KNOWN, name });
 /** The first one opens a lobby, the others come in by the link. */
 async function lobby(...names: string[]): Promise<Phone[]> {
-  const a = await open({ saved: person(names[0]!) }); await a.do('g.enterLobby()'); await a.until(IN); const code = await a.do<string>('return g.club.code'), l = [a];
-  for (const n of names.slice(1)) { const p = await open({ saved: person(n), query: `?with=${code}` }); await p.until(IN); l.push(p); } return l;
+  const a = await open({ saved: person(names[0]!) });
+  await a.do('g.enterLobby()');
+  await a.until(IN);
+  const code = await a.do<string>('return g.club.code'),
+    l = [a];
+  for (const n of names.slice(1)) {
+    const p = await open({ saved: person(n), query: `?with=${code}` });
+    await p.until(IN);
+    l.push(p);
+  }
+  return l;
 }
-const start = async (a: Phone, b: Phone) => { for (const p of [a, b]) await p.do("void g.play('friend')"); for (const p of [a, b]) await p.until("return u.screen === 'play' && u.mode === 'friend'"); };
+const start = async (a: Phone, b: Phone) => {
+  for (const p of [a, b]) await p.do("void g.play('friend')");
+  for (const p of [a, b]) await p.until("return u.screen === 'play' && u.mode === 'friend'");
+};
 const score = (p: Phone) => p.do<number[]>('return [...g.match.score]');
 const chat = (p: Phone) => p.do<string[]>('return g.club.now.chat.map(m => m.text)');
 /** A bare line to the meeting place, as any program could open it. */
-function raw(path: string, protocols?: string[]) { const ws = new WebSocket(MEET + path, protocols), got: string[] = [], closed = new Promise<number>(r => { ws.onclose = e => r(e.code); }); ws.onmessage = e => got.push(String(e.data)); return { ws, got, closed, ready: new Promise<void>((y, n) => { ws.onopen = () => y(); ws.onerror = () => n(new Error('refused')); }) }; }
+function raw(path: string, protocols?: string[]) {
+  const ws = new WebSocket(MEET + path, protocols),
+    got: string[] = [],
+    closed = new Promise<number>(r => {
+      ws.onclose = e => r(e.code);
+    });
+  ws.onmessage = e => got.push(String(e.data));
+  return {
+    ws,
+    got,
+    closed,
+    ready: new Promise<void>((y, n) => {
+      ws.onopen = () => y();
+      ws.onerror = () => n(new Error('refused'));
+    }),
+  };
+}
 
 test('two friends play a match to the end while a third one watches, and all see the same', async () => {
-  const [a, b, c] = await lobby('Anna', 'Ben', 'Cleo') as [Phone, Phone, Phone]; await start(a, b); await c.do('g.watch()'); await a.do('window.bot.on = true'); await b.do('window.bot.on = false');
-  await a.until('return g.match.score[0] >= 3', 60); await c.until('return g.ui.get().score.some(n => n >= 2)', 20); const x = await score(a); await sleep(400); const y = await score(b); assert.ok(y[1]! >= x[0]!, `${x} against ${y}`);
-  for (const p of [a, b, c]) await p.until("return u.screen === 'lobby' && !!g.club.room?.last", 90); const last = await Promise.all([a, b, c].map(p => p.do('return JSON.stringify(g.club.room.last)'))); assert.equal(new Set(last).size, 1); assert.match(String(last[0]), /Anna/);
-  assert.deepEqual(await c.do('return g.club.room.people.map(p => p.name)'), ['Anna', 'Cleo', 'Ben'], 'the winner stays, the loser goes to the end'); for (const p of [a, b, c]) await p.close();
+  const [a, b, c] = (await lobby('Anna', 'Ben', 'Cleo')) as [Phone, Phone, Phone];
+  await start(a, b);
+  await c.do('g.watch()');
+  await a.do('window.bot.on = true');
+  await b.do('window.bot.on = false');
+  await a.until('return g.match.score[0] >= 3', 60);
+  await c.until('return g.ui.get().score.some(n => n >= 2)', 20);
+  const x = await score(a);
+  await sleep(400);
+  const y = await score(b);
+  assert.ok(y[1]! >= x[0]!, `${x} against ${y}`);
+  for (const p of [a, b, c]) await p.until("return u.screen === 'lobby' && !!g.club.room?.last", 90);
+  const last = await Promise.all([a, b, c].map(p => p.do('return JSON.stringify(g.club.room.last)')));
+  assert.equal(new Set(last).size, 1);
+  assert.match(String(last[0]), /Anna/);
+  assert.deepEqual(
+    await c.do('return g.club.room.people.map(p => p.name)'),
+    ['Anna', 'Cleo', 'Ben'],
+    'the winner stays, the loser goes to the end',
+  );
+  for (const p of [a, b, c]) await p.close();
 });
 test('a line that breaks for two seconds stops nobody, and after ten the match goes on', async () => {
-  const [a, b] = await lobby('Anna', 'Ben') as [Phone, Phone]; await start(a, b); for (const p of [a, b]) await p.do('window.bot.on = true');
-  for (const secs of [2, 10]) { await a.context.setOffline(true); await sleep(secs * 1000); await a.context.setOffline(false); for (const p of [a, b]) await p.until("return u.screen === 'play' && !g.still && !u.wait", 30); }
-  await sleep(1500); const [x, y] = [await score(a), await score(b)]; assert.ok(Math.abs(x[0]! - y[1]!) + Math.abs(x[1]! - y[0]!) <= 1, `${x} against ${y}`); for (const p of [a, b]) await p.close();
+  const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone];
+  await start(a, b);
+  for (const p of [a, b]) await p.do('window.bot.on = true');
+  for (const secs of [2, 10]) {
+    await a.context.setOffline(true);
+    await sleep(secs * 1000);
+    await a.context.setOffline(false);
+    for (const p of [a, b]) await p.until("return u.screen === 'play' && !g.still && !u.wait", 30);
+  }
+  await sleep(1500);
+  const [x, y] = [await score(a), await score(b)];
+  assert.ok(Math.abs(x[0]! - y[1]!) + Math.abs(x[1]! - y[0]!) <= 1, `${x} against ${y}`);
+  for (const p of [a, b]) await p.close();
 });
 test('phrases and stickers arrive, typed words do not', async () => {
-  const [a, b] = await lobby('Anna', 'Ben') as [Phone, Phone]; await a.tap(/^Hello!/); await b.until('return g.club.now.chat.length === 1'); await sleep(800); await a.do("g.club.line.send({ to: 'chat', text: 'typed' })"); await a.until('return g.club.now.chat.length === 2'); await sleep(800); await a.do('g.chat(100)'); await b.until('return g.club.now.chat.length === 2');
-  assert.deepEqual(await chat(b), ['Hello!', 'Haha']); assert.match((await chat(a))[1]!, /typing is off/); assert.equal(await b.page.evaluate("document.querySelectorAll('.chat textarea').length"), 0); for (const p of [a, b]) { assert.deepEqual(await p.audit(), []); await p.close(); }
+  const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone];
+  await a.tap(/^Hello!/);
+  await b.until('return g.club.now.chat.length === 1');
+  await sleep(800);
+  await a.do("g.club.line.send({ to: 'chat', text: 'typed' })");
+  await a.until('return g.club.now.chat.length === 2');
+  await sleep(800);
+  await a.do('g.chat(100)');
+  await b.until('return g.club.now.chat.length === 2');
+  assert.deepEqual(await chat(b), ['Hello!', 'Haha']);
+  assert.match((await chat(a))[1]!, /typing is off/);
+  assert.equal(await b.page.evaluate("document.querySelectorAll('.chat textarea').length"), 0);
+  for (const p of [a, b]) {
+    assert.deepEqual(await p.audit(), []);
+    await p.close();
+  }
 });
 test('friends find each other, and whoever deletes their online data is gone from every list', async () => {
-  const [a, b] = await lobby('Anna', 'Ben') as [Phone, Phone], other = "g.club.room.people.find(p => p.id !== g.club.now.you).id"; await a.do(`g.befriend(${other})`); await sleep(400); await b.do(`g.befriend(${other})`);
-  await a.until("return g.pals.now.list?.[0]?.name === 'Ben'"); await b.until("return g.pals.now.list?.[0]?.name === 'Anna'"); await a.do('g.toOnline()'); await a.do('g.title()'); await a.do("g.panel('data')"); await sleep(300); await a.tap(/Delete my online/); await sleep(200); await a.tap(/Delete my online/); await a.until('return !g.saved.pals && !g.saved.desk'); assert.match(await a.read(), /Nothing about you is saved online/);
-  await b.do('g.pals.look()'); await b.until('return !g.saved.pals'); for (const p of [a, b]) await p.close();
+  const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone],
+    other = 'g.club.room.people.find(p => p.id !== g.club.now.you).id';
+  await a.do(`g.befriend(${other})`);
+  await sleep(400);
+  await b.do(`g.befriend(${other})`);
+  await a.until("return g.pals.now.list?.[0]?.name === 'Ben'");
+  await b.until("return g.pals.now.list?.[0]?.name === 'Anna'");
+  await a.do('g.toOnline()');
+  await a.do('g.title()');
+  await a.do("g.panel('data')");
+  await sleep(300);
+  await a.tap(/Delete my online/);
+  await sleep(200);
+  await a.tap(/Delete my online/);
+  await a.until('return !g.saved.pals && !g.saved.desk');
+  assert.match(await a.read(), /Nothing about you is saved online/);
+  await b.do('g.pals.look()');
+  await b.until('return !g.saved.pals');
+  for (const p of [a, b]) await p.close();
 });
 test('a reload in the middle of a match leads back into the lobby', async () => {
-  const [a, b] = await lobby('Anna', 'Ben') as [Phone, Phone]; await start(a, b); await a.page.reload(); await a.page.waitForFunction("window.game?.club?.state === 'open'"); assert.deepEqual(await a.do('return g.club.room.people.map(p => p.name).sort()'), ['Anna', 'Ben']); for (const p of [a, b]) await p.close();
+  const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone];
+  await start(a, b);
+  await a.page.reload();
+  await a.page.waitForFunction("window.game?.club?.state === 'open'");
+  assert.deepEqual(await a.do('return g.club.room.people.map(p => p.name).sort()'), ['Anna', 'Ben']);
+  for (const p of [a, b]) await p.close();
 });
 test('the meeting place keeps its limits, whoever asks', async () => {
-  const key = (n: number) => n.toString(16).padStart(32, '0'), http = MEET.replace('ws', 'http'); for (const p of ['/lobby/x', '/lobby/abcdefgh', '/secret', `/desk/friends/more?key=${key(1)}`]) assert.equal((await fetch(http + p)).status, 404, p); assert.equal((await fetch(`${http}/lobby/abcdefgh?key=${key(1)}`)).status, 426);
-  const gone = raw(`/lobby/nobodyhere?key=${key(1)}`); await gone.ready; await gone.closed; assert.match(gone.got.join(), /gone/);
-  const a = raw(`/lobby/hostile1?key=${key(2)}&make=1&name=Ann`), b = raw(`/lobby/hostile1?key=${key(3)}&name=Ben`); await a.ready; await b.ready; await sleep(300);
-  for (const x of ['', '{', 'null', '[]', '7', '{"to":5}', '{"to":"over","won":true,"pair":1}', '{"room":"state"}', '{"to":"watch"}', JSON.stringify({ to: 'name', name: { a: 1 } })]) a.ws.send(x); await sleep(300); assert.equal(a.ws.readyState, 1, 'junk is ignored');
-  const n = b.got.length; for (let i = 0; i < 200; i++) a.ws.send(JSON.stringify({ to: 'name', name: `N${i}` })); await sleep(800); assert.ok(b.got.length - n < 60, `${b.got.length - n} messages for 200 names`); assert.equal(a.ws.readyState, 1);
-  for (let i = 0; i < 400; i++) a.ws.send('{"k":"x"}'); assert.equal(await a.closed, 4002, 'a flood ends the line'); const c = raw(`/lobby/hostile1?key=${key(4)}`); await c.ready; c.ws.send('x'.repeat(7000)); assert.equal(await c.closed, 4002); b.ws.close();
+  const key = (n: number) => n.toString(16).padStart(32, '0'),
+    http = MEET.replace('ws', 'http');
+  for (const p of ['/lobby/x', '/lobby/abcdefgh', '/secret', `/desk/friends/more?key=${key(1)}`])
+    assert.equal((await fetch(http + p)).status, 404, p);
+  assert.equal((await fetch(`${http}/lobby/abcdefgh?key=${key(1)}`)).status, 426);
+  const gone = raw(`/lobby/nobodyhere?key=${key(1)}`);
+  await gone.ready;
+  await gone.closed;
+  assert.match(gone.got.join(), /gone/);
+  const a = raw(`/lobby/hostile1?key=${key(2)}&make=1&name=Ann`),
+    b = raw(`/lobby/hostile1?key=${key(3)}&name=Ben`);
+  await a.ready;
+  await b.ready;
+  await sleep(300);
+  for (const x of [
+    '',
+    '{',
+    'null',
+    '[]',
+    '7',
+    '{"to":5}',
+    '{"to":"over","won":true,"pair":1}',
+    '{"room":"state"}',
+    '{"to":"watch"}',
+    JSON.stringify({ to: 'name', name: { a: 1 } }),
+  ])
+    a.ws.send(x);
+  await sleep(300);
+  assert.equal(a.ws.readyState, 1, 'junk is ignored');
+  const n = b.got.length;
+  for (let i = 0; i < 200; i++) a.ws.send(JSON.stringify({ to: 'name', name: `N${i}` }));
+  await sleep(800);
+  assert.ok(b.got.length - n < 60, `${b.got.length - n} messages for 200 names`);
+  assert.equal(a.ws.readyState, 1);
+  for (let i = 0; i < 400; i++) a.ws.send('{"k":"x"}');
+  assert.equal(await a.closed, 4002, 'a flood ends the line');
+  const c = raw(`/lobby/hostile1?key=${key(4)}`);
+  await c.ready;
+  c.ws.send('x'.repeat(7000));
+  assert.equal(await c.closed, 4002);
+  b.ws.close();
 });

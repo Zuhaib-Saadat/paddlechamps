@@ -45,7 +45,13 @@ export const BOUNCE = {
 } as const;
 
 /** Where a player can stand, in their own frame. The end of the table is at z = 1.37. */
-export const COURT = { x: 1.65, zNear: 1.6, zReady: 1.95, zFar: 3.0, /** Only for a ball that is left to drop below the table. */ zDeep: 3.4 } as const;
+export const COURT = {
+  x: 1.65,
+  zNear: 1.6,
+  zReady: 1.95,
+  zFar: 3.0,
+  /** Only for a ball that is left to drop below the table. */ zDeep: 3.4,
+} as const;
 
 export const BODY = {
   speed: 3.8,

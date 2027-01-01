@@ -6,7 +6,18 @@ import paytone from '../assets/fonts/paytone-one.woff2';
 const PATIENCE = 4;
 
 export async function loadFonts() {
-  const list = [new FontFace('Paytone One', `url(${paytone}) format('woff2')`, { weight: '400' }), new FontFace('Nunito', `url(${nunito}) format('woff2')`, { weight: '200 1000' })];
-  const all = Promise.all(list.map(async f => { try { document.fonts.add(await f.load()); } catch { /* the system font will do */ } }));
+  const list = [
+    new FontFace('Paytone One', `url(${paytone}) format('woff2')`, { weight: '400' }),
+    new FontFace('Nunito', `url(${nunito}) format('woff2')`, { weight: '200 1000' }),
+  ];
+  const all = Promise.all(
+    list.map(async f => {
+      try {
+        document.fonts.add(await f.load());
+      } catch {
+        /* the system font will do */
+      }
+    }),
+  );
   await Promise.race([all, new Promise(late => setTimeout(late, PATIENCE * 1000))]);
 }

@@ -30,7 +30,13 @@ test('the first moments in an arena do not count, and nothing is counted between
   assert.equal(lap.sharp, 0.8);
   m.begin('orbit', 2, 0);
   assert.equal(m.end(1).gaps.fps, 0);
-  assert.deepEqual(m.laps.map(l => [l.place, l.round]), [['hall', 1], ['orbit', 2]]);
+  assert.deepEqual(
+    m.laps.map(l => [l.place, l.round]),
+    [
+      ['hall', 1],
+      ['orbit', 2],
+    ],
+  );
 });
 
 test('a finger waits for the next picture, and the first of several movements waits longest', () => {
@@ -55,7 +61,10 @@ test('the numbers to copy name every arena once, and in a long test the first an
     start: 1234,
     chore: 88,
     heap: [60, null],
-    battery: [{ level: 80, charging: false }, { level: 76, charging: false }],
+    battery: [
+      { level: 80, charging: false },
+      { level: 76, charging: false },
+    ],
     minutes: 9.04,
     version: '',
   };
