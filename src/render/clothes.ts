@@ -7,14 +7,20 @@ import { ball, box, cone, paint, pill, ring, shades, tint, tube, turned } from '
 type G = THREE.BufferGeometry;
 type Pen = CanvasRenderingContext2D;
 /** How far out the arms begin. */
-export const shoulder = (k: Look) => (k.body === 'girl' ? 0.158 : 0.172) * k.wide;
+export const shoulder = (k: Look) => (k.body === 'girl' ? 0.149 : 0.172) * k.wide;
+/** How deep the body is, seen from the side. A girl's is narrower from the front only, so that ties, bags and medals still lie on it. */
+const deep = (k: Look) => (k.body === 'girl' ? 0.94 : 0.88) * k.wide;
 const LONG: ReadonlySet<Look['pattern']> = new Set<Look['pattern']>(['hoodie', 'tuxedo', 'zigzag']);
 const scaled = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 
+/** The upper body from the hem to the neck: how far out it is at which height. */
+const outline = (k: Look): [number, number][] => (k.body === 'girl' ? [...(k.bottom && !k.long ? [[0.178, 0.462], [0.179, 0.5]] : [[0.205, 0.462], [0.195, 0.5]]) as [number, number][], [0.165, 0.575], [0.161, 0.625], [0.167, 0.695], [0.15, 0.775], [0.102, 0.85], [0.053, 0.876], [0.001, 0.88]] : [[0.2, 0.462], [0.204, 0.5], [0.206, 0.58], [0.196, 0.68], [0.17, 0.775], [0.115, 0.85], [0.06, 0.876], [0.001, 0.88]]);
+/** How far out the shirt is at this height, for what lies on it. */
+const out = (k: Look, y: number) => { const l = outline(k), i = Math.max(1, l.findIndex(q => q[1] >= y)), [r0, y0] = l[i - 1]!, [r1, y1] = l[i]!, f = Math.min(1, Math.max(0, (y - y0) / (y1 - y0))); return r0 + (r1 - r0) * f + 0.012 * Math.sin(f * Math.PI); };
 /** The upper body, turned on a lathe. Its picture is wound around it: the back is at both ends, the chest in the middle. */
 export function torso(k: Look): G {
-  const w = k.wide, girl = k.body === 'girl', g = turned(girl ? [[0.194, 0.462], [0.194, 0.5], [0.182, 0.58], [0.176, 0.68], [0.158, 0.775], [0.11, 0.85], [0.058, 0.876], [0.001, 0.88]] : [[0.2, 0.462], [0.204, 0.5], [0.206, 0.58], [0.196, 0.68], [0.17, 0.775], [0.115, 0.85], [0.06, 0.876], [0.001, 0.88]], 32, 20);
-  g.scale(w, 1, 0.88 * w); if (!k.belly) return g;
+  const w = k.wide, g = turned(outline(k), 32, 20);
+  g.scale(w, 1, deep(k)); if (!k.belly) return g;
   const p = g.attributes.position!; for (let i = 0; i < p.count; i++) { const f = Math.exp(-(((p.getY(i) - 0.57) / 0.13) ** 2)) * k.belly; if (p.getZ(i) < 0) p.setZ(i, p.getZ(i) * (1 + 0.55 * f)); p.setX(i, p.getX(i) * (1 + 0.16 * f)); } g.computeVertexNormals(); return g;
 }
 
@@ -25,8 +31,8 @@ function hang(profile: [number, number][], color: string, k: Look, wave: ((a: nu
 }
 /** Hips, and whatever hangs from them. There are always shorts under a skirt. */
 export function bottoms(k: Look): G[] {
-  const w = k.wide, slim = k.bottom === 'leggings' || k.body === 'girl', skirt = k.bottom === 'skirt' || k.bottom === 'pleats' || k.bottom === 'dress' || k.bottom === 'tutu', color = k.bottom === 'dress' ? k.shirt : k.shorts;
-  const out = [paint(turned(slim ? [[0.001, 0.318], [0.096, 0.32], [0.163, 0.355], [0.189, 0.43], [0.187, 0.5]] : [[0.001, 0.318], [0.1, 0.32], [0.17, 0.355], [0.196, 0.43], [0.194, 0.5]]), skirt ? scaled(color, 0.78) : k.shorts, [0, 0, 0], [w, 1, 0.88 * w])];
+  const w = k.wide, girl = k.body === 'girl', slim = k.bottom === 'leggings', skirt = k.bottom === 'skirt' || k.bottom === 'pleats' || k.bottom === 'dress' || k.bottom === 'tutu', color = k.bottom === 'dress' ? k.shirt : k.shorts;
+  const out = [paint(turned(girl ? (skirt ? [[0.001, 0.318], [0.096, 0.32], [0.163, 0.355], [0.187, 0.43], [0.184, 0.5]] : [[0.001, 0.318], [0.098, 0.32], [0.169, 0.355], [0.199, 0.425], [0.186, 0.5]]) : slim ? [[0.001, 0.318], [0.096, 0.32], [0.163, 0.355], [0.189, 0.43], [0.187, 0.5]] : [[0.001, 0.318], [0.1, 0.32], [0.17, 0.355], [0.196, 0.43], [0.194, 0.5]]), skirt ? scaled(color, 0.78) : k.shorts, [0, 0, 0], [w, 1, 0.88 * w])];
   switch (k.bottom) {
     case 'skirt': out.push(...hang([[0.19, 0.505], [0.203, 0.47], [0.236, 0.39], [0.268, 0.312]], color, k), paint(ring(0.196, 0.0085, Math.PI * 2, 34).rotateX(Math.PI / 2), scaled(color, 0.84), [0, 0.497, 0], [w, 1, 0.92 * w])); break;
     case 'pleats': out.push(...hang([[0.19, 0.505], [0.2, 0.475], [0.232, 0.395], [0.27, 0.318]], color, k, a => 0.055 * Math.sign(Math.sin(a * 14)) * Math.abs(Math.sin(a * 14)) ** 0.5, 72), paint(ring(0.196, 0.011, Math.PI * 2, 34).rotateX(Math.PI / 2), k.shirt2, [0, 0.497, 0], [w, 1, 0.92 * w])); break;
@@ -38,9 +44,9 @@ export function bottoms(k: Look): G[] {
 }
 /** How arms and legs are coloured: what covers them, what comes after it, and where the edge is. */
 export function limbs(k: Look) {
-  const w = Math.sqrt(k.wide), girl = k.body === 'girl', bare = k.pattern === 'tank', long = LONG.has(k.pattern), puff = k.pattern === 'puff', arm = { r0: (girl ? 0.046 : 0.05) * w, r1: girl ? 0.038 : 0.041 };
+  const w = Math.sqrt(k.wide), girl = k.body === 'girl', bare = k.pattern === 'tank', long = LONG.has(k.pattern), puff = k.pattern === 'puff', arm = { r0: (girl ? 0.0425 : 0.05) * w, r1: girl ? 0.0355 : 0.041 };
   const sleeve = bare ? { colors: [k.skin, k.skin] as [string, string], split: 0.36, cuff: 0 } : long ? { colors: [k.shirt, k.shirt] as [string, string], split: 0.4, cuff: 0 } : puff ? { colors: [k.shirt, k.skin] as [string, string], split: 0.24, cuff: 0.5 } : { colors: [k.shirt, k.skin] as [string, string], split: 0.36, cuff: 0.42 };
-  const tight = k.bottom === 'leggings', leg = k.long ? { r0: tight ? 0.071 : 0.076, r1: tight ? 0.05 : 0.068, colors: [k.shorts, k.shorts] as [string, string], split: 0.6, cuff: 0 } : { r0: girl ? 0.07 : 0.076, r1: girl ? 0.047 : 0.05, colors: [k.skin, k.socks] as [string, string], split: 0.6, cuff: k.socks === k.skin ? 0 : -0.2, ...(!k.bottom || k.bottom === 'shorts' ? { short: { color: k.shorts, at: girl ? 0.5 : 0.62 } } : {}) };
+  const tight = k.bottom === 'leggings', leg = k.long ? { r0: tight ? (girl ? 0.069 : 0.071) : 0.076, r1: tight ? (girl ? 0.045 : 0.05) : girl ? 0.062 : 0.068, colors: [k.shorts, k.shorts] as [string, string], split: 0.6, cuff: 0 } : { r0: girl ? 0.069 : 0.076, r1: girl ? 0.043 : 0.05, colors: [k.skin, k.socks] as [string, string], split: 0.6, cuff: k.socks === k.skin ? 0 : -0.2, ...(!k.bottom || k.bottom === 'shorts' ? { short: { color: k.shorts, at: girl ? 0.5 : 0.62 } } : {}) };
   return [{ ...arm, ...sleeve }, { ...arm, ...sleeve }, leg, { ...leg, colors: [...leg.colors] as [string, string] }];
 }
 /** The ends of long sleeves, at the hand. Its own space: the arm comes from +z. */
@@ -59,28 +65,33 @@ export function shoe(k: Look, s: number): G[] {
   }
 }
 
+/** A tie that lies on the shirt, from the knot to its tip. */
+function tie(k: Look): G {
+  const g = new THREE.PlaneGeometry(1, 1, 2, 10).rotateY(Math.PI), p = g.attributes.position!;
+  for (let i = 0; i < p.count; i++) { const f = 0.5 - p.getY(i), y = 0.84 - f * 0.235, half = f < 0.86 ? 0.014 + 0.022 * f / 0.86 : 0.036 * (1 - f) / 0.14; p.setXYZ(i, p.getX(i) * 2 * half, y, -out(k, y) * deep(k) * (k.belly ? 1 + 0.55 * k.belly * Math.exp(-(((y - 0.57) / 0.13) ** 2)) : 1) - (Math.abs(p.getX(i)) < 0.1 ? 0.016 : 0.008)); } g.computeVertexNormals(); return g;
+}
 /** Shoulders, neck, collars, and whatever is worn around the neck or on the back. */
 export function dressed(k: Look): G[] {
-  const e = k.extras, out: G[] = [], w = k.wide, at = shoulder(k), bow = (color: string, y: number, z: number, size = 1) => { for (const s of [-1, 1]) out.push(paint(cone(0.036 * size, 0.075 * size, 12), color, [s * 0.038 * size, y, z], [1, 1, 0.6], [0, 0, s * Math.PI / 2])); out.push(paint(ball(0.018 * size), color, [0, y, z - 0.006])); };
-  out.push(paint(tube(0.062, 0.075, 0.1), k.skin, [0, 0.87, 0])); const girl = k.body === 'girl';
-  for (const s of [-1, 1]) out.push(k.pattern === 'tank' ? paint(ball(girl ? 0.062 : 0.068, 16, 12), k.skin, [s * at, 0.782, 0], [1, 0.95, 0.95]) : k.pattern === 'puff' ? paint(ball(0.092, 18, 12), k.shirt, [s * (at + 0.012), 0.785, 0], [1.02, 0.94, 1]) : paint(ball(girl ? 0.068 : 0.074, 16, 12), k.shirt, [s * at, 0.785, 0], [1, 0.95, 0.95]));
+  const e = k.extras, l: G[] = [], w = k.wide, at = shoulder(k), bow = (color: string, y: number, z: number, size = 1) => { for (const s of [-1, 1]) l.push(paint(cone(0.036 * size, 0.075 * size, 12), color, [s * 0.038 * size, y, z], [1, 1, 0.6], [0, 0, s * Math.PI / 2])); l.push(paint(ball(0.018 * size), color, [0, y, z - 0.006])); };
+  const girl = k.body === 'girl'; l.push(paint(girl ? tube(0.052, 0.063, 0.1) : tube(0.062, 0.075, 0.1), k.skin, [0, 0.87, 0]));
+  for (const s of [-1, 1]) l.push(k.pattern === 'tank' ? paint(ball(girl ? 0.057 : 0.068, 16, 12), k.skin, [s * at, 0.782, 0], [1, 0.95, 0.95]) : k.pattern === 'puff' ? paint(ball(girl ? 0.084 : 0.092, 18, 12), k.shirt, [s * (at + 0.012), 0.785, 0], [1.02, 0.94, 1]) : paint(ball(girl ? 0.062 : 0.074, 16, 12), k.shirt, [s * at, 0.785, 0], [1, 0.95, 0.95]));
   switch (k.pattern) {
-    case 'puff': for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2; out.push(paint(ball(0.029, 9, 7), k.shirt2, [Math.sin(a) * 0.084, 0.856, Math.cos(a) * 0.08], [1, 0.62, 1])); } break;
-    case 'hoodie': out.push(paint(ring(0.1, 0.034, Math.PI * 2, 24).rotateX(Math.PI / 2), k.shirt, [0, 0.858, 0.012], [1.04, 0.9, 1], [-0.16, 0, 0]), paint(ball(1, 18, 12), k.shirt, [0, 0.815, 0.135 * w], [0.115, 0.085, 0.062], [0.3, 0, 0]), paint(ball(1, 16, 10), scaled(k.shirt, 0.62), [0, 0.868, 0.112 * w], [0.082, 0.03, 0.045], [0.35, 0, 0]), ...[-1, 1].flatMap(s => [paint(pill(0.0065, 0.07, 6), k.shirt2, [s * 0.036, 0.79, -0.145 * w], 1, [-0.32, 0, 0]), paint(ball(0.0105, 8, 6), k.shirt2, [s * 0.036, 0.748, -0.161 * w])])); break;
-    case 'sailor': out.push(paint(ring(0.09, 0.02, Math.PI * 2, 24).rotateX(Math.PI / 2), k.shirt2, [0, 0.858, 0], [1.04, 0.95, 1])); bow(k.shirt2, 0.768, -0.158 * w, 1.15); break;
+    case 'puff': for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2; l.push(paint(ball(0.029, 9, 7), k.shirt2, [Math.sin(a) * 0.084, 0.856, Math.cos(a) * 0.08], [1, 0.62, 1])); } break;
+    case 'hoodie': l.push(paint(ring(0.1, 0.034, Math.PI * 2, 24).rotateX(Math.PI / 2), k.shirt, [0, 0.858, 0.012], [1.04, 0.9, 1], [-0.16, 0, 0]), paint(ball(1, 18, 12), k.shirt, [0, 0.815, 0.135 * w], [0.115, 0.085, 0.062], [0.3, 0, 0]), paint(ball(1, 16, 10), scaled(k.shirt, 0.62), [0, 0.868, 0.112 * w], [0.082, 0.03, 0.045], [0.35, 0, 0]), ...[-1, 1].flatMap(s => [paint(pill(0.0065, 0.07, 6), k.shirt2, [s * 0.036, 0.79, -0.145 * w], 1, [-0.32, 0, 0]), paint(ball(0.0105, 8, 6), k.shirt2, [s * 0.036, 0.748, -0.161 * w])])); break;
+    case 'sailor': l.push(paint(ring(0.09, 0.02, Math.PI * 2, 24).rotateX(Math.PI / 2), k.shirt2, [0, 0.858, 0], [1.04, 0.95, 1])); bow(k.shirt2, 0.768, -0.158 * w, 1.15); break;
     case 'tuxedo': bow('#20222b', 0.842, -0.118 * w); break;
-    case 'dungarees': for (const s of [-1, 1]) out.push(paint(ball(0.015, 10, 8), '#ffd23e', [s * 0.066, 0.722, -0.163 * w], [1, 1, 0.5])); break;
+    case 'dungarees': for (const s of [-1, 1]) l.push(paint(ball(0.015, 10, 8), '#ffd23e', [s * 0.066, 0.722, -0.163 * w], [1, 1, 0.5])); break;
     default: break;
   }
   if (e.bowtie) bow(e.bowtie, 0.842, -0.118 * w);
-  if (e.tie) out.push(paint(box(0.036, 0.03, 0.022, 0.008, 1), e.tie, [0, 0.842, -0.114 * w]), paint(cone(0.034, 0.2, 4), e.tie, [0, 0.738, -0.166 * w], [1, 1, 0.24], [-0.26, 0, 0]), paint(cone(0.034, 0.036, 4), e.tie, [0, 0.622, -0.194 * w], [1, 1, 0.24], [Math.PI - 0.1, 0, 0]));
-  if (e.pearls) for (let i = 0; i < 17; i++) { const a = i / 17 * Math.PI * 2; out.push(paint(ball(0.0135, 9, 7), e.pearls, [Math.sin(a) * 0.098, 0.842 - 0.026 * (1 + Math.cos(a + Math.PI)) * 0.8, Math.cos(a) * 0.104 * (a > 1.57 && a < 4.71 ? 1.2 : 1)])); }
-  if (e.scarf) { out.push(paint(ring(0.098, 0.04, Math.PI * 2, 26).rotateX(Math.PI / 2), e.scarf, [0, 0.862, 0], [1.05, 0.95, 1])); out.push(paint(pill(0.042, 0.17, 10), e.scarf, [-0.1, 0.76, 0.15], [1.1, 1, 0.5], [0.35, 0, -0.25]), paint(pill(0.038, 0.12, 10), e.scarf, [-0.02, 0.77, 0.165], [1.1, 1, 0.5], [0.35, 0, 0.15])); }
-  if (e.bag) { out.push(paint(ring(0.21, 0.013, Math.PI * 2, 34).rotateX(Math.PI / 2).scale(1.46 * w, 1, 0.92 * w), e.bag, [0, 0.635, 0], 1, [0, 0, -0.86])); out.push(paint(box(0.19, 0.15, 0.09, 0.03), e.bag, [0.19 * w, 0.47, 0.13]), paint(box(0.196, 0.07, 0.1, 0.02), '#ffffff', [0.19 * w, 0.508, 0.13], [1, 0.32, 1.02])); }
-  if (e.backpack) { const dark = scaled(e.backpack, 0.7); out.push(paint(box(0.27, 0.3, 0.13, 0.055), e.backpack, [0, 0.655, 0.225 * w]), paint(box(0.2, 0.13, 0.06, 0.026), dark, [0, 0.59, 0.295 * w]), paint(box(0.05, 0.016, 0.02, 0.005, 1), '#ffd23e', [0, 0.652, 0.327 * w]), paint(ring(0.034, 0.009, Math.PI, 14), dark, [0, 0.803, 0.225 * w])); for (const s of [-1, 1]) out.push(paint(ring(0.12, 0.0165, Math.PI * 2, 24).rotateY(Math.PI / 2), dark, [s * 0.108 * w, 0.72, 0.045 * w], [1, 1.12, 1.52 * w])); }
-  if (e.wings) for (const s of [-1, 1]) { const c = e.wings; out.push(tint(paint(ball(1, 20, 12), c, [s * 0.2, 0.86, 0.2 * w], [0.215, 0.118, 0.012], [0, s * 0.3, s * 0.62]), (x, y) => 0.78 + 0.5 * Math.min(1, Math.hypot(x, y - 0.7) / 0.4)), tint(paint(ball(1, 18, 10), c, [s * 0.155, 0.63, 0.19 * w], [0.145, 0.082, 0.011], [0, s * 0.3, -s * 0.5]), (x, y) => 0.78 + 0.5 * Math.min(1, Math.hypot(x, y - 0.7) / 0.4)), paint(ball(0.021, 10, 8), '#ffffff', [s * 0.29, 0.92, 0.158 * w], [1, 1, 0.5]), paint(ball(0.015, 9, 7), '#ffffff', [s * 0.21, 0.6, 0.176 * w], [1, 1, 0.5])); }
-  if (e.medal) { out.push(paint(ring(0.14, 0.01, Math.PI, 24), '#e2263c', [0, 0.8, -0.115 * w], [0.75, 1.5, 1], [0.32, 0, Math.PI]), paint(tube(0.044, 0.044, 0.014, 24), e.medal, [0, 0.6, -0.195 * w], 1, [Math.PI / 2, 0, 0])); }
-  return out;
+  if (e.tie) l.push(paint(box(0.036, 0.03, 0.022, 0.008, 1), e.tie, [0, 0.842, -0.114 * w]), paint(tie(k), e.tie));
+  if (e.pearls) for (let i = 0; i < 17; i++) { const a = i / 17 * Math.PI * 2, y = 0.836 - 0.021 * (1 - Math.cos(a)), r = (out(k, y) + 0.004) * w; l.push(paint(ball(0.0135, 9, 7), e.pearls, [Math.sin(a) * r, y, Math.cos(a) * r * deep(k) / w])); }
+  if (e.scarf) { l.push(paint(ring(0.098, 0.04, Math.PI * 2, 26).rotateX(Math.PI / 2), e.scarf, [0, 0.862, 0], [1.05, 0.95, 1])); l.push(paint(pill(0.042, 0.17, 10), e.scarf, [-0.1, 0.76, 0.15], [1.1, 1, 0.5], [0.35, 0, -0.25]), paint(pill(0.038, 0.12, 10), e.scarf, [-0.02, 0.77, 0.165], [1.1, 1, 0.5], [0.35, 0, 0.15])); }
+  if (e.bag) { l.push(paint(ring(0.21, 0.013, Math.PI * 2, 34).rotateX(Math.PI / 2).scale(1.46 * w, 1, 0.92 * w), e.bag, [0, 0.635, 0], 1, [0, 0, -0.86])); l.push(paint(box(0.19, 0.15, 0.09, 0.03), e.bag, [0.19 * w, 0.47, 0.13]), paint(box(0.196, 0.07, 0.1, 0.02), '#ffffff', [0.19 * w, 0.508, 0.13], [1, 0.32, 1.02])); }
+  if (e.backpack) { const dark = scaled(e.backpack, 0.7); l.push(paint(box(0.27, 0.3, 0.13, 0.055), e.backpack, [0, 0.655, 0.225 * w]), paint(box(0.2, 0.13, 0.06, 0.026), dark, [0, 0.59, 0.295 * w]), paint(box(0.05, 0.016, 0.02, 0.005, 1), '#ffd23e', [0, 0.652, 0.327 * w]), paint(ring(0.034, 0.009, Math.PI, 14), dark, [0, 0.803, 0.225 * w])); for (const s of [-1, 1]) l.push(paint(ring(0.12, 0.0165, Math.PI * 2, 24).rotateY(Math.PI / 2), dark, [s * 0.108 * w, 0.72, 0.045 * w], [1, 1.12, 1.52 * w])); }
+  if (e.wings) for (const s of [-1, 1]) { const c = e.wings; l.push(tint(paint(ball(1, 20, 12), c, [s * 0.2, 0.86, 0.2 * w], [0.215, 0.118, 0.012], [0, s * 0.3, s * 0.62]), (x, y) => 0.78 + 0.5 * Math.min(1, Math.hypot(x, y - 0.7) / 0.4)), tint(paint(ball(1, 18, 10), c, [s * 0.155, 0.63, 0.19 * w], [0.145, 0.082, 0.011], [0, s * 0.3, -s * 0.5]), (x, y) => 0.78 + 0.5 * Math.min(1, Math.hypot(x, y - 0.7) / 0.4)), paint(ball(0.021, 10, 8), '#ffffff', [s * 0.29, 0.92, 0.158 * w], [1, 1, 0.5]), paint(ball(0.015, 9, 7), '#ffffff', [s * 0.21, 0.6, 0.176 * w], [1, 1, 0.5])); }
+  if (e.medal) { l.push(paint(ring(0.14, 0.01, Math.PI, 24), '#e2263c', [0, 0.8, -0.115 * w], [0.75, 1.5, 1], [0.32, 0, Math.PI]), paint(tube(0.044, 0.044, 0.014, 24), e.medal, [0, 0.6, -0.195 * w], 1, [Math.PI / 2, 0, 0])); }
+  return l;
 }
 
 const heart = (c: Pen, x: number, y: number, r: number) => { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.7, y - r * 0.2, x - r * 0.8, y - r * 1.3, x, y - r * 0.4); c.bezierCurveTo(x + r * 0.8, y - r * 1.3, x + r * 1.7, y - r * 0.2, x, y + r); c.fill(); };

@@ -79,9 +79,9 @@ export function lock(part: Part, id: string, me: { level: number; own: readonly 
   const r = part === 'racket' && RIVALS.find(x => x.id === id); return r && !me.stars[id] ? { beat: r.short } : null;
 }
 
-/** Choosing a boy or a girl changes only what still looks like the usual one of the two: hair, eyes and what is worn on the legs. */
-const USUAL: Record<'boy' | 'girl', readonly (readonly [Part, string])[]> = { boy: [['hair', 'tuft'], ['eyes', 'oval'], ['bottom', 'shorts']], girl: [['hair', 'pigtails'], ['eyes', 'oval+'], ['bottom', 'skirt']] };
-export function become(o: Outfit, id: 'boy' | 'girl'): Outfit { const was = USUAL[idOf(o, 'body') as 'boy' | 'girl']; return USUAL[id].reduce((l, [p, to], i) => (idOf(o, p) === was[i]![1] ? put(l, p, to) : l), put(o, 'body', id)); }
+/** Choosing a boy or a girl changes the body, and the hair if it is still the usual one. Skirts and lashes are for whoever picks them. */
+const USUAL = { boy: 'tuft', girl: 'pigtails' } as const;
+export function become(o: Outfit, id: 'boy' | 'girl'): Outfit { const l = put(o, 'body', id); return idOf(o, 'hair') === USUAL[idOf(o, 'body') as 'boy' | 'girl'] ? put(l, 'hair', USUAL[id]) : l; }
 
 // ---- the code --------------------------------------------------------------------------------------------------------
 
