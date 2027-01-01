@@ -26,7 +26,7 @@ const ARM = 0.58;
 /** How long the streak of a style shot stays: long enough to show the whole circle, and the S. */
 const LONG = 0.34;
 /** The colour and the strength of the streak behind the racket. */
-const STREAK: Record<Swing['shot'], [string, number]> = { drive: [SPIN.top, 0.6], curve: [SPIN.side, 0.7], chop: [SPIN.back, 0.65], drop: [SPIN.back, 0.4], block: ['#ffffff', 0.35], lob: ['#ffffff', 0.45], power: [SPIN.smash, 0.8], smash: [SPIN.smash, 0.95], serve: ['#ffffff', 0.5], turnaround: [SPIN.side, 0.95], snake: [SPIN.side, 0.95] };
+const STREAK: Record<Swing['shot'], [string, number]> = { drive: [SPIN.top, 0.6], curve: [SPIN.side, 0.7], chop: [SPIN.back, 0.65], drop: [SPIN.back, 0.4], block: ['#ffffff', 0.35], lob: ['#ffffff', 0.45], power: [SPIN.smash, 0.8], smash: [SPIN.smash, 0.95], serve: ['#ffffff', 0.5], turnaround: [SPIN.side, 0.95], snake: [SPIN.side, 0.95], jump: [SPIN.smash, 1] };
 
 // Swings end beside the head, not in front of it: the player looks at their own character from behind.
 const FORE = {
@@ -210,7 +210,7 @@ export class Ponger {
 
     // --- body ---
     const P = this.now, breathe = Math.sin(this.time * 2.6) * 0.008;
-    this.jump += ((wild.jump) - this.jump) * Math.min(1, dt * 16);
+    this.jump += ((wild.jump) - this.jump) * Math.min(1, dt * (wild.jump > 0.28 ? 34 : 16));
     const low = P.low + breathe + legs.dip, hop = this.jump + P.jump, sink = low - hop, fast = dt > 0 ? (sink - this.wasLow) / dt : 0; this.wasLow = sink; if (P.loose && P.h.distanceTo(A.copy(P.b).addScaledVector(P.u, -GRIP)) < 0.006) P.loose = 0;
     this.squash += (clamp(fast * 0.05, -0.07, 0.08) - this.squash) * (1 - Math.exp(-dt * 18)); this.hips.scale.set(1 + this.squash * 0.6, 1 - this.squash, 1 + this.squash * 0.6);
     this.hips.position.set(P.sway, HIP - low + hop + legs.lift, P.back);
@@ -311,14 +311,14 @@ export class Ponger {
     const turned = Math.abs(this.whirl.k), hop = turned > 0.02 && turned < 1 ? Math.sin(turned * Math.PI) : 0, right = this.whirl.k > 0; if (hop) this.feet[right ? 0 : 1] = Math.max(this.feet[right ? 0 : 1], 0.13 * hop);
 
     if (sw && t < sw.until + 0.12) {
-      const flair = isStyle(sw.shot), way = sw.stroke.aim < 0 ? -1 : 1;
-      if (this.swingAt !== sw.at) { this.swingAt = sw.at; this.swingT = flair ? Math.min(t, sw.contact) : sw.at; this.lunged = false; copy(P, this.from); if (!this.whirl.drawn || sw.shot !== 'turnaround') { const [color, power] = STREAK[sw.shot]; this.swoosh.start(color, power, flair ? LONG : undefined, sw.shot === 'snake' ? this.view : null); } }
+      const leap = sw.shot === 'jump', flair = isStyle(sw.shot) && !leap, way = sw.stroke.aim < 0 ? -1 : 1;
+      if (this.swingAt !== sw.at) { this.swingAt = sw.at; this.swingT = flair ? Math.min(t, sw.contact) : sw.at; this.lunged = false; copy(P, this.from); if (!this.whirl.drawn || sw.shot !== 'turnaround') { const [color, power] = STREAK[sw.shot]; this.swoosh.start(color, power, flair || leap ? LONG : undefined, sw.shot === 'snake' ? this.view : null); } }
       this.whirl.drawn = false;
       if (sw.shot !== 'serve' && t < sw.contact + 0.12) this.lunge(s, sw);
-      const smash = sw.shot === 'smash' || sw.shot === 'power', down = sw.shot === 'chop' || sw.shot === 'drop', block = sw.shot === 'block' || sw.shot === 'lob';
+      const smash = sw.shot === 'smash' || sw.shot === 'power' || leap, down = sw.shot === 'chop' || sw.shot === 'drop', block = sw.shot === 'block' || sw.shot === 'lob';
       const at = sw.from ?? (s.inc && !sw.done ? s.inc : null);
       if (at && !sw.done) this.side = ((at.x - s.x) * h >= -0.02 ? 1 : -1);
-      const fore = this.side === 1, set = flair ? (way === h ? BACK : FORE) : smash && fore ? SMASH : down ? (fore ? CHOP : BCHOP) : fore ? FORE : BACK;
+      const fore = this.side === 1, set = flair ? (way === h ? BACK : FORE) : leap || (smash && fore) ? SMASH : down ? (fore ? CHOP : BCHOP) : fore ? FORE : BACK;
       // Contact: the blade is where the ball is.
       const H = this.hit;
       if (sw.from || !sw.done) {
@@ -328,7 +328,7 @@ export class Ponger {
         H.n.set(0, down ? 0.4 : smash ? -0.35 : block ? 0 : -0.16, -1).normalize();
         H.u.set(dir * (0.55 + reach * 0.4), smash ? 0.75 : 0.42 - reach * 0.2, -0.12).normalize();
         H.off.set(-dir * 0.34, 0.78, 0.02); H.yaw = -dir * 0.12; H.lean = 0.2; H.low = smash ? 0 : 0.05 + 0.08 * reach; H.roll = -dir * clamp((reach - 0.4) * 0.75, 0, 0.42);
-        jump = smash ? clamp(H.b.y - 1.42, 0, 0.4) : 0;
+        jump = leap ? clamp(H.b.y - 0.98, 0.3, 0.62) : smash ? clamp(H.b.y - 1.42, 0, 0.4) : 0;
       }
       if (sw.shot === 'snake') { this.slither(t, sw, h, way); return { jump: 0 }; }
       if (t < sw.contact) { const k = clamp((t - this.swingT) / Math.max(0.012, sw.contact - this.swingT)); mix(this.from, H, flair ? k ** 2.4 : k * k * (1.6 - 0.6 * k), P); jump = Math.max(jump, hop * 0.15); rate = 0; }
@@ -339,7 +339,8 @@ export class Ponger {
         W.roll = H.roll * (1 - thru);
         mix(H, W, 1 - (1 - thru) ** 2.4, P);
         if (rest > 0) { mirror(READY, h, W); mix(P, W, smooth(rest), P); }
-        jump = smash ? jump * (1 - thru) : 0; rate = 0;
+        if (leap) { const u = clamp((t - sw.contact) / 0.4); jump *= 1 + 0.9 * u - 1.9 * u * u; W.low = 0; P.low += 0.16 * span(u, 0.8, 1) * (1 - rest * rest); } // hangs in the air for a moment, and lands on soft knees
+        else jump = smash ? jump * (1 - thru) : 0; rate = 0;
       }
       return { jump };
     }
@@ -367,6 +368,7 @@ export class Ponger {
       if (low) { if (this.side === -1) { SCRATCH.b.x *= -0.9; SCRATCH.u.x *= -1; SCRATCH.yaw *= -1; SCRATCH.off.y += 0.2; } SCRATCH.b.x += s.twirl * 1.3; SCRATCH.b.z += Math.abs(s.twirl) * 0.5; } else if (!high) SCRATCH.b.y += clamp(s.inc.y - 1.02, -0.12, 0.3) * 0.7;
       const more = s.winding ? 1.12 + 0.16 * s.charge : 0.82; SCRATCH.yaw *= more; if (!high && !low) SCRATCH.b.x *= 0.85 + 0.2 * more;
       mix(W, SCRATCH, Math.max(k, s.winding ? 0.55 + 0.45 * s.charge : 0), W);
+      if (s.winding && s.inc.leap) { W.low += 0.17 * s.charge; W.lean += 0.1 * s.charge; }
       if (s.winding) { W.low += 0.05 * s.charge; W.b.x += Math.sin(this.time * 70) * 0.006 * s.charge; W.b.y += Math.cos(this.time * 63) * 0.006 * s.charge; }
       rate = 17;
     } else {
@@ -387,7 +389,7 @@ export class Ponger {
     let k = Math.max(run, far); const dx = run >= far ? s.vx : x, dz = run >= far ? s.vz : z;
     if (at && dx * x < 0 && Math.abs(x) > 0.3) k *= 0.35; // the ball is on the other side: no throwing yourself away from it
     if (!at && sw.from && dx * (sw.from.x - s.x) < 0) return; // it has been hit: this is only the way back
-    if (sw.shot === 'smash' || sw.shot === 'turnaround') k = Math.min(k, 0.42); // those are jumps
+    if (sw.shot === 'smash' || sw.shot === 'turnaround' || sw.shot === 'jump') k = Math.min(k, 0.42); // those are jumps
     this.legs.reach(k, dx, dz);
   }
 

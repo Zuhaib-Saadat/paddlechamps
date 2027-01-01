@@ -4,7 +4,7 @@
 import { BODY, COURT, LEAD, STEP, TABLE, other, type Side } from './constants.ts';
 import { Rng, clamp, lerp, span } from './math.ts';
 import type { Incoming, Match } from './match.ts';
-import { swipe, tap, windows, type Stroke } from './shots.ts';
+import { flourish, leap, swipe, tap, windows, type Stroke, type Style } from './shots.ts';
 
 export interface Skill {
   /** Seconds before it starts to move after your hit. */
@@ -24,6 +24,8 @@ export interface Skill {
   /** How often it goes all out for a ball that its normal legs would not reach, 0 to 1. Every such sprint costs breath, so it is beaten by being
    *  run from side to side and not by a single ball into the corner. Left out: never. */
   grit?: number;
+  /** How often it shows off when a ball is easy, 0 to 1. That is a gamble: it goes wrong more often than anything else it does. Left out: never. */
+  flair?: number;
 }
 /** How much it likes each shot. Only the proportions matter. */
 export interface Taste { drive: number; curve: number; chop: number; drop: number; block: number; lob: number; hard: number; smash: number }
@@ -47,6 +49,13 @@ const BRACE = 0.05;
 /** All out: metres per second, never as fast as a player can be. What one sprint takes out of it, and what it gets back with every ball it reaches easily. */
 export const SPRINT = { most: 3.3, costs: 0.24, rest: 0.08 } as const;
 
+/** An easy ball, good enough to show off with: no faster than this when it arrives, and so many seconds left. */
+const EASY = { speed: 4.2, time: 0.62 } as const;
+/** How long the body turns along, and how long it crouches, before the racket moves. */
+const TURNS = 0.42, CROUCHES = 0.46;
+/** How often showing off goes wrong, on top of how often this one mistimes an easy ball anyway. */
+const GAMBLE = { base: 0.05, slip: 0.8 } as const;
+
 /** Where a ball placed on purpose goes, as a part of the way to the edge. Not right to it: a corner is meant to be reached by whoever runs. */
 const CORNER = [0.48, 0.87] as const;
 
@@ -67,6 +76,8 @@ export class Brain {
   private lean = 0;
   /** Going all out for this ball? null: has not looked yet. */
   private dash: boolean | null = null;
+  /** Shows off with this ball: which shot, and to which side. undefined: has not thought about it yet. */
+  private show: { kind: Style; way: 1 | -1 } | null | undefined = null;
   /** Has seen a smash coming and is ready to block it. */
   private braced = false; private ready = false;
   /** 0 fresh, 1 worn out. A new point starts fresh. */
@@ -97,12 +108,16 @@ export class Brain {
     if (!this.bounceSeen && m.t >= inc.bounceT) { this.bounceSeen = true; this.guess *= 0.25; }
     const beside = (inc.x - me.x) * me.hand >= -0.1 ? -BODY.fore : BODY.back;
     if (this.dash === null) this.dash = this.hurry(inc, me.x, inc.t - LEAD - m.t);
-    if (this.goZ < 0) this.goZ = this.lofty ? LOFT : inc.z + BODY.front + (inc.speed > 5.2 ? 0.25 : 0);
+    if (this.show === undefined) this.show = this.boast(inc, me.x);
+    // The low ball is somewhere else: first look again where it will be.
+    if (this.show?.kind === 'snake' && !inc.low) { if (!m.stoop(this.side)) this.show = null; else return; }
+    if (this.goZ < 0) this.goZ = this.lofty ? LOFT : this.show?.kind === 'jump' && inc.top ? inc.top.z + BODY.front : inc.z + BODY.front + (inc.speed > 5.2 ? 0.25 : 0);
     m.move(this.side, inc.x + this.guess + beside * me.hand, this.goZ);
     const left = inc.t - m.t;
-    if (!this.stroke && left < 0.2) { this.stroke = this.choose(inc); this.error = this.slip(inc, this.stroke); }
+    if (this.show && !this.stroke && !(me.swing && m.t < me.swing.until)) this.prance(inc, left);
+    if (!this.stroke && left < 0.2) { const s = this.show && near(inc.x, me.x) < BODY.reach * 0.9 && this.flaunt(inc); if (!s && me.leap) m.unwind(this.side); this.stroke = s || this.choose(inc); this.error = s ? this.gamble(inc, s) : this.slip(inc, this.stroke); }
     if (this.stroke) {
-      if (this.stroke.charge > 0 && !me.winding && !me.swing) m.wind(this.side);
+      if (this.stroke.charge > 0 && this.stroke.kind !== 'jump' && !me.winding && !me.swing) m.wind(this.side);
       const when = inc.t - LEAD + this.error;
       if (m.t >= when - STEP / 2 && !(me.swing && m.t < me.swing.until)) {
         // Far out of reach it does not even try, unless it is a stretch that could just work.
@@ -125,7 +140,7 @@ export class Brain {
     this.ready = this.braced; this.braced = false; this.goAt = m.t + skill.react * this.rng.range(0.85, 1.15) * (this.ready ? 0.45 : 1);
     const bend = m.ball.side; // sees the curve only as well as it can read spin
     this.guess = (1 - skill.read) * (this.rng.bell() * 0.16 + bend * 0.4) + this.rng.bell() * 0.06 * fast;
-    this.bounceSeen = false; this.stroke = null; this.goZ = -1; this.dash = null; m.legsOf[this.side] = skill.legs;
+    this.bounceSeen = false; this.stroke = null; this.goZ = -1; this.dash = null; this.show = skill.flair ? undefined : null; m.legsOf[this.side] = skill.legs;
     const t = this.who.taste; this.lofty = t.lob > 0 && this.rng.next() * (t.lob + t.drive + t.curve + t.chop + t.drop + t.block + t.hard) < t.lob * (1 + 0.5 * fast);
     if (m.path?.touches.length) { const land = m.path.touches.find(t => t.touch.kind === 'table'); if (land && land.touch.kind === 'table') { const x = land.touch.x * (this.side === 0 ? 1 : -1); this.lean += (clamp(x / TABLE.halfW, -1, 1) - this.lean) * 0.22; } }
   }
@@ -137,6 +152,32 @@ export class Brain {
     if (!skill.grit || needs <= skill.legs) { this.tired = Math.max(0, this.tired - SPRINT.rest); return false; }
     if (this.rng.next() >= skill.grit * (1 - this.tired)) return false;
     this.tired = Math.min(1, this.tired + SPRINT.costs); this.match.legsOf[this.side] = Math.max(skill.legs, Math.min(SPRINT.most, needs * 1.12)); this.guess *= 0.3; return true;
+  }
+
+  /** An easy ball is there to be enjoyed. That has to be decided early: turning around and going back for a low ball take their time. */
+  private boast(inc: Incoming, x: number): { kind: Style; way: 1 | -1 } | null {
+    const m = this.match, { skill, taste } = this.who, r = this.rng, time = inc.t - LEAD - m.t, far = near(inc.x, x) - BODY.comfy;
+    if (this.dash || this.ready || this.lofty || inc.speed > EASY.speed || time < EASY.time || far > skill.legs * (time - TURNS) || r.next() >= (skill.flair ?? 0)) return null;
+    const all = taste.drive + taste.curve + taste.chop + taste.hard + taste.smash, bendy = (taste.curve + taste.chop) / all, hard = (taste.hard + taste.smash) / all;
+    const foe = m.players[other(this.side)], way = r.next() < skill.place ? (-foe.x > 0 ? -1 : 1) : r.next() < 0.5 ? -1 : 1, a = r.next();
+    // Those who love to smash jump for it, those who love spin let it drop. Everybody can turn around.
+    return { kind: inc.top && inc.top.t - m.t > CROUCHES + 0.1 && a < hard * 1.2 ? 'jump' : a > 1 - bendy * 0.6 ? 'snake' : 'turnaround', way };
+  }
+  /** What everybody can see coming. */
+  private prance(inc: Incoming, left: number) {
+    const m = this.match, { kind, way } = this.show!;
+    if (kind === 'jump') { if (inc.top && !m.players[this.side].winding && m.t >= inc.top.t - CROUCHES) m.wind(this.side, m.t, true); }
+    else if (kind === 'turnaround' && left < LEAD + TURNS) m.twirl(this.side, way * clamp((LEAD + TURNS - left) / TURNS));
+  }
+  private flaunt(inc: Incoming): Stroke | null {
+    const { kind, way } = this.show!; if (kind === 'jump') return inc.leap ? leap(way * this.rng.range(...CORNER)) : null;
+    return kind === 'snake' && !inc.low ? null : flourish(kind, way);
+  }
+  /** How far off the timing of a shot for show is. When it goes wrong, then mostly because it was over too early: a ball on the head. */
+  private gamble(inc: Incoming, s: Stroke): number {
+    const m = this.match, r = this.rng, me = m.players[this.side], w = windows(s, inc.stretch, me.help.ease), risk = GAMBLE.base + GAMBLE.slip * this.who.skill.slip + 0.1 * m.heat;
+    if (r.next() >= risk) return r.bell() * w.good * 0.5;
+    return r.next() < 0.6 ? -w.ok * r.range(1.08, 1.3) : r.next() < 0.3 ? w.ok * 1.2 : w.ok * r.range(0.5, 0.9);
   }
 
   /** Decides what to do with the ball that is coming, moments before hitting it. */

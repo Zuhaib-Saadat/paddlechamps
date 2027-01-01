@@ -19,7 +19,7 @@ export interface Bubble { id: number; who: string | Side; name: string; text: st
 /** What one of the two players says with a tap or a swipe, above their head. */
 export interface Quip { id: number; text: string; /** An emoji is shown big. */ big: boolean; /** The picture of a sticker. */ img?: string }
 export interface LessonView { n: number; of: number; title: string; text: string; need: number; done: number; show: Gesture; praise: boolean }
-export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short' | 'trick' | 'dance' | 'choose' | 'circle' | 'snake';
+export type Gesture = 'turn' | 'tip' | 'up' | 'aim' | 'down' | 'hold' | 'tap' | 'serve' | 'curve' | 'short' | 'trick' | 'dance' | 'choose' | 'circle' | 'snake' | 'jump';
 /** The endless rally while it runs. */
 export interface RunView {
   score: number; goal: number; balls: number; streak: number; mult: number;

@@ -9,8 +9,8 @@ import type { GameEvent, Match } from '../core/match.ts';
 import { isStyle, type Grade, type ShotKind } from '../core/shots.ts';
 
 /** Goes up whenever two different versions could no longer play each other. */
-export const VERSION = 5;
-const SHOTS: readonly string[] = ['drive', 'curve', 'chop', 'drop', 'block', 'lob', 'power', 'smash', 'serve', 'turnaround', 'snake'] satisfies ShotKind[], GRADES: readonly string[] = ['perfect', 'good', 'early', 'late', 'miss'] satisfies Grade[];
+export const VERSION = 6;
+const SHOTS: readonly string[] = ['drive', 'curve', 'chop', 'drop', 'block', 'lob', 'power', 'smash', 'serve', 'turnaround', 'snake', 'jump'] satisfies ShotKind[], GRADES: readonly string[] = ['perfect', 'good', 'early', 'late', 'miss'] satisfies Grade[];
 const WHYS = ['winner', 'ace', 'missed', 'out', 'net', 'short', 'bonk'], MISSES = ['early', 'late', 'reach'];
 /** Seconds. */
 const LINGER = 1;
@@ -30,7 +30,7 @@ export function read(x: unknown): Heard | Talk | null {
   const whole = (v: unknown, b: number) => (Number.isInteger(v) ? num(v, 0, b) : null), tally = (v: unknown): Tally | null => { if (!Array.isArray(v) || v.length !== 2) return null; const a = whole(v[0], 99), b = whole(v[1], 99); return a === null || b === null ? null : [a, b]; };
   switch (o.k) {
     case 'toss': case 'catch': case 'let': return { k: o.k };
-    case 'pose': { const a = num(o.x, -3, 3), z = num(o.z, 0, 5), c = num(o.charge, 0, 1); return a === null || z === null || c === null ? null : { k: 'pose', x: a, z, charge: c, turn: num(o.turn, -1, 1) ?? 0, low: o.low === true }; }
+    case 'pose': { const a = num(o.x, -3, 3), z = num(o.z, 0, 5), c = num(o.charge, 0, 1); return a === null || z === null || c === null ? null : { k: 'pose', x: a, z, charge: c, turn: num(o.turn, -1, 1) ?? 0, low: o.low === true, leap: o.leap === true }; }
     case 'miss': return one(o.why, MISSES) ? { k: 'miss', why: o.why as 'early', ...(typeof o.shot === 'string' && isStyle(o.shot) ? { shot: o.shot, way: o.way === -1 ? -1 : 1 } : {}) } : null;
     case 'point': return typeof o.mine === 'boolean' && one(o.why, WHYS) ? { k: 'point', mine: o.mine, why: o.why as 'out' } : null;
     case 'hit': {
@@ -65,7 +65,7 @@ export class Online {
   step() {
     while (this.kept.length && !this.early(this.kept[0]!)) this.apply(this.kept.shift()!); this.hover();
     const t = this.now(), p = this.m.players[0]; if (t < this.nextPose) return; this.nextPose = t + 0.05;
-    const lead = 0.06, msg = { k: 'pose', x: +clamp(p.x + p.vx * lead, -3, 3).toFixed(3), z: +clamp(p.z + p.vz * lead, 0, 5).toFixed(3), charge: p.winding ? +clamp(p.charge, 0.01, 1).toFixed(2) : 0, ...(p.twirl ? { turn: +clamp(p.twirl, -1, 1).toFixed(2) } : {}), ...(this.m.incoming[0]?.low ? { low: true } : {}) } as const, text = JSON.stringify(msg); if (text !== this.lastPose) { this.lastPose = text; this.send(msg); }
+    const lead = 0.06, msg = { k: 'pose', x: +clamp(p.x + p.vx * lead, -3, 3).toFixed(3), z: +clamp(p.z + p.vz * lead, 0, 5).toFixed(3), charge: p.winding ? +clamp(p.charge, 0.01, 1).toFixed(2) : 0, ...(p.twirl ? { turn: +clamp(p.twirl, -1, 1).toFixed(2) } : {}), ...(this.m.incoming[0]?.low ? { low: true } : {}), ...(p.leap ? { leap: true } : {}) } as const, text = JSON.stringify(msg); if (text !== this.lastPose) { this.lastPose = text; this.send(msg); }
   }
 
   /** With every event of the match on this phone. */
@@ -90,7 +90,7 @@ export class Online {
 
   /** The answer is late, as it often is on a long way: the ball lingers at their racket for a moment instead of flying on and jumping back. */
   private hover() {
-    const m = this.m, inc = m.incoming[1], low = m.players[1].low, now = low && !this.wasLow; this.wasLow = low; if (m.phase !== 'rally' || m.hitter !== 0 || this.trip < 0.15) return;
+    const m = this.m, inc = m.incoming[1], low = m.players[1].low || m.players[1].leap, now = low && !this.wasLow; this.wasLow = low; if (m.phase !== 'rally' || m.hitter !== 0 || this.trip < 0.15) return;
     if (now && this.lateAt > 0 && inc && m.t < inc.t) { this.lateAt = 0; m.away = this.usual; } // no, they let it drop: it flies on
     if (!this.lateAt) { if (inc && m.t >= inc.t) { this.lateAt = m.t; m.away = 0.12; } } else if (m.away < 1 && m.t > this.lateAt + LINGER) m.away = 1;
   }

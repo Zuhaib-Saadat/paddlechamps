@@ -9,6 +9,9 @@ import { Wire, type Way } from '../net/wire.ts';
 /** Where the phones meet. Set when the game is built; without it the game has no online mode. */
 export const MEET: string = (import.meta.env?.VITE_MEET ?? '').replace(/^http/, 'ws').replace(/\/$/, '');
 
+/** Matches against strangers are built and tested, but closed until enough people play. This alone opens them. */
+export const STRANGERS: boolean = false;
+
 export type ClubState = 'connecting' | 'looking' | 'open' | 'offline' | 'left' | 'gone' | 'full' | 'elsewhere';
 export interface ClubView {
   kind: 'lobby' | 'random'; state: ClubState; link: string; you: string; room: RoomView | null; chat: Talk[]; name: string;

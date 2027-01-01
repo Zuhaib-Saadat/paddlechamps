@@ -3,7 +3,7 @@
 //   npm run balance:run -- easy 80
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { Brain, type Player } from '../src/core/brain.ts';
-import { FEET, HELP, type Level } from '../src/core/help.ts';
+import { FEET, HELP, suited, type Level } from '../src/core/help.ts';
 import { Match, type GameEvent } from '../src/core/match.ts';
 import { Run, type RunEvent } from '../src/core/run.ts';
 import { Director, RULES, type Mood, type Past, type Rules } from '../src/director.ts';
@@ -14,7 +14,7 @@ import { at, average } from './sim.ts';
 export interface Trip { mood: Mood; goal: number; pushes: number[]; score: number; beaten: number; returns: number; streak: number; mult: number; secs: number; ended: boolean; faced: number[]; fell: number[]; when: number[]; balls: number }
 export function trip(person: number, level: Level, seed: number, most = 1800, past: Past[] = [], goal = 0, rules: Rules = RULES, who: Person = PEOPLE[person]!, hear?: (e: GameEvent, news: RunEvent[]) => void): Trip {
   const h = HELP[level], road = new Road(seed), run = new Run(goal), boss = new Director(past, goal, seed, rules), m = new Match({ relay: true, server: 1, help: [{ feet: FEET.some, ease: h.ease, style: !!who.style }, {}] }), me = new Human(m, 0, who, seed + 2);
-  const style = (n: number): Player => { const t = boss.style(road.stop(n), run); return { ...t, skill: { ...t.skill, tempo: t.skill.tempo * h.tempo } }; };
+  const style = (n: number): Player => suited(boss.style(road.stop(n), run), level);
   const meet = (n: number) => { m.players[0].help.ease = h.ease * boss.ease(n); o.pushes.push(boss.push(n, run)); return new Brain(m, 1, style(n), seed + n); };
   const o: Trip = { mood: boss.mood, goal, pushes: [], score: 0, beaten: 0, returns: 0, streak: 0, mult: 1, secs: 0, ended: false, faced: [], fell: [], when: [], balls: 0 };
   let them = meet(1);

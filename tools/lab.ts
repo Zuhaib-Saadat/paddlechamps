@@ -46,13 +46,13 @@ if (view === 'move') {
 if (view === 'style') {
   const kind = (q.get('shot') ?? 'turnaround') as Style, way = q.get('way') === '-1' ? -1 : 1, hand = q.get('left') ? -1 : 1, low = kind === 'snake', from = Number(q.get('from') ?? 0.12), to = Number(q.get('to') ?? 0.95);
   for (let i = 0; i < 9; i++) {
-    const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 4) * 1.75, 0, q.get('front') ? Math.PI : 0, {}, hand), s = all[all.length - 1]!.s, ball = { x: (low ? 0.5 : 0.34) * hand, y: low ? 0.6 : 1.02, z: -0.42 }, end = from + (to - from) * i / 8;
-    const inc = { t: 0.62, x: ball.x, y: ball.y, z: ball.z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: 0, bounceX: 0, bounceZ: 0, low, deep: null }; s.ball = ball; s.inc = inc;
+    const p = put(looks[Number(q.get('who') ?? 0)]!, (i - 4) * 1.75, 0, q.get('front') ? Math.PI : 0, {}, hand), s = all[all.length - 1]!.s, ball = { x: (low ? 0.5 : 0.34) * hand, y: low ? 0.6 : kind === 'jump' ? Number(q.get('y') ?? 1.5) : 1.02, z: -0.42 }, end = from + (to - from) * i / 8;
+    const inc = { t: 0.62, x: ball.x, y: ball.y, z: ball.z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: 0, bounceX: 0, bounceZ: 0, low, deep: null, top: null, leap: kind === 'jump' }; s.ball = ball; s.inc = inc; s.winding = kind === 'jump';
     for (let t = 0; t < end; t += 1 / 60) {
-      s.t = t; const k = Math.min(1, Math.max(0, (t - 0.1) / 0.45)); s.twirl = t < 0.52 ? (low ? 0.3 * Math.sin(k * Math.PI * 2) * way : k * way) : 0;
+      s.t = t; const k = Math.min(1, Math.max(0, (t - 0.1) / 0.45)); s.charge = k; s.twirl = kind === 'jump' ? 0 : t < 0.52 ? (low ? 0.3 * Math.sin(k * Math.PI * 2) * way : k * way) : 0;
       if (t >= 0.52 && !s.swing) s.swing = { at: 0.55, contact: 0.62, until: 1.04, stroke: flourish(kind, way), w: { perfect: 0.05, good: 0.1, ok: 0.17 }, e: 0, shot: kind, done: false, miss: null, from: null, meet: null, hitAt: 0 };
       if (s.swing && t >= 0.62 && !s.swing.done) { s.swing.done = true; s.swing.from = { ...ball, vx: 0, vy: 0, vz: 0, top: 0, side: 0 }; s.inc = null; }
-      p.update(1 / 60, s);
+      if (s.swing) s.winding = false; p.update(1 / 60, s);
     }
     tick.push(() => {});
   }
@@ -81,7 +81,7 @@ if (view === 'trails' || view === 'rackets' || view === 'hats') {
   });
   if (view === 'trails') for (let t = 0; t < Number(q.get('to') ?? 0.7); t += 1 / 60) {
     for (const { p, s, l, x, z, at } of crew) {
-      if (!t) { s.ball = ball; s.inc = { t: 0.62, x: ball.x, y: ball.y, z: ball.z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: 0, bounceX: 0, bounceZ: 0, low: kind === 'snake', deep: null }; }
+      if (!t) { s.ball = ball; s.inc = { t: 0.62, x: ball.x, y: ball.y, z: ball.z, speed: 3, stretch: 0, reach: true, high: false, tall: false, falls: false, bounceT: 0, bounceX: 0, bounceZ: 0, low: kind === 'snake', deep: null, top: null, leap: false }; }
       s.t = t; const k = Math.min(1, Math.max(0, (t - 0.1) / 0.45)); s.twirl = style && t < 0.52 ? (kind === 'snake' ? 0.3 * Math.sin(k * Math.PI * 2) : k) : 0;
       if (t >= 0.52 && !s.swing) s.swing = { at: 0.55, contact: 0.62, until: 1.04, stroke: style ? flourish(kind as Style, 1) : swipe({ aim: 0.5, charge: 0.8 }), w: { perfect: 0.05, good: 0.1, ok: 0.17 }, e: 0, shot: kind, done: false, miss: null, from: null, meet: null, hitAt: 0 };
       if (s.swing && t >= 0.62 && !s.swing.done) { s.swing.done = true; s.swing.from = { ...ball, vx: 0, vy: 0, vz: 0, top: 0, side: 0 }; s.inc = null; }

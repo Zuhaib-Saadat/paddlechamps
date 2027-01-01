@@ -12,7 +12,7 @@ import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Smile,
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
 import { sum } from './journal.ts';
-import { FLAIR, STEPS } from './lesson.ts';
+import { STEPS } from './lesson.ts';
 import type { Haul } from '../profile.ts';
 import { idOf } from '../wardrobe.ts';
 import { useUi, type Gesture, type RunResult, type RunView, type Ui } from './store.ts';
@@ -58,7 +58,7 @@ function Title({ game }: P) {
       <p className="tagline">Turn the phone to run. Swipe to hit.</p>
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten · {best.streak} in a row</small></span> : <small>Beat them all with one ball. How far will you get?</small>}</Btn>
-        {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>With friends, or against anybody</small></Btn>}
+        {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>Play against your friends</small></Btn>}
         <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All stars!' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => { if (learned) game.panel('learn'); else void game.play('lesson'); }}><b>Learn to play</b><small>{learned ? 'Basics and style shots' : 'New? Three minutes'}</small></Btn></div>
         {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
       </nav>
@@ -225,10 +225,10 @@ function ResultCard({ game }: P) {
   return <div className="screen result"><div className="side">
     <h2>{r.mode === 'lesson' ? (r.flair ? 'What style!' : 'You are ready!') : r.won ? 'You win!' : `${who.short} wins`}</h2>
     {r.mode === 'match' && <><div className="final"><Flip n={r.score[0]} /><i>:</i><Flip n={r.score[1]} />{r.won && <span className="stars big">{[1, 2, 3].map(i => <i key={i} className={i <= r.stars ? 'won' : ''} style={{ animationDelay: `${0.2 + i * 0.38}s` }}><Star on={i <= r.stars} /></i>)}</span>}</div><div className="quote"><Face game={game} who={who} known /><blockquote><b>{who.short}</b>{r.won ? who.lost : who.won}</blockquote></div>{!r.won && <div className="tip"><b>Tip</b> {who.tip}</div>}</>}
-    {r.mode === 'lesson' ? <p className="job">{r.flair ? 'Both shots work everywhere. In the endless rally each one that lands brings extra points.' : 'Now see how far you get. The first ones go easy on you.'}</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    {r.mode === 'lesson' ? <p className="job">{r.flair ? 'These shots work everywhere. In the endless rally each one that lands brings extra points.' : 'Now see how far you get. The first ones go easy on you.'}</p> : <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
     {r.haul && <Earned game={game} h={r.haul} />}
     {r.racket && <div className="prize"><Racket {...r.racket.look.racket} /><span><b>You won {r.racket.short}'s racket</b>{r.unlocked && <small>Next up: {r.unlocked.name}</small>}</span></div>}
-    {r.mode === 'lesson' && !r.flair && <Btn onClick={() => void game.play('lesson', true)}><b>Style shots</b><small>Two more lessons, for showing off</small></Btn>}
+    {r.mode === 'lesson' && !r.flair && <Btn onClick={() => void game.play('lesson', true)}><b>Style shots</b><small>More lessons, for showing off</small></Btn>}
     <div className="row"><Btn kind="round" label="To the start" onClick={() => game.title()}><Back /></Btn>
       {r.mode === 'match' && r.won && who.id !== 'grand' ? <Btn kind="main" onClick={() => game.versus(RIVALS[RIVALS.findIndex(x => x.id === who.id) + 1]!)}><b>Next opponent</b></Btn> : r.mode === 'lesson' ? <Btn kind="main" onClick={() => void game.play('rally')}><b>Endless rally</b></Btn> : null}
       {r.mode !== 'lesson' && <Btn kind={r.mode === 'match' && r.won ? '' : 'main'} onClick={() => void game.play(r.mode)}><b>{r.mode === 'match' && !r.won ? 'Rematch' : 'Again'}</b></Btn>}
@@ -247,7 +247,7 @@ function PausePanel({ game }: P) {
 }
 /** For whoever knows the basics already. */
 const LearnPanel = ({ game }: P) => <Panel title="Learn to play" onClose={() => game.closePanel()}><div className="stack">
-  <Btn kind="main" onClick={() => void game.play('lesson', true)}><b>Style shots</b><small>{FLAIR.map(s => s.title).join(' and ')}</small></Btn>
+  <Btn kind="main" onClick={() => void game.play('lesson', true)}><b>Style shots</b><small>Around the world, snake and jump smash</small></Btn>
   <Btn onClick={() => void game.play('lesson')}><b>The basics</b><small>{STEPS.length} small lessons</small></Btn></div></Panel>;
 function SensorPanel({ game }: P) {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -282,6 +282,7 @@ const SHOT_LIST: Line[] = [
   ['up', 'Drive', 'Swipe up as the ring closes. Faster flick, faster ball', '#ff9a2e'], ['aim', 'Aim', 'The ball goes the way you swipe', '#7dffa8'], ['serve', 'Serve', 'Hold to throw the ball, then swipe. Or just flick up', '#ffffff'], ['down', 'Chop', 'Swipe down. Low, slow, backspin', '#36c5ff'], ['curve', 'Curve', 'Swipe up in an arc. It bends the same way', '#c77dff'], ['hold', 'Power and smash', 'Hold, then swipe up. Smash when the ring is gold', '#ffe14d'],
   ['tap', 'Block', 'Tap. The safest answer to a smash', '#ffffff'], ['short', 'Drop shot', 'Short, gentle swipe down', '#36c5ff'], ['tap', 'Lob', 'Stand back, then tap', '#ffffff'], ['up', 'High ball', 'Stand in the circle, wait for the ring', '#ffe14d'],
   ['circle', 'Around the world', 'Draw a circle, either way. Start as the ring appears, finish as it closes. Too early, and the ball bonks your head', '#c77dff'], ['snake', 'Snake', 'Slow or high ball: step back into the purple circle, let it drop, draw an S', '#c77dff'],
+  ['jump', 'Jump smash', 'The ball bounces high: tap, press again at once and hold, then swipe up at the very top of the bounce. There is no ring for it. Too early makes you dizzy', '#c77dff'],
 ];
 let lastGuide: 'move' | 'hit' | 'say' = 'move';
 function GuidePanel({ game }: P) {

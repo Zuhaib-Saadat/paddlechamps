@@ -40,7 +40,7 @@ export class Controls {
     box.addEventListener('pointerdown', this.down); addEventListener(raw ? 'pointerrawupdate' : 'pointermove', this.move as EventListener);
     addEventListener('pointerup', this.up); addEventListener('pointercancel', this.cancel);
     box.addEventListener('contextmenu', e => e.preventDefault()); box.addEventListener('touchstart', e => { if (e.cancelable && !isButton(e.target) && !canScroll(e.target)) e.preventDefault(); }, { passive: false }); box.addEventListener('touchmove', e => { if (e.cancelable && !canScroll(e.target)) e.preventDefault(); }, { passive: false });
-    addEventListener('keydown', e => { if (e.repeat) return; this.keys.add(e.code); if (this.playing && e.code === 'Space') { e.preventDefault(); const t = e.timeStamp / 1000; onThumb({ type: 'press', t }); onThumb({ type: 'tap', t }); } });
+    addEventListener('keydown', e => { if (e.repeat) return; this.keys.add(e.code); if (this.playing && e.code === 'Space') { e.preventDefault(); const t = e.timeStamp / 1000; onThumb({ type: 'press', t }); onThumb({ type: 'tap', t, up: t }); } });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.thumb.clear(); this.stick = null; });
     addEventListener('resize', this.layout); screen.orientation?.addEventListener?.('change', () => { this.layout(); this.recenter(); });
     this.layout();

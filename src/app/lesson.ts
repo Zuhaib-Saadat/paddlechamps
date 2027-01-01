@@ -23,7 +23,7 @@ export interface Step {
   /** Only swipes that begin in the lower part of the screen count. */
   low?: boolean;
   /** A style shot: tips for when it does not work yet, by what went wrong. */
-  flair?: { /** Something else came of it. */ plain: string; /** Hit in the usual place instead of the purple one. */ high?: string; early: string; late: string };
+  flair?: { /** Something else came of it. */ plain: string; /** Only for balls that bounce high enough to jump for. */ top?: boolean; /** Hit in the usual place instead of the purple one. */ high?: string; early: string; late: string };
 }
 /** Swipes should begin below this part of the picture: there the thumb covers nothing. */
 export const LOW = 0.55;
@@ -53,6 +53,11 @@ export const FLAIR: Step[] = [
     flair: { plain: 'Start earlier, as soon as the ring appears, and draw the whole circle.', early: 'Bonk! Finish the circle just as the ring closes, not before.', late: 'A little earlier: start as soon as the ring appears.' } },
   { title: 'Snake', text: 'Slow ball! Step back into the purple circle, let the ball drop, then draw an S as the ring closes.', show: 'snake', need: 2, style: coach({ chop: 1 }, 0.74, 0.6), server: 1, counts: e => mine(e) && e.shot === 'snake' && ok(e.grade),
     flair: { plain: 'Draw an S: one bend, then the other way.', high: 'Further back! Only when the ring turns purple the ball is low enough.', early: 'Bonk! Let the ball drop, and finish the S just as the ring closes.', late: 'Start the S a little earlier.' } },
+  // First only the thumb, then the moment: both at once is too much.
+  { title: 'Jump smash', text: 'On a high ball, tap once, put your thumb straight back down and hold. You crouch. Now swipe up to jump.', keys: 'On a high ball, click once, press again straight away and hold. You crouch. Now drag up to jump.', show: 'jump', need: 2, style: coach({ lob: 1 }, 0.8, 1), server: 1, counts: e => e.type === 'swing' && e.side === 0 && e.shot === 'jump',
+    flair: { top: true, plain: 'That was a normal shot. Tap first, then hold: two touches, one right after the other.', early: 'That was the move! Getting the moment right comes next.', late: 'That was the move! Getting the moment right comes next.' } },
+  { title: 'Perfect jump', text: 'There is no ring for this one. Crouch, and swipe when the ball is at the very top of its bounce.', show: 'jump', need: 2, style: coach({ lob: 1 }, 0.8, 1), server: 1, counts: e => mine(e) && e.shot === 'jump' && ok(e.grade),
+    flair: { top: true, plain: 'Tap first, then hold, or it stays a normal shot.', early: 'Too soon! It was still going up. Wait until it stops rising.', late: 'Too late! It was already falling. Swipe a little sooner.' } },
 ];
 
 /** Follows the pupil through the steps. */
@@ -89,9 +94,9 @@ export class Lesson {
     return false;
   }
   private advise(f: NonNullable<Step['flair']>, e: GameEvent, m: Match) {
-    if (e.type === 'hit' && e.side === 1) { this.droppable = !!m.incoming[0]?.deep; this.swung = false; } if (e.type === 'swing' && e.side === 0) this.swung = true; if (f.high && !this.droppable) return;
+    if (e.type === 'hit' && e.side === 1) { this.droppable = !!(f.top ? m.incoming[0]?.top : m.incoming[0]?.deep); this.swung = false; } if (e.type === 'swing' && e.side === 0) this.swung = true; if ((f.high || f.top) && !this.droppable) return;
     if (mine(e) && e.shot !== 'serve') this.tip = !isStyle(e.shot) ? (f.high && e.y > 0.75 ? f.high : f.plain) : e.grade === 'early' ? f.early : f.late;
-    else if (e.type === 'whiff' && e.side === 0 && e.why !== 'reach') { const k = m.players[0].swing?.stroke.kind; this.tip = e.why === 'late' ? f.late : k && isStyle(k) ? f.early : f.plain; }
+    else if (e.type === 'whiff' && e.side === 0 && e.why !== 'reach') { const k = m.players[0].swing?.stroke.kind; this.tip = f.top && k !== 'jump' ? f.plain : e.why === 'late' ? f.late : k && isStyle(k) ? f.early : f.plain; }
     else if (e.type === 'point' && e.winner === 1 && e.by && !this.swung) this.tip = f.late;
   }
   /** The player has said or shown something while the ball rests. Returns true when the goal of this step has just been reached. */

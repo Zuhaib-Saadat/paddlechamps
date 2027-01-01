@@ -3,7 +3,7 @@ import { clamp, lerp } from '../core/math.ts';
 import type { Side } from '../core/constants.ts';
 import type { GameEvent, Match } from '../core/match.ts';
 import type { RunEvent } from '../core/run.ts';
-import { isStyle } from '../core/shots.ts';
+import { isStyle, smashes } from '../core/shots.ts';
 import type { ArenaName } from '../render/arenas.ts';
 import { Music } from './music.ts';
 
@@ -90,6 +90,8 @@ export class Sound {
         const weak = e.grade === 'early' || e.grade === 'late';
         switch (e.shot) {
           case 'smash': this.hiss('bandpass', 1900 * dull, 800, 0.6, 0.14, 1.15 * v, { pan, wet: true }); this.tone('square', 420, 95, 0.15, 0.6 * v, { wet: true, low: 2600 }); this.tone('sine', 230, 52, 0.18, 0.7 * v, { wet: true }); this.knock(620, 0.05, 0.7 * v, pan, 0.6); this.hiss('highpass', 3000, 5000, 0.7, 0.18, 0.16 * v, { a: 0.02, pan }); break;
+          // The jump smash: the same blow, harder, and a gong far above it.
+          case 'jump': this.hiss('bandpass', 2100 * dull, 700, 0.6, 0.17, 1.25 * v, { pan, wet: true }); this.tone('square', 460, 90, 0.18, 0.62 * v, { wet: true, low: 2800 }); this.tone('sine', 240, 48, 0.22, 0.75 * v, { wet: true }); this.knock(680, 0.055, 0.8 * v, pan, 0.7); this.hiss('highpass', 3000, 5600, 0.7, 0.24, 0.2 * v, { a: 0.02, pan }); if (!weak) [7, 12, 19].forEach((n, i) => this.bell(n, 0.12 * v, 0.02 + i * 0.03, 0.4)); break;
           case 'power': this.hiss('bandpass', 1900 * dull, 1000, 0.8, 0.075, 0.95 * v, { pan, wet: true }); this.tone('square', 380, 120, 0.08, 0.34 * v, { pan, low: 2200 }); this.tone('sine', 300, 90, 0.1, 0.6 * v, { pan }); this.knock(600, 0.055, 1.05 * v, pan, 0.7); break;
           case 'chop': case 'drop': this.hiss('highpass', 3200, 1700, 0.8, 0.07, 0.22 * v, { a: 0.006, pan }); this.knock(450 * dull, 0.045, 0.6 * v, pan, 0.2); break;
           case 'curve': this.hiss('bandpass', 2400, 1300, 1, 0.07, 0.34 * v, { a: 0.004, pan }); this.knock(540 * dull, 0.05, 0.85 * v, pan, 0.3); break;
@@ -118,7 +120,7 @@ export class Sound {
       case 'toss': this.tone('sine', 420, 640, 0.07, 0.12); break;
       case 'let': this.tone('triangle', 660, 660, 0.12, 0.16); this.tone('triangle', 520, 520, 0.16, 0.16, { at: 0.13 }); break;
       case 'point': {
-        this.wind(false); this.streak = 0; const won = this.you === null || e.winner === this.you, big = e.rally >= 12 || e.by === 'smash';
+        this.wind(false); this.streak = 0; const won = this.you === null || e.winner === this.you, big = e.rally >= 12 || smashes(e.by);
         this.flip(0.55); if (this.you === null) { this.cheer(0.15); break; }
         if (won) { [0, 4, 7, ...(big ? [12] : [])].forEach((n, i) => this.bell(n + 5, 0.13, 0.06 + i * 0.075, 0.4)); this.cheer(big ? 0.75 : 0.35); }
         else { this.tone('triangle', 392, 370, 0.14, 0.17, { at: 0.05, wet: true }); this.tone('triangle', 330, 262, 0.3, 0.17, { at: 0.2, wet: true }); if (big) this.cheer(0.3); else this.aww(); } break;

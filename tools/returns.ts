@@ -6,12 +6,12 @@ import { Match } from '../src/core/match.ts';
 import { RIVALS } from '../src/roster.ts';
 import { Human, PEOPLE, showing } from './human.ts';
 
-const KINDS = ['drive', 'curve', 'smash', 'turnaround', 'snake'], secs = Number(process.argv[2]) || 300, SEEDS = 6;
+const KINDS = ['drive', 'curve', 'smash', 'turnaround', 'snake', 'jump'], secs = Number(process.argv[2]) || 300, SEEDS = 6;
 /** For every kind: hit well, came back, came back badly. */
 export function returns(them: (m: Match, seed: number) => { step(): void }, hitter = 2): Record<string, [number, number, number]> {
   const n: Record<string, [number, number, number]> = {}; for (const k of KINDS) n[k] = [0, 0, 0];
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const m = new Match({ endless: true, first: (seed % 2) as 0 | 1, help: [{ feet: FEET.some, ease: HELP.normal.ease, style: true }, { feet: FEET.some, ease: HELP.normal.ease }] }), a = new Human(m, 0, showing(PEOPLE[hitter]!, 0.35, 0.7), seed * 7), b = them(m, seed); let last: string | null = null;
+    const m = new Match({ endless: true, first: (seed % 2) as 0 | 1, help: [{ feet: FEET.some, ease: HELP.normal.ease, style: true }, { feet: FEET.some, ease: HELP.normal.ease }] }), a = new Human(m, 0, showing(PEOPLE[hitter]!, 0.35, 0.7, 0.5), seed * 7), b = them(m, seed); let last: string | null = null;
     while (m.t < secs) {
       a.step(); b.step(); m.step();
       for (const e of m.drain()) {

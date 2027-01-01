@@ -1,7 +1,7 @@
 // My player: what they wear, their level, and the goals of the day. The player itself stands on the court above, drawn by the game.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { points, type Game } from '../game.ts';
-import { PAY, TIMES, standing, type Haul } from '../profile.ts';
+import { PAY, TIMES, WORTH, standing, type Answered, type Haul } from '../profile.ts';
 import { ITEMS, PARTS, giftAt, idOf, lock, nameOf, write, type Lock as Locked, type Part } from '../wardrobe.ts';
 import { Btn, type P } from './App.tsx';
 import * as backup from './backup.ts';
@@ -87,7 +87,8 @@ function Till({ game, tried, done }: P & { tried: { part: Part; id: string } | n
   return <div className="till">{is}</div>;
 }
 
-const PAYS: readonly [string, number, number?, number?][] = [['Ball that lands', PAY.land], ['Point won, opponent beaten', PAY.point, PAY.beat], ['Match won', PAY.won, PAY.win], ['New level', 0, PAY.level], ['Good style shot that lands', PAY.flair, 0, PAY.good], ['Perfect style shot that lands', PAY.flair, 0, PAY.perfect]];
+const PAYS: readonly [string, number, number?, number?][] = [['Ball that lands', PAY.land], ['Point won, opponent beaten', PAY.point, PAY.beat], ['Match won', PAY.won, PAY.win], ['New level', 0, PAY.level], ['Style shot that lands', PAY.flair]];
+const ANSWERS: readonly [string, Answered][] = [['Easy or medium ball', 'easy'], ['Serve or fast ball', 'fast'], ['Smash', 'smash']];
 function Goals({ game }: P) {
   const s = standing(game.saved.me.xp), next = ITEMS.filter(i => i.level && i.level > s.n).sort((a, b) => a.level! - b.level!)[0], day = game.saved.me.day, l = game.me.goals, all = l.every(g => g.done);
   return <div className="rack goals" data-scroll>
@@ -95,8 +96,9 @@ function Goals({ game }: P) {
     <h4>{all ? 'All done for today!' : 'Goals for today'}<small>{all ? 'New ones tomorrow' : day.swapped ? 'New ones tomorrow' : 'One can be swapped'}</small></h4>
     <ul>{l.map(({ goal: g, n, done }) => <li key={g.id} className={done ? 'done' : ''}><span><b>{g.text}</b><i className="gauge"><i style={{ width: `${n / g.need * 100}%` }} /></i><small>{done ? <><Check />Done</> : `${points(n)} of ${points(g.need)}`}</small></span><span className="pays"><small>{PAY[g.tier].xp} XP</small><Coins n={PAY[g.tier].coins} /></span>{!done && !day.swapped && <button type="button" className="swap" aria-label={`Another goal instead of: ${g.text}`} onClick={() => game.swapGoal(g.id)}><Swap /></button>}</li>)}</ul>
     <h4>What brings what</h4><dl>{PAYS.map(([name, xp, coins, style]) => <div key={name}><dt>{name}</dt><dd>{xp > 0 && `${xp} XP`}{coins ? <Coins n={coins} /> : null}{style ? <Style n={style} /> : null}</dd></div>)}</dl>
+    <h4>Style points<small>Perfect timing pays most</small></h4><table className="worth"><thead><tr><th>You answer</th><th>Lands</th><th>Perfect</th></tr></thead><tbody>{ANSWERS.map(([name, off]) => <tr key={off}><td>{name}</td><td><Style n={WORTH[off].good} /></td><td><Style n={WORTH[off].perfect} /></td></tr>)}</tbody></table>
     <h4>Style shots in one go<small>Then all of them count</small></h4><div className="steps">{[...TIMES].reverse().map(([n, x]) => <span key={n}><b>×{x}</b><small>from {n}</small></span>)}</div>
-    <p>Around the world and the snake bring style points, nothing else does. After the 20th in one go every further one counts once.</p>
+    <p>Around the world, the snake and the jump smash bring style points, nothing else does. After the 20th in one go every further one counts once.</p>
   </div>;
 }
 

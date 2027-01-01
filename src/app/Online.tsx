@@ -5,7 +5,7 @@ import { writing } from './keyboard.ts';
 import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
 import { Btn, Face, Flip, type P } from './App.tsx';
-import type { ClubView } from './club.ts';
+import { STRANGERS, type ClubView } from './club.ts';
 import { Back, Ball, Crown, Gear, Pencil, Shirt } from './icons.tsx';
 import { Earned, Rank } from './Locker.tsx';
 import type { PersonView } from '../net/meeting.ts';
@@ -16,7 +16,7 @@ export function Online({ game }: P) {
   return <div className="screen meet"><header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>Play online</h2><Btn kind="round" label="Settings and controls" onClick={() => game.panel('settings')}><Gear /></Btn></header>
     <div className="choice">
       <Btn kind="main" onClick={() => game.enterLobby()}><b>Lobby with friends</b><small>Send a link. The winner stays, the others watch and chat</small></Btn>
-      <Btn onClick={() => game.findAnybody()}><b>Random opponent</b><small>Whoever is looking for a match right now</small></Btn>
+      {STRANGERS ? <Btn onClick={() => game.findAnybody()}><b>Random opponent</b><small>Whoever is looking for a match right now</small></Btn> : <Btn kind="soon" disabled onClick={() => {}}><b>Random opponent</b><small>(Coming Soon)</small></Btn>}
       {!game.saved.learned && <Btn onClick={() => void game.play('lesson')}><b>Learn to play first</b><small>Three minutes</small></Btn>}
     </div></div>;
 }

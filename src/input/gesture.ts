@@ -17,7 +17,8 @@ export type ThumbEvent =
   | { type: 'bend'; t: number; turn: number }
   /** What the whole swipe has turned out to be. Exactly once after every swing, as soon as it is clear. */
   | { type: 'shape'; t: number; shape: Shape }
-  | { type: 'tap'; t: number }
+  /** t: when the thumb came down, up: when it was lifted. */
+  | { type: 'tap'; t: number; up: number }
   /** Lifted after holding, without a swipe. */
   | { type: 'drop'; t: number };
 
@@ -97,7 +98,7 @@ export class Thumb {
     const d = Math.hypot(x - f.down.x, y - f.down.y);
     // A very short flick is still a flick.
     if (d >= this.o.step * 0.55) { f.up = Math.abs(heading(f.down, { x, y, t })) <= 104; f.anchor = f.down; this.emit({ type: 'swing', t, stroke: this.read(f), way: heading(f.down, { x, y, t }) }); return this.done(f, t); }
-    if (t - f.down.t <= TAP_TIME && d <= TAP_MOVE) this.emit({ type: 'tap', t: f.down.t });
+    if (t - f.down.t <= TAP_TIME && d <= TAP_MOVE) this.emit({ type: 'tap', t: f.down.t, up: t });
   }
 
   cancel(id: number) { const f = this.fingers.get(id); this.fingers.delete(id); if (f?.swung) this.done(f, f.still.t); else if (f?.held) this.emit({ type: 'drop', t: f.path[f.path.length - 1]!.t }); }

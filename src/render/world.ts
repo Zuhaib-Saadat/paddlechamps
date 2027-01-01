@@ -4,7 +4,7 @@ import { BODY, COURT, LEAD, STEP, facing, other, type Side } from '../core/const
 import { clamp, lerp } from '../core/math.ts';
 import { heat } from '../core/heat.ts';
 import { RELAY, TOSS, type GameEvent, type Match, type Player } from '../core/match.ts';
-import { isStyle, swipe, windows } from '../core/shots.ts';
+import { isStyle, smashes, swipe, windows } from '../core/shots.ts';
 import { makeArena, type Arena, type ArenaName } from './arenas.ts';
 import { BallView, SPIN, spinColor } from './ballview.ts';
 import { Cue, ESS, type CueState } from './cue.ts';
@@ -112,12 +112,12 @@ export class World {
     const { fx, stage, ball } = this, C = spinColor(m.ball.top, m.ball.side, COLOR);
     switch (e.type) {
       case 'ready': ball.cut(); ball.burn(0); ball.fancy = 0; break;
-      case 'swing': if (e.shot === 'smash' || e.shot === 'power') this.cast[e.side]?.feel('effort', 0.45); break;
+      case 'swing': if (smashes(e.shot) || e.shot === 'power') this.cast[e.side]?.feel('effort', 0.45); break;
       case 'hit': {
-        const style = isStyle(e.shot), power = e.shot === 'smash' ? 0.55 + 0.45 * e.charge : e.shot === 'power' ? 0.3 + 0.25 * e.charge : clamp((e.speed - 4.4) / 9, 0, 0.4), clean = e.grade === 'perfect' || e.grade === 'good';
+        const style = isStyle(e.shot), power = e.shot === 'jump' ? 1 : e.shot === 'smash' ? 0.55 + 0.45 * e.charge : e.shot === 'power' ? 0.3 + 0.25 * e.charge : clamp((e.speed - 4.4) / 9, 0, 0.4), clean = e.grade === 'perfect' || e.grade === 'good';
         DIR.set(m.ball.vx, m.ball.vy, m.ball.vz).normalize(); ball.cut();
         fx.contact(e.x, e.y, e.z, e.grade, C, clean ? power : power * 0.4, DIR); this.hot = burning(e.shot, e.charge, clean); ball.burn(this.hot);
-        if (e.shot === 'smash' && clean) { stage.bump(0.5 + 0.5 * e.charge); this.cheer(0.45); } else if (e.shot === 'power' && clean) stage.bump(0.28);
+        if (smashes(e.shot) && clean) { stage.bump(e.shot === 'jump' ? 1 : 0.5 + 0.5 * e.charge); this.cheer(0.45); } else if (e.shot === 'power' && clean) stage.bump(0.28);
         if (e.side === this.you && e.shot !== 'serve') this.cue.flash(e.grade);
         if (e.grade === 'perfect') this.cast[e.side]?.feel(e.side === this.you ? 'happy' : 'smug', 0.7);
         if (e.stretch > 0.65) this.cast[e.side]?.feel('effort', 0.5);
@@ -141,11 +141,11 @@ export class World {
       }
       case 'point': {
         if (m.phase === 'relay') {
-          this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.cheer(0.9); if (e.by === 'smash') stage.bump(0.6);
+          this.cast[1]?.play('dizzy', 3); this.cast[1]?.feel('shock', 3); this.cast[0]?.play('pump', 1.1); this.cast[0]?.feel('happy', 1.4); this.cheer(0.9); if (smashes(e.by)) stage.bump(0.6);
           const s = this.scenes[1]; fx.sparks(-s.x, 1.35, -s.z, 14, 2.4, '#ffe14d', 1); fx.confetti(-s.x, 1.1, -s.z, 26, 0.8); break;
         }
         if (e.why === 'bonk') { this.arena.score(e.score[0], e.score[1]); break; } // they have enough to do already
-        const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || e.by === 'smash';
+        const w = this.cast[e.winner], l = this.cast[other(e.winner)], big = e.rally >= 12 || smashes(e.by);
         // Whoever already dances goes on: online the ball can be dead for a moment before the other phone says so.
         if (!w?.busy) this.joy(e.winner, big || w?.look.dance ? 1.7 : 1.3, big); w?.feel('happy', 1.7); if (!l?.busy) l?.play(e.why === 'missed' || big ? 'sulk' : 'shrug', 1.5); l?.feel(e.why === 'ace' ? 'shock' : 'sad', 1.6);
         this.cheer(clamp(0.35 + e.rally * 0.03 + (big ? 0.25 : 0))); this.arena.score(e.score[0], e.score[1]); break;
@@ -213,6 +213,7 @@ export class World {
   private showCue(m: Match, t: number, dt: number, lag: number) {
     const side = this.you; this.under.visible = this.behind.visible = false; if (side === null) return this.cue.update(dt, null);
     const p = m.players[side], c = this.cueState, inc = m.receiver === side && !p.swing?.at ? m.incoming[side] : m.receiver === side && p.swing && p.swing.at < m.hitT ? m.incoming[side] : null, f = facing(side);
+    if (inc?.leap) return this.cue.update(dt, null); // the top of the bounce has no ring: it has to be seen
     if (inc) {
       c.x = inc.x * f; c.y = inc.y; c.z = inc.z * f; c.left = inc.t - LEAD + lag - t; c.reach = inc.reach; c.high = inc.high; c.held = p.winding; c.off = (inc.x - p.x) * f;
       c.tall = inc.tall; c.low = inc.low;
@@ -287,7 +288,7 @@ export class World {
 const COLOR = new THREE.Color(), DIR = new V(), SPOT = new V();
 /** Metres between two things that fly off a racket. */
 const EVERY: Record<Trail, number> = { sparks: 0.055, bubbles: 0.12, petals: 0.1, stars: 0.1, comet: 0.2, flames: 0.13, lightning: 0.22, rainbow: 0.3, gold: 0.09, aurora: 0.17 };
-const burning = (shot: string, charge: number, clean: boolean) => (!clean ? 0 : shot === 'smash' ? 0.6 + 0.4 * charge : shot === 'power' ? 0.3 + 0.3 * charge : 0);
+const burning = (shot: string, charge: number, clean: boolean) => (!clean ? 0 : shot === 'jump' ? 1 : shot === 'smash' ? 0.6 + 0.4 * charge : shot === 'power' ? 0.3 + 0.3 * charge : 0);
 /** snake: purple, with an S on it. */
 function spotlight(snake = false) {
   const [on, off] = snake ? ['vec3(.95, .86, 1.)', 'vec3(.42, .1, .95)'] : ['vec3(1., .95, .7)', 'vec3(1., .72, .16)'];

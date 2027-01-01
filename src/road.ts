@@ -18,14 +18,14 @@ const early = (s: Skill, n: number): Skill => { const k = clamp((n - 1) / 5); re
 /** After that nobody is easy any more: they keep their character, but play like champions, and better each time. */
 export function late(s: Skill, n: number): Skill {
   const k = n - ROUND, up = 1 - Math.exp(-k / 14);
-  return { react: lerp(0.18, 0.12, up), legs: lerp(1.75, 2.6, up), slip: Math.max(0.012, 0.1 * 0.91 ** k), read: lerp(0.9, 1, up), place: lerp(0.55, 0.92, up), tempo: 1.02 + 0.02 * k, power: Math.max(s.power, lerp(0.6, 1, up)), grit: lerp(0.85, 1, up) };
+  return { react: lerp(0.18, 0.12, up), legs: lerp(1.75, 2.6, up), slip: Math.max(0.012, 0.1 * 0.91 ** k), read: lerp(0.9, 1, up), place: lerp(0.55, 0.92, up), tempo: 1.02 + 0.02 * k, power: Math.max(s.power, lerp(0.6, 1, up)), grit: lerp(0.85, 1, up), flair: Math.max(s.flair ?? 0, lerp(0.28, 0.5, up)) };
 }
 /** Somebody who takes it easy: slower, less exact, less of a runner. */
-const lazy = (s: Skill): Skill => ({ ...s, react: s.react + 0.1, legs: s.legs * 0.85, slip: Math.min(0.75, s.slip * 1.3 + 0.1), place: s.place * 0.4, tempo: s.tempo * 0.88, grit: (s.grit ?? 0) * 0.5 });
+const lazy = (s: Skill): Skill => ({ ...s, react: s.react + 0.1, legs: s.legs * 0.85, slip: Math.min(0.75, s.slip * 1.3 + 0.1), place: s.place * 0.4, tempo: s.tempo * 0.88, grit: (s.grit ?? 0) * 0.5, flair: (s.flair ?? 0) * 0.5 });
 /** Opponent n of the way. push: 0 as they normally are, up to 1 like a champion of the second round, down to -1 taking it easy. Their taste, and so their character, stays. */
 export function tuned(r: Rival, n: number, push = 0): Style {
   const base: Skill = n <= ROUND ? { ...early(r.style.skill, n), grit: r.grit } : late(r.style.skill, n), to = push > 0 ? late(r.style.skill, Math.max(n, ROUND) + 10) : lazy(base), k = Math.min(1, Math.abs(push));
-  return { ...r.style, skill: { react: lerp(base.react, to.react, k), legs: lerp(base.legs, to.legs, k), slip: lerp(base.slip, to.slip, k), read: lerp(base.read, to.read, k), place: lerp(base.place, to.place, k), tempo: lerp(base.tempo, to.tempo, k), power: lerp(base.power, to.power, k), grit: lerp(base.grit ?? 0, to.grit ?? 0, k) } };
+  return { ...r.style, skill: { react: lerp(base.react, to.react, k), legs: lerp(base.legs, to.legs, k), slip: lerp(base.slip, to.slip, k), read: lerp(base.read, to.read, k), place: lerp(base.place, to.place, k), tempo: lerp(base.tempo, to.tempo, k), power: lerp(base.power, to.power, k), grit: lerp(base.grit ?? 0, to.grit ?? 0, k), flair: lerp(base.flair ?? 0, to.flair ?? 0, k) } };
 }
 
 /** Warming up: the ring is more forgiving at first and has its normal width from the sixth opponent on. */

@@ -3,7 +3,7 @@
 //   npm run balance:xp -- 45 4    45 minutes, and four times as fond of showing off
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { Brain } from '../src/core/brain.ts';
-import { FEET, HELP } from '../src/core/help.ts';
+import { FEET, HELP, suited } from '../src/core/help.ts';
 import { Match, type GameEvent } from '../src/core/match.ts';
 import { GOALS, Profile, newMe, standing } from '../src/profile.ts';
 import { RIVALS } from '../src/roster.ts';
@@ -22,7 +22,7 @@ function rally(i: number, seed: number): Play {
 }
 function match(i: number, seed: number): Play {
   const [turn, snake, id] = WHO[i]!, r = RIVALS.find(x => x.id === id)!, h = HELP.normal, events: Play['events'] = [], m = new Match({ first: (seed % 2) as 0 | 1, help: [{ feet: FEET.some, ease: h.ease, style: true }, {}] });
-  const them = new Brain(m, 1, { ...r.style, skill: { ...r.style.skill, tempo: r.style.skill.tempo * h.tempo } }, seed + 1), me = new Human(m, 0, showing(PEOPLE[i]!, turn, snake), seed + 2);
+  const them = new Brain(m, 1, suited(r.style, 'normal'), seed + 1), me = new Human(m, 0, showing(PEOPLE[i]!, turn, snake), seed + 2);
   while (m.phase !== 'over' && m.t < 1800) { them.step(); me.step(); m.step(); for (const e of m.drain()) events.push(e); } return { mode: 'match', secs: m.t, events, won: m.score[0] > m.score[1] };
 }
 function count(p: Profile, x: Play) { p.begin(); for (const e of x.events) if (Array.isArray(e)) p.best(e[0], e[1]); else p.on(e); p.finish({ won: x.won, tour: x.mode === 'match' }); return p.haul(); }

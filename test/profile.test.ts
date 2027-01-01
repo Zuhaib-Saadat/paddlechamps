@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GameEvent } from '../src/core/match.ts';
-import { GOALS, MOST, PAY, Profile, TIERS, dayOf, flat, further, goalOf, goalsOf, headStart, newMe, readMe, standing, step, times, upTo, type Me } from '../src/profile.ts';
+import { FAST, GOALS, MOST, PAY, Profile, TIERS, dayOf, flat, further, goalOf, goalsOf, headStart, newMe, readMe, standing, step, times, upTo, type Me } from '../src/profile.ts';
 
 let date = '2027-01-04';
 const fresh = (me: Partial<Me> = {}) => { date = '2027-01-04'; const p = new Profile({ ...newMe(), ...me }, () => date); p.begin(); return p; };
@@ -27,10 +27,15 @@ test('a ball that lands, a point and a finished match bring experience', () => {
 test('giving a match away brings next to nothing', () => { const p = quiet(fresh()); for (let i = 0; i < 40; i++) { p.begin(); p.on(point(1)); p.on(point(1)); p.finish({ won: false }); } assert.equal(p.me.xp, 0); assert.equal(p.me.day.n.games, undefined); });
 
 test('style points come from style shots that land, one for a good one and two for a perfect one, and from nothing else', () => {
-  const p = quiet(fresh()); let g = p.on(hit('turnaround')); assert.deepEqual(g, []); g = p.on(lands()); assert.deepEqual(g, [{ type: 'style', n: 1, shot: 'turnaround', shots: 1, times: 1, up: false }]); assert.equal(p.me.xp, PAY.land + PAY.flair); assert.equal(p.me.style, 1);
-  assert.deepEqual(p.on(point(0, 'turnaround')), [], 'winning the point with it brings nothing more'); p.on(hit('snake', { grade: 'perfect' })); g = p.on(lands()); assert.deepEqual(g, [{ type: 'style', n: 2, shot: 'snake', shots: 2, times: 1, up: false }]); assert.equal(p.me.style, 3);
+  const p = quiet(fresh()); let g = p.on(hit('turnaround')); assert.deepEqual(g, []); g = p.on(lands()); assert.deepEqual(g, [{ type: 'style', n: 1, shot: 'turnaround', off: 'easy', shots: 1, times: 1, up: false }]); assert.equal(p.me.xp, PAY.land + PAY.flair); assert.equal(p.me.style, 1);
+  assert.deepEqual(p.on(point(0, 'turnaround')), [], 'winning the point with it brings nothing more'); p.on(hit('snake', { grade: 'perfect' })); g = p.on(lands()); assert.deepEqual(g, [{ type: 'style', n: 2, shot: 'snake', off: 'easy', shots: 2, times: 1, up: false }]); assert.equal(p.me.style, 3);
   p.on(hit('turnaround')); p.on({ type: 'net', x: 0, y: 1, cord: false, speed: 3 }); p.on(point(1)); assert.equal(p.me.style, 3, 'into the net'); for (let i = 0; i < 30; i++) { p.on(hit('smash', { grade: 'perfect' })); p.on(lands()); p.on(back); } assert.equal(p.me.style, 3, 'ordinary shots bring none');
   const h = p.haul(); assert.deepEqual([h.style, h.shots, h.raw, h.times], [3, 2, 3, 1]);
+});
+test('a style shot is worth more against a serve or a fast ball, and most against a smash', () => {
+  const one = (theirs: GameEvent | null, grade = 'good') => { const p = quiet(fresh()); if (theirs) p.on(theirs); p.on(hit('turnaround', { grade })); const g = p.on(lands()).find(x => x.type === 'style')!; assert.equal(p.me.style, g.n); return [g.n, g.off]; }, by = (shot: string, speed: number) => hit(shot, { side: 1, speed });
+  for (const [ball, good, perfect, off] of [[by('drive', 4), 1, 2, 'easy'], [by('chop', FAST - 0.1), 1, 2, 'easy'], [by('serve', 3), 2, 3, 'serve'], [by('drive', FAST), 2, 3, 'fast'], [by('power', 7), 2, 3, 'fast'], [by('smash', 9), 3, 5, 'smash'], [by('smash', 5), 3, 5, 'smash']] as const) { assert.deepEqual(one(ball), [good, off]); assert.deepEqual(one(ball, 'perfect'), [perfect, off]); assert.equal(one(ball, 'late')[0], good, 'whatever lands without perfect timing'); }
+  const p = quiet(fresh()); p.on(by('smash', 9)); p.on(hit('drive')); p.on(lands()); p.on(by('drive', 3)); p.on(hit('snake', { grade: 'perfect' })); p.on(lands()); assert.equal(p.me.style, 2, 'only the ball that was answered counts'); p.on(by('smash', 9)); p.begin(); p.on(hit('snake')); p.on(lands()); assert.equal(p.me.style, 3, 'a new match has forgotten it');
 });
 test('5, 10, 15 and 20 style shots in one match make all of them count more, and the next match begins anew', () => {
   assert.deepEqual([0, 4, 5, 9, 10, 14, 15, 19, 20, 99].map(times), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]); assert.deepEqual([0, 4, 5, 13, 19, 20, 50].map(further), [5, 1, 5, 2, 1, null, null]);

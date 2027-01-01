@@ -2,17 +2,24 @@
 // It only listens to the match and adds up. It has no influence on the ball, knows no browser, and is told what day it is.
 import type { GameEvent } from './core/match.ts';
 import { RUN } from './core/run.ts';
-import { isStyle, type Grade, type ShotKind, type Style } from './core/shots.ts';
+import { isStyle, smashes, type Grade, type ShotKind, type Style } from './core/shots.ts';
 
 /** What everything brings: xp for the level, coins for the locker. Style points come from style shots and from nothing else. */
 export const PAY = {
   land: 1, point: 5, done: 8, won: 15,
-  /** Experience for a style shot that lands, and style points: for a good one, and for a perfect one. */
-  flair: 2, good: 1, perfect: 2,
+  /** Experience for a style shot that lands. Its style points are in WORTH. */
+  flair: 2,
   easy: { xp: 40, coins: 20 }, medium: { xp: 70, coins: 35 }, hard: { xp: 100, coins: 50 },
   /** Coins for a new level, for a point or an opponent beaten, and for a match that is won. */
   level: 40, beat: 1, win: 5,
 } as const;
+/** What a style shot has answered: the harder the ball, the more it is worth. */
+export type Answered = 'easy' | 'serve' | 'fast' | 'smash';
+/** From this speed on (60 km/h on the screen) a ball leaves about 0.65 seconds. */
+export const FAST = 5.5;
+/** Style points for a style shot that lands, and for one that is timed perfectly as well. */
+export const WORTH: Readonly<Record<Answered, { good: number; perfect: number }>> = { easy: { good: 1, perfect: 2 }, serve: { good: 2, perfect: 3 }, fast: { good: 2, perfect: 3 }, smash: { good: 3, perfect: 5 } };
+const kindOf = (shot: ShotKind, speed: number): Answered => (smashes(shot) ? 'smash' : shot === 'serve' ? 'serve' : speed >= FAST ? 'fast' : 'easy');
 /** So many style shots in one match or one run, and the style points of the first 20 count so many times. Whoever masters them earns the most,
  *  but a run that never ends does not bring more by the minute than a match: every further one counts once. */
 export const MOST = 20;
@@ -32,8 +39,8 @@ export function upTo(n: number) { let xp = 0; for (let i = 1; i < n; i++) xp += 
 
 // ---- goals -----------------------------------------------------------------------------------------------------------
 
-/** What is counted during a day. The last three are the best of the day, the others are added up. */
-export const COUNTS = ['land', 'perfect', 'won', 'games', 'tour', 'chop', 'curve', 'block', 'lob', 'drop', 'power', 'smash', 'turnaround', 'snake', 'corner', 'row', 'mult', 'run'] as const;
+/** What is counted during a day. Those in BEST are the best of the day, the others are added up. Only add at the end. */
+export const COUNTS = ['land', 'perfect', 'won', 'games', 'tour', 'chop', 'curve', 'block', 'lob', 'drop', 'power', 'smash', 'turnaround', 'snake', 'corner', 'row', 'mult', 'run', 'jump'] as const;
 export type Count = (typeof COUNTS)[number];
 const BEST: ReadonlySet<Count> = new Set<Count>(['row', 'mult', 'run']);
 export type Tier = 'easy' | 'medium' | 'hard';
@@ -96,7 +103,7 @@ export function readMe(x: unknown, points?: unknown): Me | null {
 
 // ---- listening to a match --------------------------------------------------------------------------------------------
 
-export type Gain = { type: 'style'; /** Style points that this shot has brought, with everything that now counts more. */ n: number; shot: Style; /** The how manieth style shot of this match, and how many times they count. */ shots: number; times: number; /** They count more from this one on. */ up: boolean } | { type: 'goal'; goal: Goal } | { type: 'level'; n: number };
+export type Gain = { type: 'style'; /** Style points that this shot has brought, with everything that now counts more. */ n: number; shot: Style; /** The ball it has answered. */ off: Answered; /** The how manieth style shot of this match, and how many times they count. */ shots: number; times: number; /** They count more from this one on. */ up: boolean } | { type: 'goal'; goal: Goal } | { type: 'level'; n: number };
 /** What a match or a run has brought, for the card at its end. */
 export interface Haul { from: Standing; to: Standing; xp: number; coins: number; style: number; /** Style shots that have landed, what they are worth by themselves, and how many times they count. */ shots: number; raw: number; times: number; goals: Goal[] }
 
@@ -104,7 +111,7 @@ export class Profile {
   me: Me;
   /** What day it is. Set from outside before anything is counted. */
   private today: () => string;
-  private shot: { kind: ShotKind; grade: Grade } | null = null;
+  private shot: { kind: ShotKind; grade: Grade; off: Answered } | null = null; /** The ball that is on its way to this player. */ private ball: Answered = 'easy';
   private row = 0; private landed = 0; private out: Gain[] = []; /** Since the match or the run began. */ private got = 0; private coins = 0; private style = 0; private shots = 0; private raw = 0; /** Of those after the first 20. */ private more = 0; private met: Goal[] = [];
   constructor(me: Me, today: () => string) { this.me = me; this.today = today; }
 
@@ -126,14 +133,14 @@ export class Profile {
   }
 
   /** A match or a run begins. */
-  begin() { this.shot = null; this.row = this.landed = this.coins = this.style = this.shots = this.raw = this.more = this.got = 0; this.met = []; }
+  begin() { this.shot = null; this.ball = 'easy'; this.row = this.landed = this.coins = this.style = this.shots = this.raw = this.more = this.got = 0; this.met = []; }
   haul(): Haul { const xp = this.me.xp; return { from: standing(xp - this.got), to: standing(xp), xp: this.got, coins: this.coins, style: this.style, shots: this.shots, raw: this.raw + this.more, times: times(this.shots), goals: this.met }; }
 
   /** With every event of a match that this player plays, as side 0. */
   on(e: GameEvent): Gain[] {
     this.out = [];
     switch (e.type) {
-      case 'hit': if (e.side === 0) this.shot = { kind: e.shot, grade: e.grade }; else this.shot = null; break;
+      case 'hit': if (e.side === 0) this.shot = { kind: e.shot, grade: e.grade, off: this.ball }; else { this.shot = null; this.ball = kindOf(e.shot, e.speed); } break;
       case 'refined': if (e.side === 0 && this.shot) this.shot.kind = e.shot; break;
       // The first bounce over there, not the second.
       case 'bounce': if (e.side === 1 && this.shot) { this.lands(this.shot, e.x); this.shot = null; } break;
@@ -147,14 +154,14 @@ export class Profile {
   /** The best of the day: the multiplier, or the opponents beaten in one run. */
   best(what: 'mult' | 'run', n: number): Gain[] { this.out = []; this.count(what, n); return this.out; }
 
-  private lands(s: { kind: ShotKind; grade: Grade }, x: number) {
-    const k = s.kind; this.landed++; this.gain(PAY.land); if (isStyle(k)) { this.gain(PAY.flair); this.flair(k, s.grade === 'perfect'); }
+  private lands(s: { kind: ShotKind; grade: Grade; off: Answered }, x: number) {
+    const k = s.kind; this.landed++; this.gain(PAY.land); if (isStyle(k)) { this.gain(PAY.flair); this.flair(k, s.off, s.grade === 'perfect'); }
     this.count('land'); if (s.grade === 'perfect') this.count('perfect'); if (Math.abs(x) >= RUN.cornerX) this.count('corner');
     if (k !== 'serve') { this.count('row', ++this.row); if (k !== 'drive') this.count(k); }
   }
   /** As soon as they count more, all those of this match do: what is missing comes with this shot. */
-  private flair(shot: Style, perfect: boolean) {
-    const was = times(this.shots), now = times(++this.shots); const one = perfect ? PAY.perfect : PAY.good; if (this.shots > MOST) this.more += one; else this.raw += one; const n = this.raw * now + this.more - this.style; this.style += n; this.me.style += n; this.out.push({ type: 'style', n, shot, shots: this.shots, times: now, up: now > was });
+  private flair(shot: Style, off: Answered, perfect: boolean) {
+    const was = times(this.shots), now = times(++this.shots); const one = WORTH[off][perfect ? 'perfect' : 'good']; if (this.shots > MOST) this.more += one; else this.raw += one; const n = this.raw * now + this.more - this.style; this.style += n; this.me.style += n; this.out.push({ type: 'style', n, shot, off, shots: this.shots, times: now, up: now > was });
   }
   private pay(coins: number) { this.me.coins += coins; this.coins += coins; }
   private count(k: Count, n = 1) {

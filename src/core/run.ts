@@ -2,14 +2,14 @@
 // It only listens to the match and reports what changed; it has no influence on the ball.
 import { TABLE } from './constants.ts';
 import type { GameEvent } from './match.ts';
-import { isStyle, type Grade, type ShotKind, type Style } from './shots.ts';
+import { isStyle, smashes, type Grade, type ShotKind, type Style } from './shots.ts';
 
 export const RUN = {
   balls: 3, top: 10,
   /** Points for a ball that lands on the other side, by how well it was timed. */
   hit: { perfect: 20, good: 12, early: 8, late: 8, miss: 0 } as Record<Grade, number>,
   /** On top of that. A corner is the outer fifth of the table. */
-  smash: 20, power: 10, corner: 10, cornerX: TABLE.halfW * 0.72, turnaround: 30, snake: 45,
+  smash: 20, power: 10, corner: 10, cornerX: TABLE.halfW * 0.72, turnaround: 30, snake: 45, jump: 45,
   /** For beating an opponent, and how much more for each one before. */
   beaten: 100, more: 25, bySmash: 50,
   /** Every so many opponents a lost ball comes back. */
@@ -84,7 +84,7 @@ export class Run {
     this.feed((s.grade === 'perfect' ? 2 : s.grade === 'good' ? 1 : 0) + (extra ? 1 : 0));
   }
   private won(by: ShotKind | null) {
-    const points = (RUN.beaten + RUN.more * this.beaten + (by === 'smash' ? RUN.bySmash : 0)) * this.mult; this.beaten++;
+    const points = (RUN.beaten + RUN.more * this.beaten + (smashes(by) ? RUN.bySmash : 0)) * this.mult; this.beaten++;
     this.out.push({ type: 'beaten', n: this.beaten, points }); this.add(points); this.feed(2);
     if (this.beaten % RUN.back === 0 && this.balls < RUN.balls) { this.balls++; this.out.push({ type: 'ball', balls: this.balls }); }
   }

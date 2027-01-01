@@ -5,7 +5,7 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { Brain } from '../src/core/brain.ts';
 import { Match, type GameEvent } from '../src/core/match.ts';
-import { FEET, HELP, type Level } from '../src/core/help.ts';
+import { FEET, HELP, suited, type Level } from '../src/core/help.ts';
 import { RIVALS } from '../src/roster.ts';
 import { Human, PEOPLE } from './human.ts';
 import { average, share } from './sim.ts';
@@ -14,7 +14,7 @@ export interface Duel { points: number; won: number; gap: number; rally: number;
 
 export function duel(personIndex: number, rivalId: string, level: Level, points: number, seed: number): Duel {
   const r = RIVALS.find(x => x.id === rivalId)!, h = HELP[level], m = new Match({ endless: true, first: (seed % 2) as 0 | 1, help: [{ feet: FEET.some, ease: h.ease }, {}] });
-  const them = new Brain(m, 1, { ...r.style, skill: { ...r.style.skill, tempo: r.style.skill.tempo * h.tempo } }, seed + 1), me = new Human(m, 0, PEOPLE[personIndex]!, seed + 2);
+  const them = new Brain(m, 1, suited(r.style, level), seed + 1), me = new Human(m, 0, PEOPLE[personIndex]!, seed + 2);
   const d: Duel = { points: 0, won: 0, gap: 0, rally: 0, long: 0, secs: 0, lost: {}, gained: {}, perfect: 0, clean: 0, hits: 0, smashes: 0, shots: {} }, rallies: number[] = [], gaps: number[] = [], count = (o: Record<string, number>, k: string) => { o[k] = (o[k] ?? 0) + 1; };
   let last = 0;
   const see = (e: GameEvent) => {

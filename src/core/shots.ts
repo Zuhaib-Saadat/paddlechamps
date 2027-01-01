@@ -8,9 +8,10 @@ import { TABLE } from './constants.ts';
 import { clamp, lerp, span } from './math.ts';
 import { aimAt, type Spot } from './solver.ts';
 
-/** Shots for show: harder to do, good to look at, and full of sidespin. A turnaround is hit after a full turn of the body, a snake late and from below the table. */
-export type Style = 'turnaround' | 'snake';
-export const isStyle = (kind: string): kind is Style => kind === 'turnaround' || kind === 'snake';
+/** Shots for show: harder to do, good to look at, and full of sidespin. A turnaround is hit after a full turn of the body, a snake late and from below the table,
+ *  and a jump smash in the air, at the top of the bounce. */
+export type Style = 'turnaround' | 'snake' | 'jump';
+export const isStyle = (kind: string): kind is Style => kind === 'turnaround' || kind === 'snake' || kind === 'jump';
 
 export interface Stroke {
   kind: 'swipe' | 'tap' | Style;
@@ -30,8 +31,14 @@ export const swipe = (o: Partial<Stroke> = {}): Stroke => ({ kind: 'swipe', aim:
 /** way: the side the ball goes to and bends to. 1 right (a clockwise turn, an S that ends on the right), -1 left. */
 export const flourish = (kind: Style, way: 1 | -1): Stroke => ({ kind, aim: way, up: true, pace: 0.5, curve: 0, charge: 0 });
 
+/** The jump smash goes where the swipe points. charge: what the same swipe is worth when the ball stays too low for it. */
+export const leap = (aim: number, charge = 1): Stroke => ({ kind: 'jump', aim, up: true, pace: 0.9, curve: 0, charge });
+
 export type ShotKind = 'drive' | 'curve' | 'chop' | 'drop' | 'block' | 'lob' | 'power' | 'smash' | 'serve' | Style;
 export type Grade = 'perfect' | 'good' | 'early' | 'late' | 'miss';
+
+/** Both kinds of smash. */
+export const smashes = (kind: string | null) => kind === 'smash' || kind === 'jump';
 
 /** What the ball is like at the moment it is hit, seen by whoever hits it. */
 export interface Meeting {
@@ -57,15 +64,17 @@ export const HOLD = {
 } as const;
 
 const EDGE = 0.13, reachX = TABLE.halfW - EDGE;
-/** Where they go, x and z being the spot on the other half. With this much sidespin the ball bends in the air and jumps aside when it lands.
+/** Where they go, x and z being the spot on the other half. The jump smash goes straight to where it is aimed, and a little faster than any other. With this much sidespin the ball bends in the air and jumps aside when it lands.
  *  `from`: hit from the far side it would sweep across the whole table, so the spot moves in by this part of the way. Both are meant to be hard to get back,
  *  about as hard as a smash or a ball into the corner, and never hopeless (`npm run balance:style`). */
 export const STYLES: Record<Style, { speed: number; top: number; side: number; x: number; z: number; clear: number; from: number }> = {
   turnaround: { speed: 4.6, top: 0.4, side: 1.1, x: 0.72, z: 1.0, clear: 0.08, from: 0.2 },
   snake: { speed: 3.6, top: 0.15, side: 1.25, x: 0.66, z: 0.85, clear: 0.16, from: 0.2 },
+  jump: { speed: 9.6, top: 0.15, side: 0, x: 1, z: 1.0, clear: 0.035, from: 0.3 },
 };
 
 export function planShot(s: Stroke, m: Meeting, contactX: number): Plan {
+  if (s.kind === 'jump') { const o = STYLES.jump; return { kind: 'jump', speed: o.speed, top: o.top, side: 0, spot: { x: clamp(s.aim * reachX * o.x + contactX * o.from * (1 - Math.abs(s.aim)), -reachX, reachX), z: -o.z }, clear: o.clear }; }
   if (isStyle(s.kind)) { const o = STYLES[s.kind], way = s.aim < 0 ? -1 : 1; return { kind: s.kind, speed: o.speed, top: o.top, side: o.side * way, spot: { x: clamp(o.x * way + contactX * o.from, -reachX, reachX), z: -o.z }, clear: o.clear }; }
   // A straight swipe goes rather straight ahead; a full diagonal always finds the corner.
   const x = clamp(s.aim * reachX + contactX * 0.3 * (1 - Math.abs(s.aim)), -reachX, reachX);
@@ -97,6 +106,8 @@ export interface Windows { perfect: number; good: number; ok: number }
 export function windows(s: Stroke, stretch: number, ease: number): Windows {
   const k = ease * (1 - 0.25 * stretch);
   if (s.kind === 'tap') return { perfect: 0.055 * k, good: 0.125 * k, ok: 0.2 * k };
+  // Nothing on the screen tells its moment. So it gets the room of an ordinary swipe.
+  if (s.kind === 'jump') return { perfect: 0.045 * k, good: 0.1 * k, ok: 0.17 * k };
   if (s.charge >= HOLD.counts) { const n = lerp(1, 0.84, s.charge); return { perfect: 0.037 * k * n, good: 0.08 * k * n, ok: 0.137 * k * n }; }
   const n = isStyle(s.kind) ? 0.9 : 1; return { perfect: 0.045 * k * n, good: 0.1 * k * n, ok: 0.17 * k * n };
 }
@@ -119,7 +130,7 @@ export function badness(e: number, w: Windows): number {
 // This is the heart of the shot choice. Chops are answered by lifting them or chopping back, never by a plain block; topspin punishes a chop.
 const FEELS: Record<ShotKind, [number, number, number]> = {
   drive: [0.25, 0.42, 0.7], curve: [0.3, 0.4, 0.5], chop: [1, 0.08, 0.8], drop: [1, 0.1, 0.8], block: [0.3, 1.5, 1],
-  lob: [0.3, 0.3, 0.5], power: [0.2, 0.5, 0.5], smash: [0.1, 0.25, 0.3], serve: [0, 0, 0], turnaround: [0.25, 0.5, 0.6], snake: [0.15, 0.2, 0.4],
+  lob: [0.3, 0.3, 0.5], power: [0.2, 0.5, 0.5], smash: [0.1, 0.25, 0.3], serve: [0, 0, 0], turnaround: [0.25, 0.5, 0.6], snake: [0.15, 0.2, 0.4], jump: [0.1, 0.25, 0.3],
 };
 
 export interface Struck { grade: Grade; plan: Plan; vx: number; vy: number; vz: number; top: number; side: number }
