@@ -764,7 +764,7 @@ export class Game {
   private part() { if (!this.club) return; this.club.leave(); this.club = null; this.address(null); this.ui.set({ club: null, wait: null }); this.fans(); }
   another() { this.sound.click(); this.demo(); this.ui.set({ screen: 'lobby' }); this.club?.another(); }
   /** Back to the others, after a match or while waiting for its beginning. The place in the line stays. */
-  toLobby() { this.sound.click(); this.club?.duel?.hold('pause'); this.club?.willing(false); this.home(); }
+  toLobby() { this.sound.click(); this.club?.duel?.hold('lobby'); this.club?.willing(false); this.home(); }
   rename(name: string) { this.saved.name = name.trim().slice(0, 14); this.save(); this.club?.rename(this.saved.name); }
   chat(text: string) { this.club?.chat(text); }
   async invite(): Promise<'shared' | 'copied' | 'no'> {
@@ -807,14 +807,14 @@ export class Game {
   /** What keeps the match from going on. */
   private reason(): Wait {
     const c = this.club, d = c?.duel, heard = this.heard, mine = this.gripping || !d?.mine ? 'grip' : 'them'; if (!c || !d) return 'grip'; if (d.gap) return 'version';
-    if (!heard && c.state === 'offline') return 'line'; if (d.away) return c.foe?.apart ? 'apart' : 'pause'; if (d.other) return heard ? mine : c.foe?.apart ? 'apart' : 'theirline'; return !c.foe?.here || this.why ? 'theirline' : mine;
+    if (!heard && c.state === 'offline') return 'line'; if (d.away) return d.doing === 'away' || c.foe?.apart ? 'apart' : 'pause'; if (d.elsewhere && heard && mine === 'them') return 'lobby'; if (d.other) return heard ? mine : c.foe?.apart ? 'apart' : 'theirline'; return !c.foe?.here || this.why ? 'theirline' : mine;
   }
-  /** The pause button, or the phone was put away. */
-  private holdOnline() { const u = this.ui.get(); if ((u.screen !== 'play' && u.screen !== 'grip') || u.panel === 'pause' || (u.screen === 'play' && this.match.phase === 'over')) return; this.club?.duel?.hold(document.hidden ? 'away' : 'pause'); this.clear(); this.freeze(); this.ui.set({ panel: 'pause' }); }
+  /** The pause button, or the phone was put away. Whoever comes back from another app gets ready at once; a pause that was tapped lasts until "Continue". */
+  private holdOnline() { const u = this.ui.get(); if ((u.screen !== 'play' && u.screen !== 'grip') || u.panel === 'pause' || (u.screen === 'play' && this.match.phase === 'over')) return; this.club?.duel?.hold(document.hidden ? 'away' : 'pause'); this.clear(); this.freeze(); if (!document.hidden) this.ui.set({ panel: 'pause' }); }
 
   /** Once per picture while online: gets this player ready whenever that is what the match waits for. */
   private keepUp(dt: number) {
-    const c = this.club!, u = this.ui.get(), d = c.duel; c.beat(); if (this.show) return this.look();
+    const c = this.club!, u = this.ui.get(), d = c.duel; d?.be(u.mode !== 'friend' ? 'lobby' : document.hidden ? 'away' : u.panel ? 'pause' : null); if (document.hidden && u.screen === 'grip') return; c.beat(); if (this.show) return this.look();
     // Whoever likes to watch is taken along to the next match, but not while they are writing.
     if (this.seat && u.screen === 'lobby' && !u.panel && c.place > 0 && c.state === 'open' && c.room?.started && !writing()) return this.watch(true);
     if (u.mode !== 'friend' || !d) return;
@@ -830,6 +830,8 @@ export class Game {
     if ((this.regrip -= dt) > 0) return; this.regrip = 1; this.dress(); this.gripping = true; this.controls.thumb.clear();
     this.later(850, () => this.controls.recenter()); const go = (tries: number) => { if (tries > 0 && this.controls.moves === 'tilt' && !this.controls.tilt.ready) return this.later(60, () => go(tries - 1)); this.gripping = false; this.club?.duel?.ready(); }; this.later(1350, () => go(15));
   }
+  /** Nothing has moved for a while: the line is dialled again and both begin anew, with the score they agree on. */
+  reconnect() { this.sound.click(); this.club?.renew(); }
   /** Somebody else is opposite now, or nobody. */
   private swapped(foe: string | null, was: string | null) {
     if (this.show) { if (foe && this.match.phase !== 'over') this.comeBack(); return; } // after the end of a match look() brings everybody back
@@ -873,7 +875,7 @@ export class Game {
     }
     // The one who leads the line reports the score as well: whatever was missed is made up for.
     if (r.started && r.score[0] + r.score[1] > m.score[0] + m.score[1]) { m.score[0] = r.score[0]; m.score[1] = r.score[1]; this.ui.set({ score: r.score }); this.world.arena.score(r.score[0], r.score[1]); }
-    const [a, b] = r.people, note = c.state === 'offline' ? 'No connection. Trying again…' : !a!.here || !b!.here ? `${(a!.here ? b! : a!).name} has no connection` : a!.apart || b!.apart ? `${(a!.apart ? a! : b!).name} is in another app` : s.held ? (s.held.why === 'sync' ? 'One moment…' : `${r.people[s.held.by]!.name} needs a moment`) : r.started ? null : 'Getting ready…';
+    const [a, b] = r.people, note = c.state === 'offline' ? 'No connection. Trying again…' : !a!.here || !b!.here ? `${(a!.here ? b! : a!).name} has no connection` : a!.apart || b!.apart ? `${(a!.apart ? a! : b!).name} is in another app` : s.held ? (s.held.why === 'sync' ? 'One moment…' : `${r.people[s.held.by]!.name} ${s.held.why === 'lobby' ? 'is in the lobby' : 'has paused'}`) : r.started ? null : 'Getting ready…';
     if (note !== u.note) this.ui.set({ note }); this.still = note !== null;
   }
   /** What happens on the court, told to somebody who is on nobody's side. */

@@ -9,7 +9,7 @@ import type { GameEvent, Match } from '../core/match.ts';
 import { isStyle, type Grade, type ShotKind } from '../core/shots.ts';
 
 /** Goes up whenever two different versions could no longer play each other. */
-export const VERSION = 6;
+export const VERSION = 7;
 const SHOTS: readonly string[] = ['drive', 'curve', 'chop', 'drop', 'block', 'lob', 'power', 'smash', 'serve', 'turnaround', 'snake', 'jump'] satisfies ShotKind[], GRADES: readonly string[] = ['perfect', 'good', 'early', 'late', 'miss'] satisfies Grade[];
 const WHYS = ['winner', 'ace', 'missed', 'out', 'net', 'short', 'bonk'], MISSES = ['early', 'late', 'reach'];
 /** Seconds. */
@@ -18,8 +18,13 @@ export type Tally = [me: number, you: number];
 /** Belongs to a running match. */
 type Told = Parameters<Match['hears']>[0];
 export type Heard = Exclude<Told, { k: 'hit' }> | (Extract<Told, { k: 'hit' }> & { /** For a serve: seconds since the ball was thrown up. */ since?: number }) | { k: 'score'; score: Tally };
-/** Belongs to the meeting: who is there, who is ready, who needs a moment. `e` counts the interruptions, see duel.ts. */
-export type Talk = { k: 'hi'; v: number; look: string; hand: 1 | -1; e: number; n: number; score: Tally } | { k: 'set'; e: number; n: number; score: Tally } | { k: 'hold'; e: number; why: 'pause' | 'away' | 'sync' } | { k: 'ping' | 'pong'; t: number };
+/** What a phone is doing: in the match; ready; there but not ready; paused; in another app; in the lobby; or its match has ended. */
+const DOING = ['play', 'ready', 'here', 'pause', 'away', 'lobby', 'over'] as const;
+export type Doing = (typeof DOING)[number];
+/** How things stand on a phone. Said whenever something changes and repeated every second. q: the newest one counts. `e` counts the interruptions, see duel.ts. */
+export interface State { q: number; e: number; on: Doing; n: number; score: Tally }
+/** Belongs to the meeting: who is there, who is ready, who needs a moment. */
+export type Talk = { k: 'hi'; v: number; look: string; hand: 1 | -1; e: number; n: number; score: Tally } | { k: 'set'; st: State } | { k: 'hold'; st: State; why: 'pause' | 'away' | 'lobby' | 'sync' } | { k: 'ping'; t: number; st: State } | { k: 'pong'; t: number };
 const TALK: readonly string[] = ['hi', 'set', 'hold', 'ping', 'pong'] satisfies Talk['k'][];
 export const isTalk = (m: Heard | Talk): m is Talk => TALK.includes(m.k);
 
@@ -28,6 +33,7 @@ export function read(x: unknown): Heard | Talk | null {
   if (typeof x !== 'object' || x === null) return null;
   const o = x as Record<string, unknown>, num = (v: unknown, a: number, b: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b ? v : null), one = (v: unknown, l: readonly string[]) => typeof v === 'string' && l.includes(v);
   const whole = (v: unknown, b: number) => (Number.isInteger(v) ? num(v, 0, b) : null), tally = (v: unknown): Tally | null => { if (!Array.isArray(v) || v.length !== 2) return null; const a = whole(v[0], 99), b = whole(v[1], 99); return a === null || b === null ? null : [a, b]; };
+  const state = (v: unknown): State | null => { if (typeof v !== 'object' || v === null) return null; const s = v as Record<string, unknown>, q = whole(s.q, 1e9), e = whole(s.e, 1e9), n = whole(s.n, 1e6), score = tally(s.score); return q === null || e === null || n === null || !score || !one(s.on, DOING) ? null : { q, e, on: s.on as Doing, n, score }; };
   switch (o.k) {
     case 'toss': case 'catch': case 'let': return { k: o.k };
     case 'pose': { const a = num(o.x, -3, 3), z = num(o.z, 0, 5), c = num(o.charge, 0, 1); return a === null || z === null || c === null ? null : { k: 'pose', x: a, z, charge: c, turn: num(o.turn, -1, 1) ?? 0, low: o.low === true, leap: o.leap === true }; }
@@ -42,9 +48,10 @@ export function read(x: unknown): Heard | Talk | null {
     case 'score': { const s = tally(o.score); return s && { k: 'score', score: s }; }
     // Only the version is needed from somebody with another one: everything else may have changed.
     case 'hi': { const v = whole(o.v, 1e6), e = whole(o.e, 1e9), n = whole(o.n, 1e6), s = tally(o.score); if (v !== null && v !== VERSION) return { k: 'hi', v, look: '', hand: 1, e: 0, n: 0, score: [0, 0] }; return v === null || e === null || n === null || !s || typeof o.look !== 'string' || (o.hand !== 1 && o.hand !== -1) ? null : { k: 'hi', v, look: o.look.slice(0, 40), hand: o.hand, e, n, score: s }; }
-    case 'set': { const e = whole(o.e, 1e9), n = whole(o.n, 1e6), s = tally(o.score); return e === null || n === null || !s ? null : { k: 'set', e, n, score: s }; }
-    case 'hold': { const e = whole(o.e, 1e9); return e === null || !one(o.why, ['pause', 'away', 'sync']) ? null : { k: 'hold', e, why: o.why as 'pause' }; }
-    case 'ping': case 'pong': { const t = num(o.t, 0, 1e12); return t === null ? null : { k: o.k, t }; }
+    case 'set': { const st = state(o.st); return st && { k: 'set', st }; }
+    case 'hold': { const st = state(o.st); return st && one(o.why, ['pause', 'away', 'lobby', 'sync']) ? { k: 'hold', st, why: o.why as 'pause' } : null; }
+    case 'ping': { const t = num(o.t, 0, 1e12), st = state(o.st); return t === null || !st ? null : { k: 'ping', t, st }; }
+    case 'pong': { const t = num(o.t, 0, 1e12); return t === null ? null : { k: 'pong', t }; }
     default: return null;
   }
 }

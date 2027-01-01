@@ -36,7 +36,7 @@ export interface Result {
   perfect: number; hits: number; longest: number; smashes: number; fastest: number; timing: number; /** Titles that can be had since this match. */ titles: string[];
 }
 /** What a match against somebody else is waiting for. */
-export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'line' | 'theirline' | 'version';
+export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'lobby' | 'line' | 'theirline' | 'version';
 export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';

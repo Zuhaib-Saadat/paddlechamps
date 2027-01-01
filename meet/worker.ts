@@ -42,7 +42,7 @@ const switching = (ws: WebSocket) => new Response(null, { status: 101, webSocket
 
 export class Rooms {
   private ctx: Ctx; private room!: Room; private known = false; private passes: Passes;
-  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
+  private chat: { from: string; name: string; text: string }[] = []; private talked = new Map<string, number>(); private threw = new Map<string, number>(); private felt = new Map<string, number>(); private met = new Map<string, number>(); private seats: { ws: Sock; id: string; eyes: boolean }[] | null = null; private count = new WeakMap<Sock, { t: number; n: number }>();
   constructor(ctx: Ctx, env: Env) {
     this.ctx = ctx; ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PULSE, PULSE));
     this.passes = new Passes({ id: env.TURN_KEY_ID, token: env.TURN_KEY_API_TOKEN }, async () => (await env.QUEUE.get(env.QUEUE.idFromName(COUNTER)).fetch(`https://meet${COUNT}`)).ok);
@@ -105,6 +105,7 @@ export class Rooms {
       // Somebody hears nothing from the other player any more. Does this place still hear them? Phones are silent while another app is
       // open, and mostly their line lives on. Whoever has said so is not cut off.
       case 'deaf': { const r = this.room.rival(id), w = r && this.sock(r.id); if (!w || this.room.find(r.id)?.apart) return; const heard = this.ctx.getWebSocketAutoResponseTimestamp(w); if (heard && now - heard.getTime() / 1000 > DEAF) { this.tag(w, null); try { w.close(4003, 'silent'); } catch { /* gone */ } this.room.away(r.id, now); return this.tell(now); } return; }
+      case 'again': if (now - (this.met.get(id) ?? 0) < 5) return; this.met.set(id, now); if (this.room.again(id)) return this.tell(now); return;
       case 'leave': this.tag(ws, null); this.room.leave(id, now); ws.close(4000, 'bye'); return this.tell(now);
     }
   }

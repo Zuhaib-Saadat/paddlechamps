@@ -105,3 +105,6 @@ test('whatever happens: the players come first, nobody is there twice, and the r
     for (let i = 0; i < 5; i++) { now = r.next(now) + 0.1; r.tick(now); } const here = r.d.people.filter(x => x.here && !x.apart); if (here.length > 2) assert.ok(r.d.people[0]!.here && r.d.people[1]!.here, `seed ${seed}: ${JSON.stringify(r.d.people)}`);
   }
 });
+test('whoever gets stuck can ask for a new beginning, but only together with somebody who is there', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'), [a, b, c] = ['Ann', 'Bob', 'Cat'].map(n => get(r, n).id) as [string, string, string], was = r.d.meet, pair = r.d.pair; assert.ok(r.again(a)); assert.equal(r.d.meet, was + 1); assert.equal(r.d.pair, pair, 'the same two, the same match'); assert.equal(r.again(c), false); r.away(b, 5); assert.equal(r.again(a), false); assert.equal(r.d.meet, was + 1);
+});

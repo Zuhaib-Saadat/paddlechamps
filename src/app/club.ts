@@ -144,9 +144,16 @@ export class Club {
   beat() {
     const d = this.duel, t = performance.now(); this.wire?.tick(); d?.beat(); this.utter();
     if (d && d.silence > 6 && t - this.deafAt > 5000 && !document.hidden) { this.deafAt = t; this.tell('deaf'); }
+    // Both are there, but they have never heard of each other, or nothing goes on although it could: they introduce themselves again.
+    if (d && this.foe?.here && !this.foe.apart && this.line.up && !d.other) this.mute ||= t; else this.mute = 0;
+    if (d && !document.hidden && t - this.metAt > 12000 && (d.stalled > 10 || (this.mute && t - this.mute > 7000))) this.anew();
     // Paired up with somebody who never came.
     if (this.kind === 'random' && this.aloneAt && t - this.aloneAt > 12000) this.another();
   }
+  private mute = 0; private metAt = 0;
+  private anew() { this.metAt = performance.now(); this.mute = 0; this.wire?.forget(); this.line.send({ to: 'again' }); }
+  /** The same by hand, with a new line to the meeting place as well. */
+  renew() { this.metAt = performance.now(); this.mute = 0; this.wire?.forget(); this.line.renew(); }
   /** Looks for somebody else. */
   another() { this.wire?.shut(); this.line.send({ to: 'leave' }); this.line.close(); this.code = null; this.aloneAt = 0; this.pair = this.meet = -1; this.duel = null; Object.assign(this.view, { state: 'connecting', room: null, foe: null, chat: [] }); if (!this.shut) this.line = this.dial(true); this.host.news(); }
   leave() { this.shut = true; this.wire?.shut(); this.line.send({ to: 'leave' }); this.line.close(); this.duel = null; }

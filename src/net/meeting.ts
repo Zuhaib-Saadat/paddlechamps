@@ -72,6 +72,9 @@ export class Meeting implements Link {
   /** Back from another app: find out at once whether the line is still there. */
   private wake = () => { if (this.over) return; this.seen(); if (document.hidden) return; this.tries = 0; if (!this.ws || this.ws.readyState > 1) this.open(); else { this.heard = Math.max(this.heard, performance.now() - DEAF + 2500); this.check(); } };
 
+  /** Dials again at once, even if the line looks fine. */
+  renew() { if (this.over) return; this.tries = 0; if (this.up) { this.up = false; this.onLine(false); } this.open(); }
+
   send(m: unknown) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   close() { if (this.over) return; this.over = true; this.up = false; clearTimeout(this.again); clearInterval(this.pulse); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); this.drop(); }
 }

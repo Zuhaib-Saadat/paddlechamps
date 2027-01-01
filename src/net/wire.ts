@@ -90,6 +90,8 @@ export class Wire implements Link {
     if (!f.open) return; if ((this.open.length || this.echo.length) && t - this.sentAt >= AGAIN) this.flush(t);
     if (t - Math.max(this.heardAt, this.hopeAt) > DEAD && t - this.farAt < QUIET) { this.hopeAt = t; f.again(); }
   }
+  /** At the next hello both begin anew, whatever they still know of each other. */
+  forget() { this.peer = ''; }
   close() { this.shut(); this.relay.close(); }
   /** Lets go of the direct way only. */
   shut() { const f = this.fast; this.fast = null; f?.close(); }

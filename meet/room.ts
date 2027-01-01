@@ -57,6 +57,8 @@ export class Room {
   away(id: string, now: number) { const p = this.find(id); if (p?.here) { p.here = false; p.since = now; } if (!this.d.people.some(x => x.here)) this.d.empty = now; }
   /** Went to another app, or is back. Returns whether anything has changed. */
   apart(id: string, on: boolean, now: number): boolean { const p = this.find(id); if (!p?.here || !!p.apart === on) return false; p.apart = on; p.since = now; return true; }
+  /** One of the two says that nothing goes on: both introduce themselves again. Returns whether there is somebody to do it with. */
+  again(id: string): boolean { if (!this.find(id)?.here || !this.rival(id)?.here) return false; this.d.meet++; return true; }
   leave(id: string, now: number) { this.change(now, () => { this.d.people = this.d.people.filter(p => p.id !== id); }); if (!this.d.people.some(x => x.here)) this.d.empty = now; }
   ready(id: string, pair: number, on = true, now = 0) { const p = this.find(id); if (!p || pair !== this.d.pair || !this.rival(id) || p.ready === on) return; p.ready = on; if (!on) p.since = now; }
   /** Play begins, or goes on after a stop. Both players say so. */

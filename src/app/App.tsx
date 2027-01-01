@@ -252,7 +252,7 @@ function Panel({ title, onClose, children, wide }: { title: string; onClose?: ()
 }
 function PausePanel({ game }: P) {
   const friend = useUi(game.ui, u => u.mode) === 'friend';
-  return <Panel title="Paused">{friend && <p>The other player is waiting for you. You'll play this point again. You can open settings and controls once you've left the match.</p>}{game.controls.moves === 'tilt' && <p>Hold the phone as you like. That's your new middle when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn>{!friend && <><Btn onClick={() => game.panel('guide')}><b>Controls</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn></>}<Btn onClick={() => game.quit()}><b>{friend ? 'Leave the match' : 'Leave'}</b></Btn></div></Panel>;
+  return <Panel title="Paused">{friend && <p>The other player is waiting until you tap Continue. Then you'll play this point again. You can open settings and controls once you've left the match.</p>}{game.controls.moves === 'tilt' && <p>Hold the phone as you like. That's your new middle when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn>{!friend && <><Btn onClick={() => game.panel('guide')}><b>Controls</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn></>}<Btn onClick={() => game.quit()}><b>{friend ? 'Leave the match' : 'Leave'}</b></Btn></div></Panel>;
 }
 function LearnPanel({ game }: P) {
   const done = game.saved.learned, basics = <Btn kind={done ? '' : 'main'} onClick={() => void game.play('lesson')}><b>The basics</b><small>{done ? `${STEPS.length} short lessons` : 'Start here. Takes three minutes'}</small></Btn>;

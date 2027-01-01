@@ -13,7 +13,7 @@ export class Watch {
   /** Which pair and which beginning of play is shown, as counted by the meeting place. */
   pair = -1; go = -1;
   /** One of them has stopped the match. */
-  held: { by: Side; why: 'pause' | 'away' | 'sync' } | null = null;
+  held: { by: Side; why: 'pause' | 'away' | 'lobby' | 'sync' } | null = null;
   /** How much later than expected the answers of each player come: their way to the meeting place and back. */
   private late: [number[], number[]] = [[], []]; private due = 0;
   /** The last message of each player, by its number and by the count that it belongs to: after a break of the line some come twice. */

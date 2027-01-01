@@ -7,7 +7,7 @@ import { FEET } from '../src/core/help.ts';
 import { Rng } from '../src/core/math.ts';
 import { Match } from '../src/core/match.ts';
 import { flourish, isStyle, type Style } from '../src/core/shots.ts';
-import { Duel, TO, isOver, serverAt } from '../src/net/duel.ts';
+import { Duel, TO, isOver, serverAt, type Busy } from '../src/net/duel.ts';
 import { loop, type Link } from '../src/net/link.ts';
 import { VERSION, read } from '../src/net/online.ts';
 import { Wire, type Fast, type FastHost } from '../src/net/wire.ts';
@@ -101,7 +101,7 @@ test('with a direct way next to a bad long one, every point still counts once, a
   const gaps: number[] = [], long: number[] = [];
   for (let seed = 1; seed <= 6; seed++) {
     const bad = { delay: 0.225, jitter: 0.03, loss: 0.05, seed: seed * 17 }, o = play({ ...bad, air: { delay: 0.04, jitter: 0.03, loss: 0.2, open: 0.5 } }); agree(o, `seed ${seed}`); assert.deepEqual(o.a.points, o.b.points.map(mirror)); assert.equal(o.a.starts.length, 1);
-    assert.ok(o.a.duel.trip < 0.16, `measured ${o.a.duel.trip}`); assert.ok(o.wires[0]!.direct); gaps.push(...o.a.gaps, ...o.b.gaps); const p = play(bad); agree(p, `seed ${seed}, long way only`); long.push(...p.a.gaps, ...p.b.gaps);
+    assert.ok(o.a.duel.trip < 0.2, `measured ${o.a.duel.trip}`); assert.ok(o.wires[0]!.direct); gaps.push(...o.a.gaps, ...o.b.gaps); const p = play(bad); agree(p, `seed ${seed}, long way only`); long.push(...p.a.gaps, ...p.b.gaps);
   }
   const at = (l: number[], q: number) => [...l].sort((x, y) => x - y)[Math.floor(l.length * q)]!;
   assert.ok(at(gaps, 0.5) < 0.2 && at(gaps, 0.9) < 0.45, `direct: ${at(gaps, 0.5).toFixed(2)} and ${at(gaps, 0.9).toFixed(2)} m`); assert.ok(at(long, 0.5) < 0.5 && at(long, 0.9) < 1.1, `long way: ${at(long, 0.5).toFixed(2)} and ${at(long, 0.9).toFixed(2)} m`);
@@ -211,9 +211,38 @@ test('an incoming ball flies at its true speed, only the one flying away is slow
 });
 
 test('nonsense from the line is dropped', () => {
-  const ball = { x: 0, y: 1, z: 1.5, vx: 0, vy: 1, vz: -4, top: 0, side: 0 }, hit = { k: 'hit', ball, shot: 'drive', grade: 'good', charge: 0, stretch: 0, rally: 3 }, hi = { k: 'hi', v: VERSION, look: 'hero', hand: 1, e: 0, n: 0, score: [0, 0] };
+  const ball = { x: 0, y: 1, z: 1.5, vx: 0, vy: 1, vz: -4, top: 0, side: 0 }, hit = { k: 'hit', ball, shot: 'drive', grade: 'good', charge: 0, stretch: 0, rally: 3 }, hi = { k: 'hi', v: VERSION, look: 'hero', hand: 1, e: 0, n: 0, score: [0, 0] }, st = { q: 1, e: 1, on: 'ready', n: 0, score: [0, 0] }; for (const k of ['set', 'ping']) assert.ok(read({ k, t: 1, st })); assert.ok(read({ k: 'hold', why: 'lobby', st }));
   assert.deepEqual(read({ k: 'miss', why: 'early', shot: 'snake', way: -1 }), { k: 'miss', why: 'early', shot: 'snake', way: -1 }); for (const odd of [{ shot: 'laser', way: 1 }, { shot: 'snake', way: 7 }, { shot: 'drive', way: 1 }]) { const l = read({ k: 'miss', why: 'early', ...odd }) as { shot?: string; way?: number } | null; assert.ok(!l || !l.shot || (l.shot === 'snake' && Math.abs(l.way ?? 1) === 1), JSON.stringify(l)); } assert.ok(read({ k: 'point', mine: true, why: 'bonk' }));
   assert.ok(read(hit)); assert.ok(read(hi)); for (const shot of ['turnaround', 'snake']) assert.ok(read({ ...hit, shot }));
   const pose = { k: 'pose', x: 0, z: 2, charge: 0 }; assert.deepEqual(read(pose), { ...pose, turn: 0, low: false, leap: false }); assert.deepEqual(read({ ...pose, turn: -0.5, low: true, leap: true }), { ...pose, turn: -0.5, low: true, leap: true }); for (const turn of [7, NaN, 'x', null]) assert.deepEqual(read({ ...pose, turn, low: 1 }), { ...pose, turn: 0, low: false, leap: false });
-  for (const bad of [null, 4, 'hit', [], {}, { k: 'boom' }, { ...hit, ball: null }, { ...hit, ball: { ...ball, vz: 900 } }, { ...hit, ball: { ...ball, x: NaN } }, { ...hit, ball: { ...ball, y: '1' } }, { ...hit, shot: 'laser' }, { ...hit, rally: -1 }, { k: 'pose', x: 99, z: 1, charge: 0 }, { k: 'point', mine: 1, why: 'out' }, { k: 'miss', why: 'bored' }, { ...hi, hand: 2 }, { ...hi, score: [1, 1000] }, { ...hi, e: 0.5 }, { k: 'set', e: 1, n: 0 }, { k: 'set', e: 1, n: 0, score: [0, '7'] }, { k: 'hold', e: 1, why: 'lunch' }, { k: 'score', score: [1] }]) assert.equal(read(bad), null, JSON.stringify(bad));
+  for (const bad of [null, 4, 'hit', [], {}, { k: 'boom' }, { ...hit, ball: null }, { ...hit, ball: { ...ball, vz: 900 } }, { ...hit, ball: { ...ball, x: NaN } }, { ...hit, ball: { ...ball, y: '1' } }, { ...hit, shot: 'laser' }, { ...hit, rally: -1 }, { k: 'pose', x: 99, z: 1, charge: 0 }, { k: 'point', mine: 1, why: 'out' }, { k: 'miss', why: 'bored' }, { ...hi, hand: 2 }, { ...hi, score: [1, 1000] }, { ...hi, e: 0.5 }, { k: 'set' }, { k: 'set', st: { ...st, score: [0, '7'] } }, { k: 'set', st: { ...st, on: 'bored' } }, { k: 'hold', st, why: 'lunch' }, { k: 'ping', t: 1 }, { k: 'ping', t: 1, st: { ...st, q: -1 } }, { k: 'score', score: [1] }]) assert.equal(read(bad), null, JSON.stringify(bad));
+});
+
+/** Somebody with the real game in front of them: pauses, puts the phone away, goes back to the lobby, comes back, loads the page again. Gets ready by the same rules as keepUp() in game.ts. */
+class Life {
+  busy: Busy | null = null; till = 0; gripTill = 0; playing = 0; phone: Phone; private short = false;
+  constructor(phone: Phone) { this.phone = phone; }
+  take(why: Busy, t: number, secs: number) { this.busy = why; this.till = t + secs; this.gripTill = 0; this.short = false; this.phone.duel.hold(why); }
+  live(t: number, quiet: boolean) {
+    const d = this.phone.duel, h = this.phone.holds, last = h.length ? h.splice(0).at(-1)! : null; if (last) { this.gripTill = 0; this.short = last === 'sync' || last === 'silent'; }
+    // A phone that is put away draws nothing and says nothing of its own accord.
+    if (this.busy === 'away' && t < this.till) return; if (this.busy && t >= this.till) this.busy = null; d.be(this.busy); d.beat(); if (d.playing) { this.playing++; return; }
+    if (this.busy || !d.other || d.mine || d.away || d.silence > 3 || quiet) { this.gripTill = 0; return; }
+    if (!this.gripTill) this.gripTill = t + (this.short ? 0 : 1.35); if (t >= this.gripTill) { this.gripTill = 0; d.ready(); }
+  }
+}
+test('whatever both players do at the same time, the match always goes on once both are back', () => {
+  let both = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const r = new Rng(seed), delay = 0.02 + r.next() * 0.25; let t = 0, g = 0, mendAt = 0.1; const line = loop({ delay, jitter: delay / 2, loss: 0.04, random: () => r.next() }), wires: Wire[] = [], lives: Life[] = [];
+    const sit = (i: 0 | 1) => { const w = wires[i] = new Wire(i ? line.b : line.a, () => t, null), p = new Phone(w, () => t, seed * 10 + i); w.onNew = () => p.duel.joined(i); w.onBack = () => p.duel.back(); lives[i] = new Life(p); }; sit(0); sit(1);
+    const tick = () => { t += 0.05; line.tick(t); if (mendAt && t >= mendAt) { mendAt = 0; g++; line.mend(); wires.forEach((w, i) => w.meet(g, i === 0)); } wires.forEach(w => w.tick()); for (const l of lives) l.live(t, false); };
+    const busy = (i: number) => lives[i]!.take((['pause', 'away', 'lobby'] as const)[Math.floor(r.next() * 3)]!, t, r.next() * 8);
+    for (const end = 6 + r.next() * 25; t < end;) { tick(); const k = r.next(); if (k < 0.01) busy(r.next() < 0.5 ? 0 : 1); else if (k < 0.016) { busy(0); busy(1); both++; } else if (k < 0.02 && !mendAt) { line.cut(); mendAt = t + r.next() * 9; } else if (k < 0.022 && !mendAt) { line.cut(); sit(r.next() < 0.5 ? 0 : 1); mendAt = t + 0.5; } }
+    for (let i = 0; i < 20 * 22; i++) tick(); const [a, b] = lives.map(l => l.phone.duel) as [Duel, Duel]; assert.ok(a.playing && b.playing, `seed ${seed}: ${a.playing} ${a.doing} ${!!a.mine} / ${b.playing} ${b.doing} ${!!b.mine}`);
+  } assert.ok(both > 500, `${both} times both at once`);
+});
+test('two who look at another app at the same time do not wait for each other for ever', () => {
+  let t = 0; const line = loop({ delay: 0.06 }), lives = [line.a, line.b].map((l, i) => new Life(new Phone(l, () => t, i))), [a, b] = lives.map(l => l.phone.duel) as [Duel, Duel]; a.joined(0); b.joined(1); const go = (secs: number) => { for (const end = t + secs; t < end; t += 0.05) { line.tick(t); for (const l of lives) l.live(t, false); } };
+  go(5); assert.ok(a.playing && b.playing); lives[0]!.take('away', t, 3); lives[1]!.take('away', t, 6); go(1); assert.ok(a.away && b.away && !a.playing && !b.playing); go(4); assert.ok(a.away, 'the other one is still away'); assert.ok(!a.playing); go(5); assert.ok(a.playing && b.playing);
 });

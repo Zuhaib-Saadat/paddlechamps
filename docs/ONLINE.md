@@ -35,6 +35,9 @@ On the direct way both phones learn each other's internet address. That is fine 
 - Whenever both are on the long line again, both ends say who they are and how far they have heard (`greeted` in `wire.ts`). If they still know each other, only what is missing is sent again. Only if one of them has forgotten everything, because the page was loaded again, both begin anew, and the duel agrees on the score.
 - As long as one of the two ways works, nobody notices anything. Whether the other phone is still there is only for the duel to say: four seconds without a word on either way.
 - Then the picture stops with a small "Waiting for…", and as soon as they are heard again play goes on by itself; the point is played again. Only after eight seconds, after a pause or another app the match asks both to get ready.
+- **Nothing depends on a word that is said only once.** Each phone says what it is doing (playing, ready, there, paused, in another app, in the lobby, match over) whenever that changes, and again every second together with its sign of life. The newest word counts. Until version 6 "I need a moment" was said once and ended only with "I'm ready", so two who were away at the same time waited for each other for ever (third report from real phones).
+- Whoever comes back from another app gets ready at once. Only a pause that somebody has tapped lasts until "Continue".
+- If both are there and nothing happens for ten seconds, the phones introduce themselves again (`again` at the meeting place) and agree on the score. After fifteen seconds of waiting without a plain reason there is also a button, "Connect again".
 - Nobody is cut off for looking at another app. The phone says so, and the others read "in another app" instead of "no connection". If somebody else is waiting for their turn, 40 seconds are enough in both cases.
 - After a break every phone reports again how its match stands. Matches have numbers, so that nothing counts twice.
 
@@ -52,7 +55,7 @@ Both players get the same help (`even()` in `game.ts`): same timing windows, sam
 
 A phone could lie about its own hits. Among friends that does not matter; before there is ever a ranking it has to be solved.
 
-`VERSION` in `online.ts` goes up whenever two versions of the game could no longer play each other. It is 6 since the jump smash: both friends need the new game.
+`VERSION` in `online.ts` goes up whenever two versions of the game could no longer play each other. It is 7 since both phones repeat how things stand (January 2027): both friends need the new game.
 
 ## Setting it up, once
 

@@ -161,9 +161,11 @@ export function Stands({ game }: P) {
 /** Over the court, while the match cannot go on. */
 export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
   const who = useUi(game.ui, u => u.rival)?.short ?? 'The other player', gap = useUi(game.ui, u => u.club?.gap ?? 0), lobby = useUi(game.ui, u => u.club?.kind === 'lobby');
+  const [t, s] = { them: [`Waiting for ${who}`, "You're ready. It starts as soon as they are"], pause: [`${who} has paused`, "You'll play this point again when they're back"], apart: [`${who} is in another app`, "You'll carry on when they come back. Your score is safe"], lobby: [`${who} is in the lobby`, `It starts when ${who} taps Play`], version: ['', ''], line: ["You're offline", 'Trying to connect again. Your score is safe'], theirline: [`${who} is offline`, "You'll carry on when they're back. Your score is safe"] }[wait];
+  // Not when it is plain what everybody is waiting for.
+  const odd = wait === 'them' || wait === 'line' || wait === 'theirline', [long, set] = useState(false); useEffect(() => { set(false); if (!odd) return; const t = setTimeout(() => set(true), 15000); return () => clearTimeout(t); }, [odd]);
   if (wait === 'version') return <div className="grip hold"><Gap gap={gap} /><Btn onClick={() => game.quit()}><b>Leave</b></Btn></div>;
-  const [t, s] = { them: [`Waiting for ${who}`, "You're ready. It starts as soon as they are"], pause: [`${who} needs a moment`, "You'll play this point again"], apart: [`${who} is in another app`, 'Waiting for them. The score is safe'], line: ['No connection', 'Trying again. The score is safe'], theirline: [`${who} has no connection`, 'Waiting for them. The score is safe'] }[wait]!;
-  return <div className="grip hold"><i className="juggle"><Ball /></i><b>{t}</b><p>{s}</p>{lobby ? <Btn onClick={() => game.toLobby()}><b>Back to the lobby</b></Btn> : <Btn onClick={() => game.quit()}><b>Leave</b></Btn>}</div>;
+  return <div className="grip hold"><i className="juggle"><Ball /></i><b>{t}</b><p>{s}</p>{odd && long && <Btn kind="main" onClick={() => { set(false); setTimeout(() => set(true), 15000); game.reconnect(); }}><b>Connect again</b></Btn>}{lobby ? <Btn onClick={() => game.toLobby()}><b>Back to the lobby</b></Btn> : <Btn onClick={() => game.quit()}><b>Leave</b></Btn>}</div>;
 }
 
 /** After a match against somebody unknown. In a lobby everybody goes back to the lobby instead. */
