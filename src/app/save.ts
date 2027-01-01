@@ -52,6 +52,8 @@ const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, run
 
 /** The level and the locker once more. A tab with a game from before there was a locker may still be open somewhere, and it drops what it does not know. */
 const SPARE = `${KEY}.me`;
+/** Everything once more, as it was saved last. It is only read when the first one can't be: a file that was cut off would take all stars and records with it. */
+const SAFE = `${KEY}.safe`;
 /** How it is written down (see `flat`). */
 export const whole = (s: Saved) => ({ ...s, ...flat(s.me) });
 const inside = (raw: string | null): Record<string, unknown> => { try { const o: unknown = JSON.parse(raw ?? '{}'); return typeof o === 'object' && o !== null && !Array.isArray(o) ? (o as Record<string, unknown>) : {}; } catch { return {}; } };
@@ -82,13 +84,16 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
   } catch { return base; }
 }
 
+/** Whether a file can be read at all. */
+const readable = (raw: string) => { try { const o: unknown = JSON.parse(raw); return typeof o === 'object' && o !== null && !Array.isArray(o); } catch { return false; } };
 /** What this tab has read or written last, and what a newer game has saved that this one knows nothing about: that stays. */
 let known: string | null = null, rest: Record<string, unknown> = {};
 export function load(): Saved {
-  try { const raw = localStorage.getItem(KEY), s = parse(raw, localStorage.getItem(SPARE)); known = raw; rest = Object.fromEntries(Object.entries(inside(raw)).filter(([k]) => !Object.hasOwn(s, k) && k !== 'points' && k !== 'life')); return s; } catch { return fresh(); }
+  try { const found = localStorage.getItem(KEY), raw = found !== null && !readable(found) ? localStorage.getItem(SAFE) ?? found : found, s = parse(raw, localStorage.getItem(SPARE)); known = found; rest = Object.fromEntries(Object.entries(inside(raw)).filter(([k]) => !Object.hasOwn(s, k) && k !== 'points' && k !== 'life')); return s; } catch { return fresh(); }
 }
-export function store(s: Saved) {
-  try { const raw = JSON.stringify({ ...rest, ...whole(s) }); localStorage.setItem(KEY, raw); known = raw; localStorage.setItem(SPARE, JSON.stringify({ ...flat(s.me), outfit: s.outfit })); } catch { /* private mode: it just will not be remembered */ }
+/** Whether it has worked. */
+export function store(s: Saved): boolean {
+  try { const raw = JSON.stringify({ ...rest, ...whole(s) }); localStorage.setItem(KEY, raw); known = raw; try { localStorage.setItem(SAFE, raw); localStorage.setItem(SPARE, JSON.stringify({ ...flat(s.me), outfit: s.outfit })); } catch { /* no room for a second one */ } return true; } catch { return false; /* a private window or a full phone: the player is told, see `put` in game.ts */ }
 }
 /** Whether another tab has saved something since. An invitation often opens a second one. */
 export function elsewhere(): boolean { try { const raw = localStorage.getItem(KEY); return raw !== null && raw !== known; } catch { return false; } }

@@ -9,9 +9,25 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<style>
+#first { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center; background: #1f6fd0; color: #fff; font: 800 18px/1.4 system-ui, sans-serif; }
+#first i { width: 30px; height: 30px; border-radius: 50%; background: #ff7a1a; animation: first .5s cubic-bezier(.3, 0, .7, 1) infinite alternate; }
+#first button { font: inherit; color: #fff; min-width: 200px; min-height: 52px; border: 2px solid #fff; border-radius: 14px; background: #c24f06; }
+@keyframes first { from { transform: translateY(-26px); } to { transform: translateY(14px); } }
+</style>
 </head>
 <body>
-<div id="stage"><canvas id="view"></canvas><canvas id="ink"></canvas><div id="ui"></div></div>
+<div id="stage"><canvas id="view"></canvas><canvas id="ink"></canvas><div id="ui"><div id="first"><i></i><p>Loading…</p></div></div></div>
+<script>
+// Watches over the start until the game itself does. Plain and old, so that every browser understands it.
+(function () {
+  var say = function (text, again) { var p = document.querySelector('#first p'), b; if (!p) return; p.textContent = text; if (!again || p.nextSibling) return; document.querySelector('#first i').style.animation = 'none'; b = document.createElement('button'); b.type = 'button'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; p.parentNode.appendChild(b); };
+  var late = setTimeout(function () { say('Still loading. Your internet may be slow right now.'); }, 10000);
+  var bad = function (e) { var t = e.target; if (t && t.tagName && t.tagName !== 'SCRIPT') return; clearTimeout(late); say(t && t.tagName ? "The game didn't load. Check your internet and try again." : "The game didn't start. Try again. If that doesn't help, your browser may be too old for it.", true); };
+  addEventListener('error', bad, true);
+  window.begun = function () { clearTimeout(late); removeEventListener('error', bad, true); };
+})();
+</script>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

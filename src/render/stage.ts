@@ -63,7 +63,11 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp, this.lamp.target);
     this.scene.environment = this.reflections();
     this.scene.environmentIntensity = 0.35;
+    // Phones take the graphics away when they need the room. three.js builds everything anew, except for the reflections.
+    canvas.addEventListener('webglcontextlost', () => this.onLost(true)); canvas.addEventListener('webglcontextrestored', () => { this.scene.environment = this.reflections(); this.onLost(false); });
   }
+  /** The phone has taken the graphics away, or given them back. */
+  onLost: (lost: boolean) => void = () => {};
 
   /** A simple bright room to be reflected, so that plastic looks like plastic. */
   private reflections() {

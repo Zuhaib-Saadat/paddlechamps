@@ -25,7 +25,7 @@ export type P = { game: Game };
 export const Btn = ({ kind = '', onClick, children, label, disabled }: { kind?: string; onClick: () => void; children: ReactNode; label?: string; disabled?: boolean }) => <button type="button" className={`btn ${kind}`} onClick={onClick} aria-label={label} disabled={disabled}>{children}</button>;
 
 export function App({ game }: P) {
-  const screen = useUi(game.ui, u => u.screen), panel = useUi(game.ui, u => u.panel), dark = useUi(game.ui, u => u.screen === 'grip' && u.mode === 'friend');
+  const screen = useUi(game.ui, u => u.screen), panel = useUi(game.ui, u => u.panel), unkept = useUi(game.ui, u => u.unkept), dark = useUi(game.ui, u => u.screen === 'grip' && u.mode === 'friend');
   return <>
     {dark && <div className="vignette" />}
     {screen === 'boot' && <div className="boot"><Logo /></div>}
@@ -40,6 +40,7 @@ export function App({ game }: P) {
     {(screen === 'play' || screen === 'grip') && <Hud game={game} />}
     {screen === 'grip' && !panel && <Grip game={game} />}
     {screen === 'result' && <ResultCard game={game} />}
+    {unkept && !panel && (screen === 'title' || screen === 'result' || screen === 'tour') && <Panel title="Nothing gets saved"><p>This browser won't let the game save. Your phone may be full, or this is a private window. If you close the game now, you'll lose what you win from here on.</p><Btn kind="main" onClick={() => game.ui.set({ unkept: false })}><b>OK</b></Btn></Panel>}
     {panel === 'pause' && <PausePanel game={game} />}
     {panel === 'settings' && <SettingsPanel game={game} />}
     {panel === 'guide' && <GuidePanel game={game} />}

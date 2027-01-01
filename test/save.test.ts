@@ -48,3 +48,9 @@ test('several tabs: what another one has saved is noticed, and neither an older 
   // Somebody has cleared the storage while the game is open: what it remembers is not thrown away.
   disk.clear(); assert.ok(!elsewhere());
 });
+test('a file that was cut off takes nothing with it, because there is a second one', () => {
+  disk.clear(); const s = load(); s.stars.gramps = 3; s.runs.normal = { score: 900, returns: 40, streak: 12, mult: 3, beaten: 2 }; s.name = 'Anna'; s.settings.hand = 'left'; assert.equal(store(s), true); const good = disk.get('pongerchamps')!, all = load(); assert.equal(all.stars.gramps, 3);
+  for (let i = 0; i < good.length; i += 7) { disk.set('pongerchamps', good.slice(0, i)); assert.deepEqual(load(), all); } store(s); assert.ok(!elsewhere()); assert.equal(disk.get('pongerchamps'), good, 'whole again');
+  disk.delete('pongerchamps.safe'); disk.set('pongerchamps', good.slice(0, 50)); assert.deepEqual(load().stars, {}, 'from before there was a second one: as it always was');
+});
+test('a phone that refuses to save says so', () => { const was = localStorage.setItem; localStorage.setItem = () => { throw new Error('full'); }; try { assert.equal(store(load()), false); } finally { localStorage.setItem = was; } });

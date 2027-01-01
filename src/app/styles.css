@@ -16,6 +16,7 @@ body { position: fixed; inset: 0; font-family: Nunito, system-ui, sans-serif; fo
 #ink { pointer-events: none; }
 #ui { position: absolute; inset: 0; --u: 1cqh; font-size: calc(4.1 * var(--u)); line-height: 1.25; pointer-events: none; }
 #ui button, #ui [data-scroll], #ui .veil { pointer-events: auto; } #ui [data-scroll] { overscroll-behavior: contain; }
+.broken { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: var(--deep); font-size: 17px; line-height: 1.4; } .broken h2 { font: 400 28px/1.1 "Paytone One", system-ui, sans-serif; } .broken p { max-width: 24em; } .broken button { font: inherit; font-weight: 800; color: #fff; min-width: 220px; min-height: 52px; border: 2px solid #fff; border-radius: 14px; background: var(--blue); } .broken button.main { background: var(--rust); } .broken textarea { width: min(90vw, 34em); font: 12px/1.4 monospace; }
 .sorry { padding: 20cqh 10cqw; text-align: center; }
 h1, h2, h3, .btn b, .flip, .banner b, .call b, .rally b { font-family: "Paytone One", system-ui, sans-serif; font-weight: 400; letter-spacing: 0; }
 

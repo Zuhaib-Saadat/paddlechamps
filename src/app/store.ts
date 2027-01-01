@@ -41,6 +41,7 @@ export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'lobby' | 'line' | 'the
 export interface Ui {
   screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | 'scores' | 'friends' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
+  /** The phone does not let the game save anything, and the player has not been told yet. */ unkept: boolean;
   /** From the stands: who plays. */
   pair: [string, string]; /** Online: why nothing is happening right now. */ note: string | null;
   /** Something that a friend has just written. */
@@ -55,7 +56,7 @@ export interface Ui {
   moves: Moves; muted: boolean; saved: number;
   /** Friends, and who of them asks to play. */ pals: PalsView; /** In the lobby: what has become of a friendship or an invitation. */ met: { text: string; ok: boolean } | null;
 }
-export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, rank: 0, plate: 'rookie', score: [0, 0], server: null, rally: 0, run: null, point: null, earned: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0, pals: NOBODY, met: null };
+export const UI: Ui = { screen: 'boot', panel: null, mode: 'demo', pair: ['', ''], note: null, unkept: false, bubble: null, quips: [null, null], quick: null, tray: false, club: null, wait: null, trip: 0, way: 'server', rival: null, rank: 0, plate: 'rookie', score: [0, 0], server: null, rally: 0, run: null, point: null, earned: null, call: null, banner: null, hint: null, centring: false, zone: null, lesson: null, result: null, moves: 'keys', muted: false, saved: 0, pals: NOBODY, met: null };
 
 export class Store<T extends object> {
   private s: T; private subs = new Set<() => void>();

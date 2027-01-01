@@ -15,6 +15,7 @@ import { Idle } from './app/idle.ts';
 import { Ink } from './app/ink.ts';
 import { tend, turnOver, type Tending } from './care.ts';
 import { Club, MEET, STRANGERS, codeFrom, nick, seat, secret } from './app/club.ts';
+import { breakdown, slip } from './app/errors.ts';
 import { NONE, PRETEND, worth, type Ads } from './app/ads.ts';
 import { Pals, type AskView, type Card } from './app/friends.ts';
 import { Journal, type Entry } from './app/journal.ts';
@@ -153,13 +154,13 @@ export class Game {
     this.controls.onLayout = () => this.resize(); this.controls.onInk = (x, y, s) => this.ink.add(x, y, s); this.controls.onPick = what => (what < 0 ? this.tray(true) : this.emote(what));
     this.apply(); this.resize();
     addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); this.bank(); this.sound.sleep(true); } else { this.sync(); if (this.saved.pals) this.pals.wake(this.saved.desk); this.sound.sleep(false); this.last = performance.now(); if (this.show) this.show.go = -1; } });
-    addEventListener('pagehide', () => this.bank()); addEventListener('storage', e => { if (e.key === KEY) this.sync(); });
+    this.world.stage.onLost = lost => this.dark(lost); addEventListener('pagehide', () => this.bank()); addEventListener('storage', e => { if (e.key === KEY) this.sync(); });
     addEventListener('popstate', () => { const u = this.ui.get(); if (u.screen !== 'title' || u.panel) { this.back(); const now = this.ui.get(); if (now.screen !== 'title' || now.panel) this.deeper(); } const c = this.club; this.address(c?.kind === 'lobby' ? c.code : null); });
     addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { const u = this.ui.get(); if (u.screen === 'play' || (u.mode === 'friend' && u.screen === 'grip')) { if (u.panel === 'pause') this.resume(); else this.pause(); } } });
   }
 
   async start() {
-    this.demo(); await this.world.warm();
+    this.demo(); await Promise.race([this.world.warm(), new Promise(late => setTimeout(late, 10000))]); // without it only the first pictures stutter
     // The first picture takes longest. The logo stays until it is there, so that the menu answers from its first moment.
     if (!this.blind) this.paint(0, performance.now());
     this.last = performance.now(); requestAnimationFrame(this.frame);
@@ -180,9 +181,12 @@ export class Game {
   // ---- settings ----------------------------------------------------------------------------------------------------
 
   set(o: Partial<Settings>) { Object.assign(this.saved.settings, o); this.apply(); this.save(); if (o.hand && this.club) { this.lounged = ''; this.club.wears(); } }
-  private save() { this.unsaved = false; store(this.saved); this.pals.show(); this.ui.set({ saved: this.ui.get().saved + 1 }); }
+  /** Writes to the disk. If the phone refuses, the player is told once, as soon as nothing is being played. */
+  private put() { if (!store(this.saved) && !this.refused) { this.refused = true; this.ui.set({ unkept: true }); } }
+  private refused = false;
+  private save() { this.unsaved = false; this.put(); this.pals.show(); this.ui.set({ saved: this.ui.get().saved + 1 }); }
   /** Writes down what was earned. Not while the ball flies: on some phones that takes a moment. */
-  private bank() { if (this.unsaved) { this.unsaved = false; store(this.saved); this.pals.show(); } }
+  private bank() { if (this.unsaved) { this.unsaved = false; this.put(); this.pals.show(); } }
   /** Another tab of the game has saved something. It counts in this one as well, or this one would overwrite it with what it still remembers. */
   private sync() {
     if (this.unsaved || !elsewhere()) return; Object.assign(this.saved, load()); this.me.me = this.saved.me; this.apply(); this.changed = true; if (this.saved.pals) this.pals.open(this.saved.desk);
@@ -549,12 +553,22 @@ export class Game {
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
+    // One bad picture is no reason to stop. If all of them fail, the player has to know.
+    try { this.turn(now); this.stumbles = 0; } catch (e) { slip(e); if (++this.stumbles > 30) this.broken(); }
+  };
+  private stumbles = 0;
+  /** Without graphics nobody can play on. Mostly they come back within a second. */
+  private dark(lost: boolean) { clearTimeout(this.darkFor); if (!lost) return; this.pause(); const wait = () => { this.darkFor = setTimeout(() => (document.hidden ? wait() : this.broken()), 6000); }; wait(); }
+  private darkFor: ReturnType<typeof setTimeout> | undefined;
+  /** The game can't go on. What has been won so far is written down first. */
+  broken() { try { this.still = true; if (this.run?.over || this.match.phase === 'over') this.book(); this.bank(); } catch (e) { slip(e); } breakdown('Something broke', this.refused ? 'Load the game again.' : 'Load the game again. Your level, stars and coins are still there.'); }
+  private turn(now: number) {
     const gap = now - this.last, begun = performance.now(), dt = clamp(gap / 1000, 0, 0.1); this.last = now; this.t += dt;
     this.advance(dt, now / 1000);
     // Another size empties the picture, so that comes before it is drawn.
     if (dt > 0 && dt < 0.1) this.pace(dt); if (!this.blind) this.paint(dt, now);
     const m = this.meter; if (m.on) { const r = this.world.stage.gl.info.render; m.add(gap, performance.now() - begun, r.calls, r.triangles); } m.touch?.drawn(performance.now());
-  };
+  }
 
   speedTest() { this.sound.click(); this.deeper(); this.ui.set({ screen: 'speed' }); }
   /** For the speed test: two computer players in the heaviest clothes, seen as in a match. */
