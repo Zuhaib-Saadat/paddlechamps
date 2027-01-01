@@ -132,11 +132,11 @@ function Line({ game, m, look }: P & { m: Talk; look: string | undefined }) {
   const img = useMemo(() => (m.say !== undefined && look !== undefined ? game.drawn(m.say, look) : ''), [game, m.say, look]);
   return img ? <img src={img} alt={m.text} draggable={false} /> : <>{m.text}</>;
 }
-const Say = (o: P & { stickers?: boolean }) => (TYPING ? <Type game={o.game} /> : <Pick {...o} />);
+const Say = (o: P & { stickers?: boolean }) => (TYPING ? <Type game={o.game} /> : <SayRow {...o} />);
 /** Ready-made phrases in a row that goes on to the side. In the lobby a button changes them for the player's own stickers. */
-function Pick({ game, stickers }: P & { stickers?: boolean }) {
+function SayRow({ game, stickers }: P & { stickers?: boolean }) {
   const [pics, show] = useState(false), row = useRef<HTMLDivElement>(null); useLayoutEffect(() => { row.current!.scrollLeft = 0; }, [pics]);
-  return <div className="pick" role="group" aria-label="Say something">{stickers && <button type="button" className="more" aria-pressed={pics} aria-label="Stickers" onClick={() => { game.sound.click('soft'); show(!pics); }}><Smile /></button>}
+  return <div className="sayrow" role="group" aria-label="Say something">{stickers && <button type="button" className="more" aria-pressed={pics} aria-label="Stickers" onClick={() => { game.sound.click('soft'); show(!pics); }}><Smile /></button>}
     <div ref={row} data-scroll onWheel={e => { e.currentTarget.scrollLeft += e.deltaY; }}>{pics ? STICKERS.map((n, i) => <button type="button" key={n} aria-label={EMOTES.get(n)!.text} onClick={() => game.chat(n)}><Pic game={game} n={n} late={i} /></button>)
       : (stickers ? LOBBY : STANDS).map(n => <button type="button" key={n} className="word" onClick={() => game.chat(n)}>{EMOTES.get(n)!.text}</button>)}</div></div>;
 }
