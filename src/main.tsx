@@ -18,6 +18,8 @@ async function run() {
     Object.assign(window, { game }); // for tests and for the curious
     createRoot(el('ui'), { onUncaughtError: e => { slip(e); g.broken(); } }).render(<App game={game} />);
     await game.start();
+    // A copy for when there is no internet. Some browsers refuse, for example in private windows, and the game is the same without it.
+    if (import.meta.env.PROD) void navigator.serviceWorker?.register('./sw.js').catch(() => undefined);
   } catch (e) { noStart(e); }
 }
 void run();

@@ -1,5 +1,5 @@
 // Everything about playing against real people: friends in a lobby, or somebody unknown.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PLACES, type PlaceId } from '../render/places.ts';
 import { EMOJI } from '../render/stand.ts';
 import type { Rival } from '../roster.ts';
@@ -14,9 +14,13 @@ import type { PersonView } from '../net/meeting.ts';
 import { read } from '../wardrobe.ts';
 import { useUi, type Bubble, type Quip, type Result, type Wait } from './store.ts';
 
+const lineChange = (f: () => void) => { addEventListener('online', f); addEventListener('offline', f); return () => { removeEventListener('online', f); removeEventListener('offline', f); }; };
+
 export function Online({ game }: P) {
+  const net = useSyncExternalStore(lineChange, () => navigator.onLine);
   return <div className="screen meet"><header><Btn kind="round" label="Back" onClick={() => game.title()}><Back /></Btn><h2>Play online</h2><Btn kind="round" label="Settings and controls" onClick={() => game.panel('settings')}><Gear /></Btn></header>
     <div className="choice">
+      {!net && <p className="howto"><b>Your phone is offline.</b> You need internet to play with friends. Everything else works without it.</p>}
       <Btn kind="main" onClick={() => game.enterLobby()}><b>Lobby with friends</b><small>Send a link. Winner stays on, the rest watch</small></Btn>
       {STRANGERS ? <Btn onClick={() => game.findAnybody()}><b>Random opponent</b><small>Anybody looking for a match right now</small></Btn> : <Btn kind="soon" disabled onClick={() => {}}><b>Random opponent</b><small>(Coming Soon)</small></Btn>}
       {!game.saved.learned && <Btn onClick={() => void game.play('lesson')}><b>Learn to play first</b><small>Takes three minutes</small></Btn>}
