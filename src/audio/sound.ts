@@ -167,6 +167,10 @@ export class Sound {
       case 'ferret': if (sad) { t('triangle', 820, 520, 0.3, 0.17); break; } for (let i = 0; i < (love ? 7 : 5); i++) t('triangle', 560 + (i % 3) * 70, 860 + (i % 2) * 90, 0.055, 0.22, i * 0.085, 2600); break;
       case 'parrot': if (sad) { t('sawtooth', 980, 560, 0.34, 0.13, 0, 2600); break; } t('sawtooth', 1150, 1700, 0.09, 0.14, 0, 3400); t('sawtooth', 1700, 900, 0.17, 0.16, 0.08, 3200); this.hiss('bandpass', 2400, 1500, 1.4, 0.18, 0.16 * v, { at: 0.05 }); if (love) [0.34, 0.47, 0.6].forEach((at, i) => t('sine', 1200 + i * 260, 1500 + i * 260, 0.09, 0.13, at)); break;
       case 'bee': { const n = sad ? 1 : love ? 3 : 2; for (let i = 0; i < n; i++) { t('sawtooth', sad ? 620 : 520 + i * 90, sad ? 430 : 820 + i * 90, 0.24, 0.12, i * 0.2, 1900); t('square', sad ? 610 : 527 + i * 90, sad ? 424 : 812 + i * 90, 0.24, 0.06, i * 0.2, 1700); } break; }
+      // Claws click, and there are bubbles.
+      case 'crab': if (sad) { t('triangle', 760, 480, 0.26, 0.17); break; } (love ? [0, 0.1, 0.34, 0.44] : [0, 0.09, 0.2, 0.29]).forEach((at, i) => { t('square', i % 2 ? 1500 : 1150, i % 2 ? 1200 : 950, 0.028, 0.15, at, 3200); this.hiss('bandpass', 2300, 1700, 2, 0.03, 0.24 * v, { at }); }); if (love) for (let i = 0; i < 5; i++) t('sine', 700 + i * 120, 1250 + i * 130, 0.06, 0.11, 0.62 + i * 0.1); break;
+      // Ribbit: two rattling notes, the second one higher.
+      case 'frog': if (sad) { for (let i = 0; i < 6; i++) t('sawtooth', 640 - i * 30, 560 - i * 30, 0.03, 0.13, i * 0.045, 1700); break; } for (let n = 0; n < (love ? 3 : 2); n++) { const at = n * 0.36; for (let i = 0; i < 4; i++) t('sawtooth', 560, 620, 0.028, 0.18, at + i * 0.034, 1900); for (let i = 0; i < 4; i++) t('sawtooth', 880 + i * 40, 960 + i * 40, 0.028, 0.2, at + 0.16 + i * 0.03, 2400); } break;
       case 'hummingbird': if (sad) { t('sine', 2100, 1500, 0.2, 0.1); break; } for (let i = 0; i < (love ? 6 : 4); i++) t('sine', i % 2 ? 2500 : 2050, i % 2 ? 2100 : 2600, 0.05, 0.12, i * 0.075); break;
     }
   }

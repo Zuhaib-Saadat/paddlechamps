@@ -28,7 +28,7 @@ export const PARTS = {
   // The title under the name, with its picture: src/app/plates.tsx. Nothing of it is on the player.
   plate: ['rookie', 'luckybounce', 'snackbreak', 'nightowl', 'cherry', 'neonheart', 'deepspace', 'thunder', 'globetrotter', 'snakecharmer', 'stylebender', 'icecold', 'demolition', 'airtime', 'dragonlord', 'warmedup', 'tablehog', 'spindoctor', 'crowd', 'machine', 'legend', 'hall', 'showstopper', 'century', 'cleansweep', 'giantslayer', 'bestfriends'],
   // Who stands behind the player and cheers: src/render/pets.ts. Nothing of it is on the player either.
-  pet: ['none', 'cat', 'dog', 'bunny', 'ferret', 'parrot', 'bee', 'hummingbird'],
+  pet: ['none', 'cat', 'dog', 'bunny', 'ferret', 'parrot', 'bee', 'hummingbird', 'crab', 'frog'],
 } as const satisfies Record<string, readonly string[]>;
 export type Part = keyof typeof PARTS;
 export const ORDER = Object.keys(PARTS) as Part[];
@@ -70,7 +70,7 @@ export const itemOf = (part: Part, id: string) => items.get(`${part}/${id}`) ?? 
 export const giftsAt = (level: number) => ITEMS.filter(i => i.level === level);
 /** What can be had from now on, because something has been done for the so manieth time. */
 export const earnedBy = (of: Deed['of'], was: number, n: number) => ITEMS.filter(i => i.after?.of === of && was < i.after.need && n >= i.after.need);
-const FREE: Partial<Record<Part, Record<string, string>>> = { trail: { plain: 'Plain' }, racket: { hero: 'Classic' }, head: { headband: 'Headband', none: 'Nothing' }, face: { none: 'Nothing', freckles: 'Freckles' }, neck: { none: 'Nothing' }, shirt: { band: 'Wide stripe', plain: 'Plain', tank: 'Sleeveless' }, body: { boy: 'Boy', girl: 'Girl' }, bottom: { shorts: 'Shorts', skirt: 'Skirt', trousers: 'Trousers', leggings: 'Leggings' }, feet: { trainers: 'Trainers' }, dance: { cheer: 'Cheer' }, plate: { rookie: 'Rookie' }, pet: { none: 'No pet', cat: 'Cat', dog: 'Dog', bunny: 'Bunny', ferret: 'Ferret', parrot: 'Parrot', bee: 'Bee', hummingbird: 'Hummingbird' },
+const FREE: Partial<Record<Part, Record<string, string>>> = { trail: { plain: 'Plain' }, racket: { hero: 'Classic' }, head: { headband: 'Headband', none: 'Nothing' }, face: { none: 'Nothing', freckles: 'Freckles' }, neck: { none: 'Nothing' }, shirt: { band: 'Wide stripe', plain: 'Plain', tank: 'Sleeveless' }, body: { boy: 'Boy', girl: 'Girl' }, bottom: { shorts: 'Shorts', skirt: 'Skirt', trousers: 'Trousers', leggings: 'Leggings' }, feet: { trainers: 'Trainers' }, dance: { cheer: 'Cheer' }, plate: { rookie: 'Rookie' }, pet: { none: 'No pet', cat: 'Cat', dog: 'Dog', bunny: 'Bunny', ferret: 'Ferret', parrot: 'Parrot', bee: 'Bee', hummingbird: 'Hummingbird', crab: 'Crab', frog: 'Frog' },
   hair: { tuft: 'Tuft', short: 'Short', quiff: 'Quiff', bob: 'Bob', pony: 'Ponytail', spiky: 'Spiky', afro: 'Afro', bun: 'Bun', buns: 'Two buns', ring: 'Ring', curly: 'Curly', long: 'Long', none: 'Bald', pigtails: 'Pigtails', braids: 'Braids', wavy: 'Wavy', fringe: 'Fringe', mohawk: 'Mohawk', buzz: 'Buzz cut' }, eyes: { oval: 'Oval', round: 'Round', sleepy: 'Sleepy', fierce: 'Fierce', 'oval+': 'Oval, long', 'round+': 'Round, long', 'sleepy+': 'Sleepy, long', 'fierce+': 'Fierce, long' } };
 export const nameOf = (part: Part, id: string) => itemOf(part, id)?.name ?? FREE[part]?.[id] ?? RIVALS.find(r => part === 'racket' && r.id === id)?.short ?? id;
 

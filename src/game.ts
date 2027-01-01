@@ -18,7 +18,7 @@ import { Club, MEET, STRANGERS, codeFrom } from './app/club.ts';
 import { NONE, PRETEND, worth, type Ads } from './app/ads.ts';
 import { Journal, type Entry } from './app/journal.ts';
 import { Lag } from './app/lag.ts';
-import { KEY, LEVELS, elsewhere, load, store, type Best, type Level, type Settings } from './app/save.ts';
+import { KEY, LEVELS, PET_NAME, elsewhere, load, store, type Best, type Level, type Settings } from './app/save.ts';
 import { Store, UI, type Result, type RunResult, type RunView, type Tone, type Ui, type Wait } from './app/store.ts';
 import { Sound } from './audio/sound.ts';
 import { Controls, goFullscreen, stayAwake } from './input/controls.ts';
@@ -373,6 +373,9 @@ export class Game {
     let level: number | null = null, title: string | null = null; for (const g of this.me.tend(r.xp, r.coins, r.top)) { if (g.type === 'level') level = g.n; if (g.type === 'life') title = earnedBy(g.of, g.was, g.n)[0]?.name ?? null; }
     if (level) this.sound.level(); else if (r.won) this.sound.goal(); if (level || r.won) this.world.confetti(); this.save(); return { xp: r.xp, coins: r.coins, won: r.won, level, title };
   }
+  /** What the pet is called. Empty as long as it has no name. */
+  get petName(): string { const id = this.pet; return (id && this.saved.petNames[id]) || ''; }
+  callPet(name: string) { const id = this.pet; if (!id) return; const v = name.trim().slice(0, PET_NAME); if (v) this.saved.petNames[id] = v; else delete this.saved.petNames[id]; this.save(); this.ui.set({ saved: this.ui.get().saved + 1 }); if (v) { this.world.pets[0]?.play('joy', 1.4); this.sound.pet(id, 'joy', 0.8); } }
   /** A tap on the picture in the locker: on the pet it means petting. */
   touch(e: { clientX: number; clientY: number }): boolean { const at = this.world.petAt(0), p = this.controls.at(e); return !!at && Math.hypot(at.x - p.x, at.y - p.y) < Math.max(44, this.controls.width * 0.13); }
 

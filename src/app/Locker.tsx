@@ -9,6 +9,7 @@ import * as backup from './backup.ts';
 import { Edit } from './fields.tsx';
 import { Back, Ball, Check, Coin, Lock, Paw, Spark, Swap } from './icons.tsx';
 import { Plate, fit } from './plates.tsx';
+import { PET_NAME } from './save.ts';
 import { useUi } from './store.ts';
 
 /** The level in a ring that fills up to the next one. */
@@ -60,7 +61,7 @@ export function Locker({ game }: P) {
   return <div className="screen locker">
     <header><Btn kind="round" label={lobby ? 'Back to the lobby' : 'Back'} onClick={() => game.back()}><Back /></Btn><div className="pick" role="tablist">{([['wear', 'Locker'], ['pet', 'Pet'], ['goals', 'Goals']] as const).map(([v, name]) => <button type="button" role="tab" key={v} aria-pressed={v === tab} aria-selected={v === tab} onClick={() => { game.sound.click('soft'); lastTab = v; tell(null); go(v); }}>{name}{v === 'pet' && !game.pet && tab !== 'pet' && <i className="fresh" />}</button>)}</div><Purse game={game} /></header>
     <div className="stand" data-ui aria-hidden onPointerDown={e => { drag.current = still.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={e => { if (drag.current === null) return; if (still.current !== null && Math.abs(e.clientX - still.current) > 8) still.current = null; game.spin((e.clientX - drag.current) * 0.012); drag.current = e.clientX; }} onPointerUp={e => { drag.current = null; if (still.current !== null && game.touch(e)) care('pat'); still.current = null; }} onPointerCancel={() => { drag.current = null; }} />
-    <div className="whoami"><Edit id="name" label="Your name" value={game.saved.name} empty="Your name" most={14} done={v => game.rename(v)} /><Plate id={tried?.part === 'plate' ? tried.id : game.plate} /></div>
+    <div className="whoami">{tab === 'pet' && game.pet ? <Edit key={game.pet} id="petname" label="Your pet's name" value={game.petName} empty="Name your pet" most={PET_NAME} done={v => game.callPet(v)} /> : <><Edit id="name" label="Your name" value={game.saved.name} empty="Your name" most={14} done={v => game.rename(v)} /><Plate id={tried?.part === 'plate' ? tried.id : game.plate} /></>}</div>
     {foe && <button type="button" className="ready" onClick={() => game.back()}><b>{foe}</b> is ready to play<Ball /></button>}
     <section className="shelf">{tab === 'goals' ? <Goals game={game} /> : tab === 'pet' ? <Pets game={game} care={care} told={told} /> : <>
       <nav className="pages">{PAGES.map(([name, l], i) => <button type="button" key={name} aria-pressed={i === page} onClick={() => { game.sound.click('soft'); lastPage = i; turn(i); }}>{name}{news.some(n => n.part === l[0]![0]) && <i className="fresh" />}</button>)}</nav>
@@ -106,7 +107,7 @@ function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: Rea
   return <div className="rack pets" data-scroll>
     {pet ? <><div className="care">{button('pat', 'Pet')}{button('feed', 'Feed')}</div>{told && <p className="told">{told}</p>}
       <div className="week"><span><b>{c.met ? 'Done for this week!' : c.goal === 1 ? 'Once a day, 5 days a week' : `${c.goal} times a day, 5 days a week`}</b><small>{c.met ? (c.goal < CARE.most ? `Next week: ${c.goal + 1} times a day` : "It doesn't get any harder than this") : `Today ${Math.min(c.n, c.goal)} of ${c.goal}. Petting and feeding both count`}</small></span><i className="paws" aria-label={`${c.days} of ${CARE.days} days`}>{Array.from({ length: CARE.days }, (_, i) => <span key={i} className={i < c.days ? 'on' : ''}><Paw /></span>)}</i><span className="pays"><small>{CARE.week.xp} XP</small><Coins n={CARE.week.coins * c.goal} /></span></div></> : <p className="told">Pick a pet to cheer for you at every match.</p>}
-    <h4>{name ? `Your ${name.toLowerCase()}, or pick another one` : 'Pick your pet'}</h4><div className="things" role="group" aria-label="Pet">{[...PARTS.pet.slice(1), 'none' as const].map((id, i) => <Thing key={id} game={game} part="pet" id={id} base={base} on={id === (pet ?? 'none')} tried={false} late={i} fresh={false} onClick={() => game.tryOn('pet', id)} />)}</div>
+    <h4>{name ? 'Pick another pet' : 'Pick your pet'}</h4><div className="things" role="group" aria-label="Pet">{[...PARTS.pet.slice(1), 'none' as const].map((id, i) => <Thing key={id} game={game} part="pet" id={id} base={base} on={id === (pet ?? 'none')} tried={false} late={i} fresh={false} onClick={() => game.tryOn('pet', id)} />)}</div>
   </div>;
 }
 

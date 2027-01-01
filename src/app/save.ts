@@ -2,7 +2,7 @@
 import { EMOTES, PINS } from '../emotes.ts';
 import { flat, headStart, newMe, readMe, type Me } from '../profile.ts';
 import { newCare, readCare, type Care } from '../care.ts';
-import { PLAIN, put, read, write } from '../wardrobe.ts';
+import { PARTS, PLAIN, put, read, write } from '../wardrobe.ts';
 export interface Settings {
   tilt: 'low' | 'mid' | 'high';
   /** Turn = place (like leaning) or turn = speed (like steering a car). */
@@ -40,15 +40,22 @@ export interface Saved {
   outfit: string;
   /** When the pet was looked after, and the goal for the week. */
   care: Care;
+  /** What each pet is called, by its kind. Only on this phone. */
+  petNames: Record<string, string>;
 }
+/** The longest name for a pet. */
+export const PET_NAME = 12;
 export const KEY = 'pongerchamps';
-const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }, learned: false, lag: 0.055, racket: 'hero', pins: [...PINS], name: '', me: newMe(), outfit: write(PLAIN), care: newCare() });
+const fresh = (): Saved => ({ settings: { ...DEFAULTS }, stars: {}, best: 0, runs: {}, played: 0, seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 }, learned: false, lag: 0.055, racket: 'hero', pins: [...PINS], name: '', me: newMe(), outfit: write(PLAIN), care: newCare(), petNames: {} });
 
 /** The level and the locker once more. A tab with a game from before there was a locker may still be open somewhere, and it drops what it does not know. */
 const SPARE = `${KEY}.me`;
 /** How it is written down (see `flat`). */
 export const whole = (s: Saved) => ({ ...s, ...flat(s.me) });
 const inside = (raw: string | null): Record<string, unknown> => { try { const o: unknown = JSON.parse(raw ?? '{}'); return typeof o === 'object' && o !== null && !Array.isArray(o) ? (o as Record<string, unknown>) : {}; } catch { return {}; } };
+
+/** Names of pets: only short words for kinds that exist. */
+const names = (x: unknown): Record<string, string> => { const r: Record<string, string> = {}; if (typeof x === 'object' && x !== null) for (const id of PARTS.pet) { const v = Object.hasOwn(x, id) ? (x as Record<string, unknown>)[id] : null; if (id !== 'none' && typeof v === 'string' && v.trim()) r[id] = v.trim().slice(0, PET_NAME); } return r; };
 
 /** Makes a whole saved game from whatever was found. */
 export function parse(raw: string | null, spare: string | null = null): Saved {
@@ -69,7 +76,7 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
     const code = o.outfit ?? two.outfit, outfit = typeof code === 'string' ? read(code).outfit : put(PLAIN, 'racket', racket), me = readMe(o.me, o.points ?? two.points, o.life ?? two.life) ?? readMe(two.me, two.points, two.life) ?? headStart({ learned, played, stars: Object.values(stars).reduce((a, b) => a + b, 0) });
     // The longest streak is older than the title for it.
     const row = Math.max(0, ...Object.values(runs).map(r => r.streak)); if (row > (me.life.row ?? 0)) me.life.row = row;
-    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played, seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned, lag: num(o.lag, base.lag, -0.04, 0.14), racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '', me, outfit: write(outfit), care: readCare(o.care) };
+    return { settings: s as unknown as Settings, stars, best: num(o.best, 0, 0, 1e6), runs, played, seen: { high: num(seen.high, 0, 0, 99), short: num(seen.short, 0, 0, 99), zone: num(seen.zone, 0, 0, 99), trick: num(seen.trick, 0, 0, 99), turn: num(seen.turn, 0, 0, 99), snake: num(seen.snake, 0, 0, 99) }, learned, lag: num(o.lag, base.lag, -0.04, 0.14), racket, pins: Array.isArray(o.pins) && o.pins.length === PINS.length && new Set(o.pins).size === PINS.length && o.pins.every(n => EMOTES.has(n) && EMOTES.get(n)!.kind !== 'word') ? [...o.pins] : base.pins, name: typeof o.name === 'string' ? o.name.slice(0, 14) : '', me, outfit: write(outfit), care: readCare(o.care), petNames: names(o.petNames) };
   } catch { return base; }
 }
 
