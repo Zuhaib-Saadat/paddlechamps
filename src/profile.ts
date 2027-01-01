@@ -17,6 +17,8 @@ export const PAY = {
 export type Answered = 'easy' | 'serve' | 'fast' | 'smash';
 /** From this speed on (60 km/h on the screen) a ball leaves about 0.65 seconds. */
 export const FAST = 5.5;
+/** The speed of a ball as it stands on the screen. */
+export const kmh = (v: number) => Math.round(v * 11);
 /** Style points for a style shot that lands, and for one that is timed perfectly as well. */
 export const WORTH: Readonly<Record<Answered, { good: number; perfect: number }>> = { easy: { good: 1, perfect: 2 }, serve: { good: 2, perfect: 3 }, fast: { good: 2, perfect: 3 }, smash: { good: 3, perfect: 5 } };
 const kindOf = (shot: ShotKind, speed: number): Answered => (smashes(shot) ? 'smash' : shot === 'serve' ? 'serve' : speed >= FAST ? 'fast' : 'easy');

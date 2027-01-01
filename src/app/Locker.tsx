@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { points, type Game } from '../game.ts';
 import { CARE, rests, type Tending } from '../care.ts';
-import { PAY, TIMES, WORTH, planAt, standing, type Answered, type Haul } from '../profile.ts';
+import { PAY, TIMES, planAt, standing, type Haul } from '../profile.ts';
 import { ITEMS, PARTS, giftsAt, idOf, lock, nameOf, write, type Lock as Locked, type Part } from '../wardrobe.ts';
 import { Btn, type P } from './App.tsx';
 import * as backup from './backup.ts';
@@ -16,8 +16,8 @@ import { useUi } from './store.ts';
 export const Ring = ({ n, k }: { n: number; k: number }) => <i className="ring"><svg viewBox="0 0 48 48" aria-hidden><circle cx="24" cy="24" r="20" /><circle cx="24" cy="24" r="20" className="full" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(1, k)) * 100} 100`} /></svg><b className={n > 99 ? 'long' : ''}>{n}</b></i>;
 /** The level of somebody else, next to their name. */
 export const Rank = ({ n }: { n: number }) => (n > 0 ? <i className="rank" aria-label={`level ${n}`}>{n}</i> : null);
-const Style = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style" aria-label={`Style points: ${n}`}><Spark />{plus && '+'}{points(n)}</em>;
-const Coins = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style coins" aria-label={`Coins: ${n}`}><Coin />{plus && '+'}{points(n)}</em>;
+export const Style = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style" aria-label={`Style points: ${n}`}><Spark />{plus && '+'}{points(n)}</em>;
+export const Coins = ({ n, plus }: { n: number; plus?: boolean }) => <em className="style coins" aria-label={`Coins: ${n}`}><Coin />{plus && '+'}{points(n)}</em>;
 /** Both purses. */
 const Purse = ({ game }: P) => <span className="purse"><Coins n={game.saved.me.coins} /><Style n={game.saved.me.style} /></span>;
 /** What came with a level and has not been looked at yet. */
@@ -113,18 +113,12 @@ function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: Rea
   </div>;
 }
 
-const PAYS: readonly [string, number, number?, number?][] = [['Ball that lands', PAY.land], ['Point won, opponent beaten', PAY.point, PAY.beat], ['Match won', PAY.won, PAY.win], ['New level', 0, PAY.level], ['Style shot that lands', PAY.flair]];
-const ANSWERS: readonly [string, Answered][] = [['Easy or medium ball', 'easy'], ['Serve or fast ball', 'fast'], ['Smash', 'smash']];
 function Goals({ game }: P) {
   const s = standing(game.saved.me.xp), next = ITEMS.filter(i => i.level && i.level > s.n).sort((a, b) => a.level! - b.level!)[0], swaps = game.me.swaps, bonus = planAt(s.n).all, l = game.me.goals, all = l.every(g => g.done);
   return <div className="rack goals" data-scroll>
     <div className="climb"><Ring n={s.n} k={s.into / s.of} /><span><b>Level {s.n}</b><i className="gauge"><i style={{ width: `${s.into / s.of * 100}%` }} /></i><small>{points(s.of - s.into)} XP to level {s.n + 1}{next && `. At level ${next.level}: ${giftsAt(next.level!).map(i => i.name).join(', ')}`}</small></span></div>
     <h4>{all ? 'All done for today!' : 'Goals for today'}<small>{all || !swaps ? 'New ones tomorrow' : swaps > 1 ? `You can swap ${swaps}` : 'You can swap one'}</small></h4>{!all && <p className="bonus">Finish all {l.length} to get <Coins n={bonus} plus /></p>}
     <ul>{l.map(({ goal: g, n, done }) => <li key={g.id} className={done ? 'done' : ''}><span><b>{g.text}</b><i className="gauge"><i style={{ width: `${n / g.need * 100}%` }} /></i><small>{done ? <><Check />Done</> : `${points(n)} of ${points(g.need)}`}</small></span><span className="pays"><small>{PAY[g.tier].xp} XP</small><Coins n={PAY[g.tier].coins} /></span>{!done && swaps > 0 && <button type="button" className="swap" aria-label={`Another goal instead of: ${g.text}`} onClick={() => game.swapGoal(g.id)}><Swap /></button>}</li>)}</ul>
-    <h4>How to earn XP and coins</h4><dl>{PAYS.map(([name, xp, coins, style]) => <div key={name}><dt>{name}</dt><dd>{xp > 0 && `${xp} XP`}{coins ? <Coins n={coins} /> : null}{style ? <Style n={style} /> : null}</dd></div>)}</dl>
-    <h4>Style points<small>Perfect timing pays the most</small></h4><table className="worth"><thead><tr><th>You answer</th><th>Lands</th><th>Perfect</th></tr></thead><tbody>{ANSWERS.map(([name, off]) => <tr key={off}><td>{name}</td><td><Style n={WORTH[off].good} /></td><td><Style n={WORTH[off].perfect} /></td></tr>)}</tbody></table>
-    <h4>Style shots in one go<small>Each one is worth more</small></h4><div className="steps">{[...TIMES].reverse().map(([n, x]) => <span key={n}><b>×{x}</b><small>from {n}</small></span>)}</div>
-    <p>You only get style points for around the world, the snake and the jump smash. After the 20th in one go, each extra one counts just once.</p>
   </div>;
 }
 

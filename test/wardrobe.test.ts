@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rng } from '../src/core/math.ts';
 import { FRIEND, HERO } from '../src/render/looks.ts';
-import { RIVALS } from '../src/roster.ts';
+import { RIVALS, starsFor } from '../src/roster.ts';
 import { ITEMS, ORDER, PARTS, PLAIN, become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, nameOf, put, read, write, type Outfit, type Part, basic } from '../src/wardrobe.ts';
 
 const rng = new Rng(7), any = (): Outfit => Object.fromEntries(ORDER.map(p => [p, Math.floor(rng.next() * PARTS[p].length)])) as Outfit;
@@ -49,3 +49,4 @@ test('the default look takes everything off, but not who somebody is', () => {
   for (const body of ['boy', 'girl']) { let o = put(put(PLAIN, 'body', body), 'hair', 'mohawk'); for (const [p, id] of [['racket', 'pizza'], ['trail', 'gold'], ['dance', 'robot'], ['head', 'crown'], ['plate', 'century'], ['pet', 'frog']] as const) o = put(o, p, id);
     const b = basic(o); assert.deepEqual([idOf(b, 'body'), idOf(b, 'plate'), idOf(b, 'pet')], [body, 'century', 'frog']); assert.deepEqual([idOf(b, 'racket'), idOf(b, 'trail'), idOf(b, 'dance'), idOf(b, 'head')], ['hero', 'plain', 'cheer', idOf(PLAIN, 'head')]); assert.notEqual(idOf(b, 'hair'), 'mohawk'); assert.deepEqual(read(write(o)).outfit, o, 'and back again'); }
 });
+test('stars: three for at most two points against, two for at most four', () => { assert.deepEqual([0, 2, 3, 4, 5, 12].map(starsFor), [3, 3, 2, 2, 1, 1]); });

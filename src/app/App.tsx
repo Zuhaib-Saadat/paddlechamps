@@ -8,6 +8,7 @@ import { RIVALS, type Rival } from '../roster.ts';
 import { BOW, DISCO, EMOTES, PAGES, TRICK, TWIST } from '../emotes.ts';
 import { Online, Lobby, OnlineResult, Quips, Speech, Stands, Waiting } from './Online.tsx';
 import { Badge, BackupPanel, Earned, Locker, Mine, Rank } from './Locker.tsx';
+import { Rules } from './Rules.tsx';
 import { Back, Ball, Crown, Gear, Level, Lock, Logo, Move, Pause, Racket, Smile, Star, Stars, Thumb } from './icons.tsx';
 import type { Settings } from './save.ts';
 import { PRETEND_SECS } from './ads.ts';
@@ -41,6 +42,7 @@ export function App({ game }: P) {
     {panel === 'guide' && <GuidePanel game={game} />}
     {panel === 'backup' && <Panel title="Backup" onClose={() => game.closePanel()}><div className="stack backup"><BackupPanel game={game} /></div></Panel>}
     {panel === 'learn' && <LearnPanel game={game} />}
+    {panel === 'rules' && <Panel title="How it works" wide onClose={() => game.closePanel()}><Rules game={game} /></Panel>}
     {panel === 'sensor' && <SensorPanel game={game} />}
     {panel === 'log' && <LogPanel game={game} />}
     {panel === 'second' && <Panel title="One more ball?"><p>Watch an advert and carry on from here. You keep your score, your multiplier and your opponent. You can do this once in a run.</p><div className="stack"><Btn kind="main" onClick={() => void game.second(true)}><b>Watch and carry on</b></Btn><Btn onClick={() => void game.second(false)}><b>{screen !== 'title' ? 'No, show my result' : 'No, thanks'}</b></Btn></div></Panel>}
@@ -60,7 +62,7 @@ function Title({ game }: P) {
       <nav>
         <Btn kind="main hero" onClick={() => void game.play('rally')}><b>Endless rally</b>{best ? <span className="pr"><Crown /><em>{points(best.score)}</em><small>{best.beaten} beaten, {best.streak} in a row</small></span> : <small>How many opponents can you beat?</small>}</Btn>
         {game.online && <Btn kind="net" onClick={() => game.toOnline()}><b>Play online</b><small>Send a friend a link</small></Btn>}
-        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All 24 stars' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => { if (learned) game.panel('learn'); else void game.play('lesson'); }}><b>Learn to play</b><small>{learned ? 'Basics and style shots' : 'Takes three minutes'}</small></Btn></div>
+        <div className="row"><Btn onClick={() => game.tour()}><b>The tour</b><small>{sum === 24 ? 'All 24 stars' : `Next: ${next.short}`}</small></Btn><Btn onClick={() => game.panel('learn')}><b>Learn to play</b><small>{learned ? 'Lessons and rules' : 'Takes three minutes'}</small></Btn></div>
         {game.lab && <div className="row"><Btn onClick={() => game.panel('log')}><b>Run log</b></Btn><Btn onClick={() => game.tryAd()}><b>See the ad</b></Btn></div>}
       </nav>
     </div>
@@ -252,10 +254,12 @@ function PausePanel({ game }: P) {
   const friend = useUi(game.ui, u => u.mode) === 'friend';
   return <Panel title="Paused">{friend && <p>The other player is waiting for you. You'll play this point again. You can open settings and controls once you've left the match.</p>}{game.controls.moves === 'tilt' && <p>Hold the phone as you like. That's your new middle when you continue.</p>}<div className="stack"><Btn kind="main" onClick={() => game.resume()}><b>Continue</b></Btn>{!friend && <><Btn onClick={() => game.panel('guide')}><b>Controls</b></Btn><Btn onClick={() => game.panel('settings')}><b>Settings</b></Btn></>}<Btn onClick={() => game.quit()}><b>{friend ? 'Leave the match' : 'Leave'}</b></Btn></div></Panel>;
 }
-/** For whoever knows the basics already. */
-const LearnPanel = ({ game }: P) => <Panel title="Learn to play" onClose={() => game.closePanel()}><div className="stack">
-  <Btn kind="main" onClick={() => void game.play('lesson', true)}><b>Style shots</b><small>Around the world, snake and jump smash</small></Btn>
-  <Btn onClick={() => void game.play('lesson')}><b>The basics</b><small>{STEPS.length} short lessons</small></Btn></div></Panel>;
+function LearnPanel({ game }: P) {
+  const done = game.saved.learned, basics = <Btn kind={done ? '' : 'main'} onClick={() => void game.play('lesson')}><b>The basics</b><small>{done ? `${STEPS.length} short lessons` : 'Start here. Takes three minutes'}</small></Btn>;
+  return <Panel title="Learn to play" onClose={() => game.closePanel()}><div className="stack">{!done && basics}
+    <Btn kind={done ? 'main' : ''} onClick={() => void game.play('lesson', true)}><b>Style shots</b><small>Around the world, snake and jump smash</small></Btn>{done && basics}
+    <Btn onClick={() => game.panel('rules')}><b>How it works</b><small>Stars, XP, coins, goals and pets</small></Btn></div></Panel>;
+}
 function SensorPanel({ game }: P) {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return <Panel title="No motion sensor"><p>{!isSecureContext ? 'Your phone only shares its motion sensor with secure pages. Open the address that starts with https.' : ios ? 'Your phone needs your permission before you can play by turning it. Close this tab, open the game again and say yes when it asks.' : "This browser doesn't share the motion sensor. In Chrome, go to Site settings, then Motion sensors, and allow it."}</p><div className="stack"><Btn kind="main" onClick={() => game.sensorSkip()}><b>Play with a thumb stick</b></Btn><Btn onClick={() => void game.sensorAgain()}><b>Try the sensor again</b></Btn></div></Panel>;

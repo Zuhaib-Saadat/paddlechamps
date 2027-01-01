@@ -106,6 +106,8 @@ export const RELAY = { up: 0.5, enter: 0.8, hit: 1.75, rest: 1.5 } as const;
 
 export interface MatchOptions { /** Endless rally: whoever stands on side 1 is replaced when they lose a point, and the same ball is played on. */ relay?: boolean; first?: Side; to?: number; help?: [Partial<Help>, Partial<Help>]; hands?: [1 | -1, 1 | -1]; endless?: boolean; /** For lessons: always the same side serves. */ server?: Side }
 
+/** So many points win a match, with two more than the other one. */
+export const TO = 7;
 export class Match {
   t = 0;
   phase: Phase = 'serve';
@@ -155,7 +157,7 @@ export class Match {
   private pass: { vx: number; vy: number; vz: number; entered: boolean } | null = null;
 
   constructor(o: MatchOptions = {}) {
-    this.onlyServer = o.server ?? null; this.server = o.server ?? o.first ?? 0; this.to = o.to ?? 7; this.relay = !!o.relay; this.endless = !!o.endless || this.relay;
+    this.onlyServer = o.server ?? null; this.server = o.server ?? o.first ?? 0; this.to = o.to ?? TO; this.relay = !!o.relay; this.endless = !!o.endless || this.relay;
     const make = (side: Side): Player => ({
       side, hand: o.hands?.[side] ?? 1, x: 0, z: COURT.zReady, vx: 0, vz: 0, wantX: 0, wantZ: COURT.zReady, over: 0,
       winding: false, windAt: 0, charge: 0, twirl: 0, low: false, leap: false, dizzy: false, swing: null, help: plainHelp(o.help?.[side]),

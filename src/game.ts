@@ -36,9 +36,9 @@ import type { RoomView, Talk } from './net/meeting.ts';
 import { Watch } from './net/watch.ts';
 import { Director } from './director.ts';
 import { EMOTES, PHRASES, PINS, STICKERS, TRICK, answer, moveOf, type Moment } from './emotes.ts';
-import { MOST, PAY, Profile, dayOf, further, times, type Answered, type Gain, type Life } from './profile.ts';
+import { MOST, PAY, Profile, dayOf, further, kmh, times, type Answered, type Gain, type Life } from './profile.ts';
 import { ROUND, Road, type Stop } from './road.ts';
-import { RIVALS, rival as findRival, type Rival } from './roster.ts';
+import { RIVALS, starsFor, rival as findRival, type Rival } from './roster.ts';
 import { basic, become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, put, read, write, type Outfit, type Part } from './wardrobe.ts';
 
 type P3 = [number, number, number];
@@ -58,7 +58,6 @@ const SAVOUR = 2.8;
 /** Seconds in which the winner of a match enjoys it behind the lobby, before the next two warm up there. */
 const PARTY = 4.5;
 /** Metres per second in this small, floaty world, told as the speed it feels like. */
-const kmh = (v: number) => Math.round(v * 11);
 
 /** What the audience thinks of a streak. */
 const PRAISE: Record<number, string> = { 5: 'Nice!', 10: 'Great!', 20: 'Lovely!', 30: 'Brilliant!', 50: 'Amazing!', 75: 'Incredible!', 100: 'Wow!' };
@@ -414,7 +413,7 @@ export class Game {
   panel(p: Ui['panel']) {
     // Nobody lets the other player wait to look at the settings: in a match against people there is only Continue and Leave.
     const u = this.ui.get(); if ((p === 'settings' || p === 'guide' || p === 'backup') && u.mode === 'friend' && (u.screen === 'play' || u.screen === 'grip')) return;
-    this.sound.click('soft'); if (p) this.deeper(); this.under = (p === 'guide' || p === 'backup') && u.panel === 'settings' ? 'settings' : null; this.ui.set({ panel: p });
+    this.sound.click('soft'); if (p) this.deeper(); this.under = (p === 'guide' || p === 'backup') && u.panel === 'settings' ? 'settings' : p === 'rules' && u.panel === 'learn' ? 'learn' : null; this.ui.set({ panel: p });
   }
   /** The panel that comes back when this one is closed. */
   private under: Ui['panel'] = null;
@@ -707,7 +706,7 @@ export class Game {
   private finish() {
     const u = this.ui.get(), n = this.stats, m = this.match, won = m.score[0] > m.score[1], mode = u.mode === 'demo' || u.mode === 'watch' ? 'match' : u.mode; this.clear(); this.controls.playing = false; void stayAwake(false); this.learnLag();
     let stars = 0, newStars = false, unlocked: Rival | null = null, racket: Rival | null = null; const run = mode === 'rally' && this.run ? this.file() : null;
-    if (mode === 'match' && won) { stars = m.score[1] <= 2 ? 3 : m.score[1] <= 4 ? 2 : 1; const had = this.saved.stars[this.rival.id] ?? 0, i = RIVALS.findIndex(r => r.id === this.rival.id); if (!had) { unlocked = RIVALS[i + 1] ?? null; racket = this.rival; } newStars = stars > had; this.saved.stars[this.rival.id] = Math.max(had, stars); if (this.rival.id === 'grand') this.entitled('stars', had, stars); }
+    if (mode === 'match' && won) { stars = starsFor(m.score[1]); const had = this.saved.stars[this.rival.id] ?? 0, i = RIVALS.findIndex(r => r.id === this.rival.id); if (!had) { unlocked = RIVALS[i + 1] ?? null; racket = this.rival; } newStars = stars > had; this.saved.stars[this.rival.id] = Math.max(had, stars); if (this.rival.id === 'grand') this.entitled('stars', had, stars); }
     if (run) this.still = false; if (mode !== 'lesson') this.earn(this.me.finish({ won: mode !== 'rally' && won, tour: mode === 'match', sweep: m.score[1] === 0 })); this.news.length = 0; const haul = mode === 'lesson' ? null : this.me.haul();
     const off = n.off.length ? n.off.reduce((a, b) => a + b, 0) / n.off.length : 0;
     // In a lobby everybody comes back to it: there it says who won and who is next.

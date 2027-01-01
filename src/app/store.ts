@@ -38,7 +38,7 @@ export interface Result {
 /** What a match against somebody else is waiting for. */
 export type Wait = 'grip' | 'them' | 'pause' | 'apart' | 'line' | 'theirline' | 'version';
 export interface Ui {
-  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'log' | 'second' | 'advert' | 'backup' | null;
+  screen: Screen; panel: 'settings' | 'pause' | 'sensor' | 'guide' | 'learn' | 'rules' | 'log' | 'second' | 'advert' | 'backup' | null;
   mode: 'demo' | 'match' | 'rally' | 'lesson' | 'friend' | 'watch';
   /** From the stands: who plays. */
   pair: [string, string]; /** Online: why nothing is happening right now. */ note: string | null;

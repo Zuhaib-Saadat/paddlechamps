@@ -16,6 +16,9 @@ export interface Rival {
 }
 const taste = (o: Partial<Style['taste']>): Style['taste'] => ({ drive: 0, curve: 0, chop: 0, drop: 0, block: 0, lob: 0, hard: 0, smash: 0, ...o });
 
+/** Three stars for an opponent who made at most so many points, two stars for at most so many, one for every other win. */
+export const STAR = [2, 4] as const;
+export const starsFor = (theirs: number) => (theirs <= STAR[0] ? 3 : theirs <= STAR[1] ? 2 : 1);
 export const RIVALS: Rival[] = [
   {
     id: 'gramps', name: 'Gramps Gently', short: 'Gramps', job: 'Retired, but very busy', arena: 'hall', color: '#6fae5c', grit: 0.7,
