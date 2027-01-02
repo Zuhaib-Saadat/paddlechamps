@@ -1,13 +1,15 @@
 // The conductor. Runs the clock, passes the player's commands to the match, spreads what happens to graphics, sound and vibration,
 // and tells the interface what to show.
 import { besideKeyboard, writing } from './app/keyboard.ts';
+import { Camera } from './app/camera.ts';
+import { EXTRAS, GRADES, LAST_WORDS, MISSED, OFF, PRAISE, SHOTS, points } from './app/calls.ts';
 import { Brain, type Player as Style } from './core/brain.ts';
 import { COURT, STEP, type Side } from './core/constants.ts';
 import { FEET, HELP, suited } from './core/help.ts';
-import { clamp, lerp } from './core/math.ts';
+import { clamp } from './core/math.ts';
 import { Match, type GameEvent } from './core/match.ts';
-import { HOLD, isStyle, leap, smashes, tap, type Grade, type ShotKind } from './core/shots.ts';
-import { Run, type Extra, type RunEvent } from './core/run.ts';
+import { HOLD, isStyle, leap, smashes, tap } from './core/shots.ts';
+import { Run, type RunEvent } from './core/run.ts';
 import { FLAIR, LOW, Lesson } from './app/lesson.ts';
 import { Flourish } from './app/flourish.ts';
 import { Twice } from './app/twice.ts';
@@ -21,7 +23,7 @@ import { Pals, type AskView, type Card } from './app/friends.ts';
 import { Journal, type Entry } from './app/journal.ts';
 import { Lag } from './app/lag.ts';
 import { Meter, READY, heavy } from './app/meter.ts';
-import { due, restful } from './app/rate.ts';
+import { Pace } from './app/rate.ts';
 import { KEY, LEVELS, PET_NAME, elsewhere, load, store, wipe, type Best, type Level, type Settings } from './app/save.ts';
 import { Store, UI, type Result, type RunResult, type RunView, type Tone, type Ui, type Wait } from './app/store.ts';
 import { Sound } from './audio/sound.ts';
@@ -40,41 +42,29 @@ import type { RoomView, Talk } from './net/meeting.ts';
 import { Watch } from './net/watch.ts';
 import { Director } from './director.ts';
 import { EMOTES, PHRASES, PINS, STICKERS, TRICK, answer, moveOf, type Moment } from './emotes.ts';
-import { MOST, PAY, Profile, dayOf, further, kmh, times, type Answered, type Gain, type Life } from './profile.ts';
+import { MOST, PAY, Profile, dayOf, further, kmh, times, type Gain, type Life } from './profile.ts';
 import { ROUND, Road, type Stop } from './road.ts';
 import { RIVALS, starsFor, rival as findRival, type Rival } from './roster.ts';
-import { basic, become, earnedBy, giftsAt, idOf, itemOf, later, lock, look, put, read, write, type Outfit, type Part } from './wardrobe.ts';
+import {
+  basic,
+  become,
+  earnedBy,
+  giftsAt,
+  idOf,
+  itemOf,
+  later,
+  lock,
+  look,
+  petOf,
+  put,
+  read,
+  write,
+  type Outfit,
+  type Part,
+} from './wardrobe.ts';
 
-type P3 = [number, number, number];
-interface Shot {
-  k: number;
-  pos: P3;
-  look: P3;
-  fov: number;
-}
 const TILT = { low: [24, 18], mid: [17, 13], high: [11.5, 9] } as const;
 const SWIPE = { short: 13, normal: 20, long: 32 } as const;
-const GRADES: Record<Grade, [string, Tone]> = {
-  perfect: ['Perfect!', 'gold'],
-  good: ['Good', 'green'],
-  early: ['Early', 'blue'],
-  late: ['Late', 'orange'],
-  miss: ['Miss', 'red'],
-};
-/** Why a style shot has brought more than usual. */
-const OFF: Record<Answered, string> = { easy: '', serve: ' off a serve', fast: ' off a fast ball', smash: ' off a smash' };
-const SHOTS: Partial<Record<ShotKind, string>> = {
-  curve: 'Curve',
-  chop: 'Chop',
-  drop: 'Drop shot',
-  block: 'Block',
-  lob: 'Lob',
-  power: 'Power',
-  smash: 'Smash!',
-  turnaround: 'Around the world',
-  snake: 'Snake',
-  jump: 'Jump smash',
-};
 /** Online: seconds in which a short break of the line is only noted on the court. After that the match asks both to get ready again. */
 const SHORT = 5;
 /** Seconds without a word after which it is worth telling that somebody cannot be heard. */
@@ -83,43 +73,9 @@ const UNHEARD = 3;
 const SAVOUR = 2.8;
 /** Seconds in which the winner of a match enjoys it behind the lobby, before the next two warm up there. */
 const PARTY = 4.5;
-/** Metres per second in this small, floaty world, told as the speed it feels like. */
-
-/** What the audience thinks of a streak. */
-const PRAISE: Record<number, string> = {
-  5: 'Nice!',
-  10: 'Great!',
-  20: 'Lovely!',
-  30: 'Brilliant!',
-  50: 'Amazing!',
-  75: 'Incredible!',
-  100: 'Wow!',
-};
-const EXTRAS: Record<Extra, string> = {
-  corner: 'Corner!',
-  smash: 'Smash!',
-  power: 'Power!',
-  turnaround: 'Around the world!',
-  snake: 'Snake!',
-  jump: 'Jump smash!',
-};
-export const points = (n: number) => n.toLocaleString('en-US');
-/** What the camera goes for in the locker: the middle of it, how high it is and how wide, in metres. Without an entry it is the whole player. */
-const NEAR: Partial<Record<Part, readonly [number, number, number]>> = {
-  head: [1.12, 0.95, 0.95],
-  face: [1.05, 0.82, 0.9],
-  hair: [1.08, 0.95, 0.95],
-  neck: [0.92, 1.05, 1],
-  shirt: [0.78, 1.18, 1],
-  bottom: [0.46, 1.1, 1],
-  feet: [0.3, 0.85, 0.95],
-  racket: [0.86, 1.2, 1.25],
-  pet: [0.45, 1.5, 1.75],
-  dance: [0.86, 2.2, 1.6],
-};
-/** How something from the locker is shown there. */
 /** What is worn on the back is looked at from there. */
 const BEHIND: ReadonlySet<string> = new Set(['cape', 'backpack', 'wings']);
+/** How something from the locker is shown there. */
 const SHOWN: Partial<Record<Part, Pose>> = {
   trail: { mood: 'happy', swing: true },
   shirt: { mood: 'calm', chest: true },
@@ -132,36 +88,14 @@ const SHOWN: Partial<Record<Part, Pose>> = {
   bottom: { mood: 'calm', body: true, low: 'legs' },
   feet: { mood: 'calm', body: true, low: 'feet' },
 };
-/** What to do about a ball that was missed, by what went wrong. */
-const MISSED = {
-  early: 'Wait for the ring',
-  late: 'Swipe a bit sooner',
-  reach: 'Run to the ball first',
-  idle: 'Swipe when the ring closes',
-} as const;
-const LAST_WORDS = {
-  missed: ['Missed', ''],
-  out: ['Out!', ''],
-  net: ['Net!', ''],
-  short: ['Too short!', ''],
-  bonk: ['Bonk!', 'You swung too early'],
-  winner: ['', ''],
-  ace: ['Ace', ''],
-} as const;
-
-/** The pet in an outfit. */
-const petOf = (o: Outfit): PetId | null => {
-  const id = idOf(o, 'pet');
-  return id === 'none' ? null : (id as PetId);
-};
-
 export class Game {
   readonly ui = new Store<Ui>(UI);
   readonly saved = load();
   /** Experience, style points and the goals of the day. Counts whatever this player does, but not in the lessons. */
   readonly me = new Profile(this.saved.me, () => dayOf(new Date()));
   /** Earned but not written down yet; and what is still to be told, one after the other. */
-  private unsaved = false; /** Style points of the last shot. */
+  private unsaved = false;
+  /** Style points of the last shot. */
   private bonus = 0;
   private news: { text: string; sub: string; tone: Tone }[] = [];
   private toldAt = -9;
@@ -172,7 +106,8 @@ export class Game {
   match = new Match({ endless: true });
   private brains: Brain[] = [];
   private rival: Rival = RIVALS[0]!;
-  private lesson: Lesson | null = null; /** The next lessons are about the style shots, not the basics. */
+  private lesson: Lesson | null = null;
+  /** The next lessons are about the style shots, not the basics. */
   private flair = false;
   /** Watches a swipe that set off early: it may become a circle or an S. */
   private flourish = new Flourish();
@@ -235,9 +170,7 @@ export class Game {
   private stop = 0;
   private slow = 1;
   private slowFor = 0;
-  private want: Shot = { k: 1, pos: [0, 2.5, 4], look: [-1.1, 0.75, -0.3], fov: 44 };
-  private cam: Shot = { k: 1, pos: [0, 2.5, 4], look: [-1.1, 0.75, -0.3], fov: 44 };
-  private cut = true;
+  private camera: Camera;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private ids = 1;
   private spotX = 0;
@@ -247,9 +180,7 @@ export class Game {
   private delay = new Lag(this.saved.lag);
   private fullTold = false;
   private hinted = 0;
-  private slowFrames = 0;
-  private fastFrames = 0;
-  private quality = 1;
+  private pace = new Pace();
   private faces = new Map<string, string>();
   private seed = Math.floor(Math.random() * 1e9);
   /** Tests switch the drawing off to run ahead. */
@@ -259,6 +190,7 @@ export class Game {
     this.world = new World(canvas);
     this.ink = new Ink(ink);
     this.controls = new Controls(box, e => this.thumb(e));
+    this.camera = new Camera(this.world, this.controls);
     besideKeyboard(box);
     this.controls.onLayout = () => this.resize();
     this.controls.onInk = (x, y, s) => this.ink.add(x, y, s);
@@ -281,7 +213,7 @@ export class Game {
     this.world.stage.onLost = lost => this.dark(lost);
     addEventListener('pagehide', () => this.bank());
     for (const what of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
-      addEventListener(what, () => (this.lively = performance.now()), { capture: true, passive: true });
+      addEventListener(what, () => this.pace.touched(performance.now()), { capture: true, passive: true });
     addEventListener('storage', e => {
       if (e.key === KEY) this.sync();
     });
@@ -438,7 +370,7 @@ export class Game {
       h.lag = this.saved.lag;
       if (this.run && LEVELS.indexOf(s.level) < LEVELS.indexOf(this.runLevel)) this.runLevel = s.level;
     }
-    if (s.picture !== 'auto') this.quality = s.picture === 'sharp' ? 1 : 0.62;
+    if (s.picture !== 'auto') this.pace.quality = s.picture === 'sharp' ? 1 : 0.62;
     this.resize();
   }
   private resize() {
@@ -447,7 +379,7 @@ export class Game {
     this.world.stage.size(
       width,
       height,
-      this.quality,
+      this.pace.quality,
       parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--st')) || 0,
     );
     this.ink.size(width, height);
@@ -589,7 +521,7 @@ export class Game {
     const calm = (r: Rival): Style => ({ ...r.style, skill: { ...r.style.skill, slip: 0.05, legs: 2, react: 0.2, read: 0.9 } });
     this.brains = [new Brain(this.match, 0, calm(b), this.seed++), new Brain(this.match, 1, calm(a), this.seed++)];
     this.still = false;
-    this.cut = this.ui.get().screen !== 'title';
+    this.camera.cut = this.ui.get().screen !== 'title';
     this.ui.set({
       mode: 'demo',
       zone: null,
@@ -653,7 +585,7 @@ export class Game {
     this.world.you = this.sound.you = 0;
     this.world.cast[1]!.play('wave', 2.4);
     this.world.cast[1]!.feel('happy', 2.6);
-    this.cut = true;
+    this.camera.cut = true;
     this.controls.playing = false;
     this.ui.set({
       screen: 'versus',
@@ -732,7 +664,7 @@ export class Game {
     this.world.spot(null);
     this.world.teach = false;
     this.spotX = 0;
-    this.cut = false;
+    this.camera.cut = false;
     this.me.begin();
     this.booked = null;
     this.news.length = this.titles.length = 0;
@@ -761,7 +693,7 @@ export class Game {
       }
       this.world.setPlayer(0, this.hero(), this.hand, this.pet);
       this.world.setPlayer(1, r.look);
-      this.cut = true;
+      this.camera.cut = true;
     }
     this.match = new Match({
       help: [help, {}],
@@ -999,7 +931,7 @@ export class Game {
     this.world.playerSpin(Math.PI);
     this.backwards = false;
     this.world.alone = true;
-    this.cut = true;
+    this.camera.cut = true;
     this.ui.set({ screen: 'locker', mode: 'demo', panel: null, banner: null, call: null, hint: null, result: null });
   }
   leaveLocker() {
@@ -1034,7 +966,7 @@ export class Game {
   }
   /** Shows off what this page is about. */
   private strike(part: Part | null, l: Look) {
-    this.page = part;
+    this.camera.page = part;
     this.world.tending = part === 'pet';
     const p = this.world.cast[0]!;
     p.feel('happy', 1.4);
@@ -1630,14 +1562,7 @@ export class Game {
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);
-    const u = this.ui.get();
-    if (u.screen !== this.viewed.screen || u.panel !== this.viewed.panel) {
-      this.viewed = u;
-      this.lively = now;
-    }
-    const least = restful(u, this.still, (now - this.lively) / 1000, this.t);
-    if (!due(now - this.last, least)) return;
-    this.thrifty = least > 0;
+    if (!this.pace.due(now, this.last, this.ui.get(), this.still, this.t)) return;
     // One bad picture is no reason to stop. If all of them fail, the player has to know.
     try {
       this.turn(now);
@@ -1648,10 +1573,6 @@ export class Game {
     }
   };
   private stumbles = 0;
-  /** When somebody last touched the screen or another one opened, and what was open then. Menus draw less while nothing happens (rate.ts). */
-  private lively = 0;
-  private viewed: Pick<Ui, 'screen' | 'panel'> = { screen: 'boot', panel: null };
-  private thrifty = false;
   /** Without graphics nobody can play on. Mostly they come back within a second. */
   private dark(lost: boolean) {
     clearTimeout(this.darkFor);
@@ -1685,7 +1606,7 @@ export class Game {
     this.t += dt;
     this.advance(dt, now / 1000);
     // Another size empties the picture, so that comes before it is drawn.
-    if (dt > 0 && dt < 0.1 && !this.thrifty) this.pace(dt);
+    if (dt > 0 && dt < 0.1 && this.saved.settings.picture === 'auto' && !this.blind && this.pace.judge(dt)) this.resize();
     if (!this.blind) this.paint(dt, now);
     const m = this.meter;
     if (m.on) {
@@ -1786,7 +1707,7 @@ export class Game {
       u = this.ui.get(),
       playing = u.mode !== 'demo',
       over = u.screen === 'result';
-    this.direct(dt);
+    this.camera.update(dt, u, this.t, this.hand);
     if (this.sound.music) w.tempo = this.sound.music.bpm / 60;
     w.cue.strength =
       !playing || over
@@ -1813,90 +1734,6 @@ export class Game {
     this.ink.slow = this.flourish.drawing;
     this.ink.draw(now, this.controls, hold && p.winding ? hold : null, p.charge);
   }
-
-  /** Lowers the resolution when the phone cannot keep up, and raises it again when it easily can. */
-  private pace(dt: number) {
-    if (this.saved.settings.picture !== 'auto' || this.blind) return;
-    if (dt > 1 / 48) this.slowFrames++;
-    else {
-      this.slowFrames = Math.max(0, this.slowFrames - 0.6);
-      this.fastFrames++;
-    }
-    if (this.slowFrames > 26 && this.quality > 0.5) {
-      this.quality = Math.max(0.5, this.quality - 0.12);
-      this.slowFrames = this.fastFrames = 0;
-      this.resize();
-    } else if (this.fastFrames > 1500 && this.quality < 1) {
-      this.quality = Math.min(1, this.quality + 0.06);
-      this.fastFrames = 0;
-      this.resize();
-    }
-  }
-
-  /** Where the camera wants to be on this screen. */
-  private direct(dt: number) {
-    const u = this.ui.get(),
-      w = this.want,
-      t = this.t;
-    const to = (k: number, pos: P3, look: P3, fov: number) => {
-      w.k = k;
-      w.pos = pos;
-      w.look = look;
-      w.fov = fov;
-    };
-    // Upright: who it is about in the upper half, the buttons below, where the thumb is.
-    if (this.controls.tall && u.screen !== 'play' && u.screen !== 'grip' && u.screen !== 'watch' && u.screen !== 'speed') {
-      if (u.screen === 'versus') to(1, [0.12, 1.55, 0.95], [0, 0.4, -1.95], 52);
-      else if (u.screen === 'locker') this.mirror(to);
-      else if (u.screen === 'result') {
-        const s = u.result && !u.result.won ? 1 : 0,
-          p = this.world.playerAt(s as Side),
-          f = s ? -1 : 1;
-        to(1, [p.x + 0.2 * f, 1.55, p.z - 2.9 * f], [p.x, 0.4, p.z], 52);
-      } else if (u.screen === 'lobby' || u.screen === 'online')
-        to(1, [1.3 + Math.sin(t * 0.13) * 0.45, 2.3 + Math.sin(t * 0.09) * 0.15, 5.75], [0.1, -0.5, 0], 56);
-      else to(1, [Math.sin(t * 0.11) * 0.7, 5.6 + Math.sin(t * 0.07) * 0.2, 5.5], [0, 0.5, 0.35], 56);
-    } else if (u.screen === 'boot' || u.screen === 'title' || u.screen === 'lobby' || u.screen === 'online')
-      to(1, [Math.sin(t * 0.11) * 0.8 - 0.35, 2.55 + Math.sin(t * 0.07) * 0.15, 4.35], [-1.35, 0.78, -0.35], 42);
-    else if (u.screen === 'tour') to(1, [Math.sin(t * 0.09) * 0.7, 4.6, 5.2], [0, 0.6, -0.6], 44);
-    else if (u.screen === 'versus') to(1, [0.3, 1.42, 0.02], [-0.74, 0.92, -1.95], 39);
-    else if (u.screen === 'locker') this.mirror(to);
-    else if (u.screen === 'result') {
-      const s = u.result && !u.result.won ? 1 : 0,
-        p = this.world.playerAt(s as Side),
-        f = s ? -1 : 1;
-      to(1, [p.x + 0.35 * f, 1.42, p.z - 1.95 * f], [p.x + 0.72 * f, 0.94, p.z], 41);
-    } else to(0, w.pos, w.look, 44);
-    const c = this.cam,
-      e = this.cut ? 1 : 1 - Math.exp(-dt * 4.2);
-    this.cut = false;
-    c.k = Math.abs(w.k - c.k) < 0.002 ? w.k : lerp(c.k, w.k, e);
-    for (const i of [0, 1, 2] as const) {
-      c.pos[i] = lerp(c.pos[i], w.pos[i], e);
-      c.look[i] = lerp(c.look[i], w.look[i], e);
-    }
-    c.fov = lerp(c.fov, w.fov, e);
-    this.world.shot(c.k, c.pos, c.look, c.fov);
-  }
-  /** The locker: the player in the part of the picture that the shelf leaves free, as near as its page needs. The numbers are those of styles.css. */
-  private mirror(to: (k: number, pos: P3, look: P3, fov: number) => void) {
-    const { width: w, height: h, tall } = this.controls,
-      p = this.world.playerAt(0),
-      [y, size, wide] = (this.page && NEAR[this.page]) || [0.7, 1.72, 1.3],
-      u = Math.min((0.0106 * w) / h, 0.006);
-    const top = tall ? 17 * u : 0.05,
-      low = (tall ? 1 - Math.min(112 * u, 0.58) : 0.95) - 17 * u,
-      high = Math.max(size / (low - top), tall ? 0 : wide / Math.max(0.3, w / h - 1.04)),
-      fov = 46;
-    const x = p.x + (this.page === 'pet' && !tall ? 0.24 * this.hand : 0); // the wide picture has room for both of them
-    to(
-      1,
-      [x, 1.1, p.z + high / 2 / Math.tan((fov * Math.PI) / 360)],
-      [x - (tall ? 0 : 0.52 * high), y - (0.5 - (top + low) / 2) * high, p.z],
-      fov,
-    );
-  }
-  private page: Part | null = null;
 
   // ---- what happens ------------------------------------------------------------------------------------------------
 
@@ -2747,7 +2584,7 @@ export class Game {
     this.world.spot(null);
     this.world.fitting = null;
     this.spotX = 0;
-    this.cut = true;
+    this.camera.cut = true;
     this.me.begin();
     this.booked = null;
     this.news.length = this.titles.length = 0;
@@ -3000,7 +2837,7 @@ export class Game {
     this.show = new Watch();
     this.shown = '';
     c.watch(true);
-    this.cut = true;
+    this.camera.cut = true;
     this.ui.set({
       screen: 'watch',
       mode: 'watch',

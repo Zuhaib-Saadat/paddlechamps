@@ -1,6 +1,7 @@
 // My player: what they wear, their level, and the goals of the day. The player itself stands on the court above, drawn by the game.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { points, type Game } from '../game.ts';
+import type { Game } from '../game.ts';
+import { points } from './calls.ts';
 import { CARE, rests, type Tending } from '../care.ts';
 import { PAY, TIMES, planAt, standing, type Haul } from '../profile.ts';
 import { ITEMS, PARTS, giftsAt, idOf, lock, nameOf, write, type Lock as Locked, type Part } from '../wardrobe.ts';

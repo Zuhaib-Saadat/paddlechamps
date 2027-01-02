@@ -383,16 +383,19 @@ export class Profile {
   me: Me;
   /** What day it is. Set from outside before anything is counted. */
   private today: () => string;
-  private shot: { kind: ShotKind; grade: Grade; off: Answered } | null = null; /** The ball that is on its way to this player. */
+  private shot: { kind: ShotKind; grade: Grade; off: Answered } | null = null;
+  /** The ball that is on its way to this player. */
   private ball: Answered = 'easy';
   private row = 0;
   private landed = 0;
-  private out: Gain[] = []; /** Since the match or the run began. */
+  private out: Gain[] = [];
+  /** Since the match or the run began. */
   private got = 0;
   private coins = 0;
   private style = 0;
   private shots = 0;
-  private raw = 0; /** Of those after the first 20. */
+  private raw = 0;
+  /** Of those after the first 20. */
   private more = 0;
   private met: Goal[] = [];
   constructor(me: Me, today: () => string) {

@@ -13,7 +13,7 @@ mkdirSync(dir, { recursive: true });
 const WATCH = `(() => {
   const g = window.game, log = window.log = [], t0 = performance.now(), keep = (k, v) => log.push(((performance.now() - t0) / 1000).toFixed(2) + ' ' + k + ' ' + v);
   /** Only plain things, and not deep: an object of the 3D world would drag the whole scene along. */
-  const plain = (v, deep) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : typeof v === 'string' ? (v.length > 300 ? 'text of ' + v.length : v) : v === null || typeof v !== 'object' ? (typeof v === 'function' ? 'function' : v) : Array.isArray(v) ? (deep ? v.slice(0, 12).map(x => plain(x, deep - 1)) : 'list of ' + v.length) : Object.getPrototypeOf(v) !== Object.prototype ? v.constructor.name : deep ? Object.fromEntries(Object.entries(v).slice(0, 24).map(([k, x]) => [k, plain(x, deep - 1)])) : '{}';
+  const plain = (v, deep) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : typeof v === 'string' ? (v.length > 300 ? 'text of ' + v.length : v) : v === null || typeof v !== 'object' ? (typeof v === 'function' ? 'function' : v) : Array.isArray(v) ? (deep ? v.slice(0, 12).map(x => plain(x, deep - 1)) : 'list of ' + v.length) : Object.getPrototypeOf(v) !== Object.prototype ? 'object' : deep ? Object.fromEntries(Object.entries(v).slice(0, 24).map(([k, x]) => [k, plain(x, deep - 1)])) : '{}';
   const text = v => JSON.stringify(plain(v, 3)) ?? '';
   let old = { ...g.ui.get() };
   g.ui.sub(() => { const now = g.ui.get(); for (const k of Object.keys(now)) if (now[k] !== old[k]) { const s = text(now[k]); if (s !== text(old[k])) keep('ui.' + k, s.slice(0, 600)); } old = { ...now }; });

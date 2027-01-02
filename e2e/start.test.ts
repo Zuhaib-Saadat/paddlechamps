@@ -23,7 +23,8 @@ test('a program that does not arrive is no empty page', async () => {
   await p.close();
   const name = /src="([^"]+\.js)"/.exec(await (await fetch(URL_)).text())![1]!,
     whole = Buffer.from(await (await fetch(new URL(name, URL_))).arrayBuffer());
-  const body = whole.subarray(0, whole.length >> 1),
+  // One cut in twenty falls between two statements, and what is left is a program without a mistake. The bracket rules that out.
+  const body = Buffer.concat([whole.subarray(0, whole.length >> 1), Buffer.from('(')]),
     q = await open({ fails: true, before: x => x.route('**/assets/*.js', r => r.fulfill({ contentType: 'text/javascript', body })) });
   await q.reads(/didn't start.*Try again/);
   await q.close(/SyntaxError/);

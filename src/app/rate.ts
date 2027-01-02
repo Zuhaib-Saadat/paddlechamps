@@ -18,3 +18,50 @@ export function restful(u: Pick<Ui, 'screen' | 'panel' | 'mode'>, still: boolean
 }
 /** Screens come at fixed moments, so a picture that is only a hair too early counts as in time. */
 export const due = (gap: number, least: number) => gap >= least - 4;
+
+/** Watches over how many pictures are drawn and how sharp they are. */
+export class Pace {
+  /** Part of the full resolution, 0.5..1. */
+  quality = 1;
+  private lively = 0;
+  private seen: Pick<Ui, 'screen' | 'panel'> = { screen: 'boot', panel: null };
+  private thrifty = false;
+  private slow = 0;
+  private fast = 0;
+
+  /** Somebody touches the screen: everything at full speed again. */
+  touched(now: number) {
+    this.lively = now;
+  }
+  /** Whether it is time for the next picture. */
+  due(now: number, last: number, u: Pick<Ui, 'screen' | 'panel' | 'mode'>, still: boolean, t: number): boolean {
+    if (u.screen !== this.seen.screen || u.panel !== this.seen.panel) {
+      this.seen = u;
+      this.lively = now;
+    }
+    const least = restful(u, still, (now - this.lively) / 1000, t);
+    if (!due(now - last, least)) return false;
+    this.thrifty = least > 0;
+    return true;
+  }
+  /** Lowers the resolution when the phone cannot keep up, and raises it again when it easily can. True if it has changed. */
+  judge(dt: number): boolean {
+    if (this.thrifty) return false;
+    if (dt > 1 / 48) this.slow++;
+    else {
+      this.slow = Math.max(0, this.slow - 0.6);
+      this.fast++;
+    }
+    if (this.slow > 26 && this.quality > 0.5) {
+      this.quality = Math.max(0.5, this.quality - 0.12);
+      this.slow = this.fast = 0;
+      return true;
+    }
+    if (this.fast > 1500 && this.quality < 1) {
+      this.quality = Math.min(1, this.quality + 0.06);
+      this.fast = 0;
+      return true;
+    }
+    return false;
+  }
+}

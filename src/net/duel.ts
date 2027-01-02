@@ -68,7 +68,8 @@ export class Duel {
   theirs: { n: number; score: Tally } | null = null;
   private e = 0;
   private begun = false;
-  private busy: Busy | null = null; /** The number of my last word and of theirs. */
+  private busy: Busy | null = null;
+  /** The number of my last word and of theirs. */
   private q = 0;
   private last = -1;
   private since = 0;
@@ -78,7 +79,8 @@ export class Duel {
   private hooks: Hooks;
   private net: Online | null = null;
   private m: Match | null = null;
-  private trips: number[] = []; /** Questions that are still without an answer. */
+  private trips: number[] = [];
+  /** Questions that are still without an answer. */
   private asked: number[] = [];
   private heard = 0;
   private nextPing = 0;

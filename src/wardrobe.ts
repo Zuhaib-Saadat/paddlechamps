@@ -14,6 +14,7 @@ import {
   type Trail,
 } from './render/looks.ts';
 import type { Life } from './profile.ts';
+import type { PetId } from './render/pets.ts';
 import { RIVALS } from './roster.ts';
 
 const COLORS = [
@@ -602,4 +603,10 @@ const WOOD: Record<Design, { front: string; back: string; wood: string }> = {
   neon: { front: '#1a1236', back: '#1a1236', wood: '#ff2fa0' },
   dragon: { front: '#23895b', back: '#23895b', wood: '#8a2a2a' },
   ice: { front: '#8fdcff', back: '#8fdcff', wood: '#d8f4ff' },
+};
+
+/** The pet in an outfit. */
+export const petOf = (o: Outfit): PetId | null => {
+  const id = idOf(o, 'pet');
+  return id === 'none' ? null : (id as PetId);
 };
