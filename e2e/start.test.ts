@@ -1,7 +1,7 @@
 // The start, when everything is well and when something is wrong with the phone or the line.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { KNOWN, finish, open, sleep } from './browser.ts';
+import { KNOWN, URL_, finish, open, sleep } from './browser.ts';
 
 after(finish);
 
@@ -21,14 +21,10 @@ test('a program that does not arrive is no empty page', async () => {
   const p = await open({ fails: true, before: x => x.route('**/*.js', r => r.abort()) });
   await p.reads(/didn't load.*Try again/);
   await p.close();
-  const q = await open({
-    fails: true,
-    before: x =>
-      x.route('**/assets/*.js', async r => {
-        const b = await (await r.fetch()).body();
-        await r.fulfill({ contentType: 'text/javascript', body: b.subarray(0, b.length >> 1) });
-      }),
-  });
+  const name = /src="([^"]+\.js)"/.exec(await (await fetch(URL_)).text())![1]!,
+    whole = Buffer.from(await (await fetch(new URL(name, URL_))).arrayBuffer());
+  const body = whole.subarray(0, whole.length >> 1),
+    q = await open({ fails: true, before: x => x.route('**/assets/*.js', r => r.fulfill({ contentType: 'text/javascript', body })) });
   await q.reads(/didn't start.*Try again/);
   await q.close(/SyntaxError/);
 });
