@@ -46,6 +46,19 @@ export function You({ game, id }: P & { id: string }) {
   );
 }
 
+/** What somebody has called their pet. It stands at its feet. */
+export function PetName({ game, name, side }: P & { name: string; side: 0 | 1 }) {
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (name ? game.stands.tag(el.current!, side) : undefined), [game, name, side]);
+  return (
+    name && (
+      <div className={`petname ${name.length > 7 ? 'long' : ''}`} ref={el}>
+        {name}
+      </div>
+    )
+  );
+}
+
 /** What the two players say with a tap: above their heads, and only while the ball rests. */
 export function Quips({ game }: P) {
   const q = useUi(game.ui, u => u.quips);
@@ -139,13 +152,13 @@ export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
     gap = useUi(game.ui, u => u.club?.gap ?? 0),
     lobby = useUi(game.ui, u => u.club?.kind === 'lobby');
   const [t, s] = {
-    them: [`Waiting for ${who}`, "You're ready. It starts as soon as they are"],
+    them: [`Waiting for ${who}`, "It starts as soon as they're ready"],
     pause: [`${who} has paused`, "You'll play this point again when they're back"],
-    apart: [`${who} is in another app`, "You'll carry on when they come back. Your score is safe"],
+    apart: [`${who} is in another app`, "You'll carry on with the same score when they come back"],
     lobby: [`${who} is in the lobby`, `It starts when ${who} taps Play`],
     version: ['', ''],
-    line: ["You're offline", 'Trying to connect again. Your score is safe'],
-    theirline: [`${who} is offline`, "You'll carry on when they're back. Your score is safe"],
+    line: ["You're offline", "Trying to connect again. You'll carry on with the same score"],
+    theirline: [`${who} is offline`, "You'll carry on with the same score when they're back"],
   }[wait];
   // Not when it is plain what everybody is waiting for.
   const odd = wait === 'them' || wait === 'line' || wait === 'theirline',

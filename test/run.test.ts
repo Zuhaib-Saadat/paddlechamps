@@ -56,6 +56,40 @@ test('only a ball that lands scores, and only once', () => {
   r.on(lands());
   assert.equal(r.returns, 1, 'their ball on their own half is not mine');
 });
+test('the serve that begins a run is no return: nothing is counted before the first ball comes back', () => {
+  const r = new Run();
+  r.on(hit('perfect', 'serve'));
+  r.on(lands(0.9));
+  assert.deepEqual([r.returns, r.streak, r.score, r.fed], [0, 0, 0, 0]);
+  r.on(hit());
+  r.on(lands());
+  assert.deepEqual([r.returns, r.streak], [1, 1]);
+});
+test('a run begins with my serve, and later ones come from the other side', () => {
+  for (let seed = 1; seed < 7; seed++) {
+    const m = new Match({ relay: true, first: 0, server: 1, help: [{ feet: FEET.some, ease: 1.3 }, {}] }),
+      me = new Human(m, 0, PEOPLE[0]!, seed),
+      serves: number[] = [];
+    let them = new Brain(m, 1, RIVALS[0]!.style, seed),
+      again = false;
+    assert.equal(m.server, 0);
+    while (m.t < 400 && serves.length < 4) {
+      them.step();
+      me.step();
+      m.step();
+      for (const e of m.drain()) {
+        if (e.type === 'hit' && e.shot === 'serve') {
+          assert.equal(e.side, serves.length === 0 || again ? (serves.at(-1) ?? 0) : 1);
+          serves.push(e.side);
+          again = false;
+        }
+        if (e.type === 'let') again = true;
+        if (e.type === 'enter') them = new Brain(m, 1, RIVALS[0]!.style, seed + 50);
+      }
+    }
+    assert.ok(serves.length >= 3, `seed ${seed}: ${serves.length} serves in ${m.t.toFixed(0)} s`);
+  }
+});
 test('timing, corners and smashes are worth more, and the multiplier multiplies them', () => {
   const a = new Run(),
     b = new Run(),
@@ -155,7 +189,7 @@ test('the way to the record is told step by step, and the record only counts whe
 test('the rally goes on: the beaten opponent leaves, the next one plays the same ball', () => {
   let swaps = 0;
   for (let seed = 1; seed < 9; seed++) {
-    const m = new Match({ relay: true, server: 1, help: [{ feet: FEET.some, ease: 1.3 }, {}] }),
+    const m = new Match({ relay: true, first: 0, server: 1, help: [{ feet: FEET.some, ease: 1.3 }, {}] }),
       me = new Human(m, 0, PEOPLE[3]!, seed),
       style = RIVALS[0]!.style;
     let them = new Brain(m, 1, style, seed),

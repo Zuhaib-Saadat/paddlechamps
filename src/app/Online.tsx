@@ -42,7 +42,7 @@ export function Online({ game }: P) {
         )}
         <Btn kind="main" onClick={() => game.lobby.enterLobby()}>
           <b>Lobby with friends</b>
-          <small>Send a link. Winner stays on, the rest watch</small>
+          <small>Winner stays! Up to 8 friends can play together in 1v1 rounds</small>
         </Btn>
         {STRANGERS ? (
           <Btn onClick={() => game.lobby.findAnybody()}>
@@ -58,7 +58,7 @@ export function Online({ game }: P) {
         {!game.saved.learned && (
           <Btn onClick={() => void game.play('lesson')}>
             <b>Learn to play first</b>
-            <small>Takes three minutes</small>
+            <small>It only takes three minutes</small>
           </Btn>
         )}
       </div>
@@ -231,10 +231,10 @@ function Arena({ game, c }: P & { c: ClubView }) {
         <b>{is === 'mix' ? 'Surprise arena' : PLACES[is].name}</b>
         <small>
           {is === 'mix'
-            ? 'A different one every match'
+            ? 'Every match is in a different arena'
             : host
               ? 'You pick the arena'
-              : `${r.people.find(p => p.id === r.host)?.name ?? 'The host'} picked it`}
+              : `${r.people.find(p => p.id === r.host)?.name ?? 'The host'} picked this one`}
         </small>
       </p>
       {host && (
@@ -354,7 +354,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
   const invite = async () => {
     if (game.saved.pals) return game.panel('friends');
     const how = await game.lobby.invite();
-    say(how === 'copied' ? 'Link copied. Paste it into a message' : how === 'shared' ? 'Sent. They just have to tap the link' : null);
+    say(how === 'copied' ? 'Link copied, now paste it into a message' : how === 'shared' ? 'Sent! They just have to tap the link' : null);
   };
   return (
     <>

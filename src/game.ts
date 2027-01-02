@@ -48,7 +48,7 @@ import { Director } from './director.ts';
 import { moveOf } from './emotes.ts';
 import { Profile, dayOf } from './profile.ts';
 import { ROUND, Road } from './road.ts';
-import { RIVALS, rival as findRival, type Rival } from './roster.ts';
+import { RIVALS, SECRET, isKnown, rival as findRival, type Rival } from './roster.ts';
 import { idOf, look, petOf, read, write, type Outfit } from './wardrobe.ts';
 
 const TILT = { low: [24, 18], mid: [17, 13], high: [11.5, 9] } as const;
@@ -359,7 +359,12 @@ export class Game {
     return u;
   }
   unlocked(i: number) {
-    return i === 0 || (this.saved.stars[RIVALS[i - 1]!.id] ?? 0) > 0 || (OWN && new URLSearchParams(location.search).has('all'));
+    return isKnown(RIVALS[i]!.id, this.saved.stars) || (OWN && new URLSearchParams(location.search).has('all'));
+  }
+  /** What an opponent is called on the screen. Friends always have a name. */
+  called(r: Rival) {
+    const i = RIVALS.findIndex(x => x.id === r.id);
+    return i < 0 || this.unlocked(i) ? r.short : SECRET;
   }
   /** The record of the endless rally on the difficulty that is set. */
   get record(): Best | null {
@@ -604,7 +609,11 @@ export class Game {
     this.match = new Match({
       help: [help, {}],
       hands: [this.hand, 1],
-      ...(mode === 'match' ? { first } : mode === 'rally' ? { relay: true, server: 1 as Side } : { endless: true, server: 1 as Side }),
+      ...(mode === 'match'
+        ? { first }
+        : mode === 'rally'
+          ? { relay: true, first: 0 as Side, server: 1 as Side }
+          : { endless: true, server: 1 as Side }),
     });
     this.world.wear(1);
     if (mode === 'match') this.brains = [new Brain(this.match, 1, suited(r.style, s.level), this.seed++)];
@@ -658,8 +667,8 @@ export class Game {
       call: null,
       banner: {
         id: this.ids++,
-        text: s.rival.short,
-        sub: s.n > ROUND ? 'Back, and playing better' : s.rival.trick,
+        text: this.called(s.rival),
+        sub: s.n > ROUND ? 'Back again, and playing better' : s.rival.trick,
         tone: 'white',
         who: s.rival,
       },
@@ -717,7 +726,7 @@ export class Game {
     // Friends stay together: only the arrow in the lobby leads out of it.
     if (this.ui.get().mode === 'friend') return this.club?.kind === 'lobby' ? this.lobby.toLobby() : this.lobby.toOnline();
     // A run that is left counts like one that is over.
-    if (this.run?.over || this.run?.returns) this.results.book();
+    if (this.run?.over || this.run?.score) this.results.book();
     this.title();
   }
   panel(p: Ui['panel']) {
@@ -1078,7 +1087,7 @@ export class Game {
       bare: over || u.screen === 'versus' || u.screen === 'locker',
     });
     w.stage.render();
-    if (this.stands.pins.size) this.stands.follow();
+    this.stands.follow();
     const drive = this.run ? (this.run.mult - 1) / 9 : 0,
       tense = m.phase === 'rally' || m.phase === 'relay' ? 0.42 + 0.58 * Math.max(m.heat, drive) : 0.34 + 0.3 * drive;
     this.sound.update(dt, playing && !this.still ? (m.gamePoint !== null ? Math.max(0.62, tense) : tense) : 0.36, !playing || this.still);

@@ -127,7 +127,7 @@ The computer plays through the same commands as a thumb, with human limits: reac
 
 When an opponent slips, the ball mostly floats back instead of flying out: a chance to smash is more fun than a gift.
 
-**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 7. Losing at most two points gives three stars, at most four gives two. Whoever is beaten hands over their racket (looks only).  *Lessons*: thirteen small goals inside real rallies, from turning the phone to emotes, and more for the shots for show (two of them for the jump smash: first the gesture, then the timing), where a tip says what to change after every try that did not work.
+**Three ways to play.** *Endless rally*: the main one, see section 8. *The tour*: the eight in order, matches to 5. Losing at most one point gives three stars, at most three gives two. An opponent's name stays a secret until they can be played: `isKnown` in `roster.ts` decides, and every screen asks it (`called` in `game.ts`). Whoever is beaten hands over their racket (looks only).  *Lessons*: thirteen small goals inside real rallies, from turning the phone to emotes, and more for the shots for show (two of them for the jump smash: first the gesture, then the timing), where a tip says what to change after every try that did not work.
 
 **How hard it is**, on *Normal*, in simulated matches with people who react late, tilt inexactly and swipe with a natural scatter (80, 58, 42 and 30 ms):
 

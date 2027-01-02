@@ -1,5 +1,6 @@
 // The end of a match or a run: booked the moment it is fixed, shown a little later. And the pretend adverts.
 import type { Side } from '../core/constants.ts';
+import { TO } from '../core/match.ts';
 import { PRETEND } from './ads.ts';
 import type { Result } from './store.ts';
 import { stayAwake } from '../input/controls.ts';
@@ -80,7 +81,9 @@ export class Results {
       if (this.game.rival.id === 'grand') this.game.rewards.entitled('stars', had, stars);
     }
     if (mode !== 'lesson')
-      this.game.rewards.earn(this.game.me.finish({ won: mode !== 'rally' && won, tour: mode === 'match', sweep: m.score[1] === 0 }));
+      this.game.rewards.earn(
+        this.game.me.finish({ won: mode !== 'rally' && won, tour: mode === 'match', sweep: m.score[1] === 0 && m.to >= TO }),
+      );
     this.game.rewards.news.length = told; // the card tells the rest
     this.booked = {
       run,

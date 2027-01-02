@@ -141,12 +141,6 @@
   .tour header {
     flex-wrap: wrap;
   }
-  .rackets {
-    width: 100%;
-    margin: 0;
-    min-height: calc(12 * var(--u));
-    justify-content: space-between;
-  }
   .cards {
     display: grid;
     grid-template-columns: 1fr 1fr;

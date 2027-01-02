@@ -7,13 +7,11 @@
 // Nothing here may depend on a message that is said only once. Each phone tells what it is doing whenever that changes, and repeats it every
 // second with its sign of life; the newest word counts. So whatever gets lost or crosses on the way is put right a second later. (Until
 // version 6 "I need a moment" was said once and only ended with "I am ready": two who were away at the same time waited for each other for ever.)
-import type { GameEvent, Match } from '../core/match.ts';
+import { TO, type GameEvent, type Match } from '../core/match.ts';
 import type { Side } from '../core/constants.ts';
 import type { Link } from './link.ts';
 import { Online, VERSION, isTalk, read, type Doing, type Heard, type State, type Talk, type Tally } from './online.ts';
 
-/** A match with a friend goes to this many points. */
-export const TO = 7;
 /** Seconds without a sign of life before the match is stopped. */
 const SILENT = 4;
 /** Seconds after which a ball that was never answered is played again. */

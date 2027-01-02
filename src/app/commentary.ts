@@ -32,7 +32,7 @@ export class Commentary {
     this.game.world.next(s.place, s.rival.look, this.game.match.t);
     this.game.endless.ahead(n + 1);
     this.banner(
-      `${this.game.rival.short} is out!`,
+      `${this.game.called(this.game.rival)} is out!`,
       e.by === 'smash'
         ? 'With a smash'
         : e.by === 'turnaround'
@@ -51,6 +51,22 @@ export class Commentary {
       this.game.slow = 0.35;
       this.game.slowFor = 0.3;
     }
+  }
+  /** The very first run of somebody who has not been through the lessons. */
+  private get first() {
+    return !!this.game.run && !this.game.saved.learned && this.game.saved.played === 0;
+  }
+  /** What they have to know, when the first balls come. */
+  private basics() {
+    const keys = this.game.controls.moves === 'keys';
+    this.game.ui.set({
+      hint:
+        ++this.hinted > 2
+          ? null
+          : keys
+            ? 'Run with A and D. Drag the mouse up when the ring closes'
+            : 'Turn the phone to run. Swipe up when the ring closes',
+    });
   }
   tint(up: boolean, curve: number) {
     return Math.abs(curve) > 0.3 ? SPIN.side : up ? SPIN.top : SPIN.back;
@@ -95,16 +111,13 @@ export class Commentary {
           point: m.gamePoint,
           ...(u.quick ? { quick: { ...u.quick, serve: e.server === 0 } } : {}),
         });
-        if (this.game.run && !this.game.saved.learned && this.game.saved.played === 0 && this.hinted < 2) {
+        if (this.first) {
+          if (e.server === 0)
+            this.game.ui.set({ hint: this.game.controls.moves === 'keys' ? 'Drag the mouse up to serve' : 'Swipe up to serve' });
+          else this.basics();
+        } else if (e.server === 0 && this.hinted < 2 && !this.game.lesson && this.game.saved.seen.serve < 12) {
           this.hinted++;
-          this.game.ui.set({
-            hint:
-              this.game.controls.moves === 'keys'
-                ? 'Run with A and D. Drag the mouse up when the ring closes'
-                : 'Turn the phone to run. Swipe up when the ring closes',
-          });
-        } else if (e.server === 0 && this.hinted < 2 && !this.game.lesson) {
-          this.hinted++;
+          this.game.saved.seen.serve++;
           this.game.ui.set({ hint: 'Your serve. Just swipe up, or hold to throw the ball first' });
         } else if (
           e.server === 1 &&
@@ -138,6 +151,7 @@ export class Commentary {
         n.longest = Math.max(n.longest, e.rally);
         this.game.ui.set({ rally: e.rally, ...(this.game.run && e.side === 1 ? {} : { hint: null }) });
         if (e.side === 1 && e.shot !== 'serve') this.game.coach.explain();
+        if (this.first && e.rally === 2 && this.hinted === 0) this.basics();
         if (e.side !== 0) {
           if (smash || (style && clean)) this.game.buzz(16);
           break;
@@ -201,7 +215,7 @@ export class Commentary {
         if (!this.game.saved.settings.calm && !this.game.lobby.duel) this.game.stop = 0.07;
         break;
       case 'let':
-        this.banner('Let', 'That touched the net. Once more', 'white');
+        this.banner('Let', "It touched the net, so it's played again", 'white');
         break;
       case 'enter':
         if (this.game.run) this.game.enter();
@@ -277,7 +291,8 @@ export class Commentary {
           this.game.still = true;
           this.game.ui.set({ panel: 'second' });
         });
-      } else this.banner(t || `Point for ${this.game.rival.short}`, left === 1 ? 'One ball left' : `${left} balls left`, 'orange');
+      } else
+        this.banner(t || `Point for ${this.game.called(this.game.rival)}`, left === 1 ? 'One ball left' : `${left} balls left`, 'orange');
       return;
     }
     if (this.game.match.phase === 'over') {

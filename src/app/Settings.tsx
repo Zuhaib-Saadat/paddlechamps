@@ -141,7 +141,7 @@ export function SettingsPanel({ game }: P) {
           <b>Backup</b>
           <small>Save your progress as a code</small>
         </Btn>
-        <Row name="Difficulty" note="Timing and speed. In the endless rally, opponents also adjust to you">
+        <Row name="Difficulty" note="Relaxed gives you more time to hit the ball. In the endless rally, opponents also adjust to you">
           <Pick
             value={s.level}
             options={[
@@ -176,7 +176,10 @@ export function SettingsPanel({ game }: P) {
                 onPick={tilt => put({ tilt })}
               />
             </Row>
-            <Row name="Turn the phone to" note={s.style === 'lean' ? 'Straight puts you in the middle' : 'Straight means you stand still'}>
+            <Row
+              name="Turn the phone to"
+              note={s.style === 'lean' ? "Hold it straight and you're in the middle" : 'Hold it straight to stand still'}
+            >
               <Pick
                 value={s.style}
                 options={[
@@ -264,7 +267,7 @@ export function SettingsPanel({ game }: P) {
             onPick={chat => put({ chat })}
           />
         </Row>
-        <Row name="Calm picture" note="No shaking, fewer effects">
+        <Row name="Calm picture" note="The picture doesn't shake and there are fewer effects">
           <Pick
             value={s.calm}
             options={[
@@ -274,7 +277,7 @@ export function SettingsPanel({ game }: P) {
             onPick={calm => put({ calm })}
           />
         </Row>
-        <Row name="Picture" note="Auto keeps the game smooth">
+        <Row name="Picture" note="Auto lowers the quality if the game stutters">
           <Pick
             value={s.picture}
             options={[
@@ -287,7 +290,7 @@ export function SettingsPanel({ game }: P) {
         </Row>
         <Btn kind="wide" onClick={() => game.panel('data')}>
           <b>Your data</b>
-          <small>What is saved where, and how to delete it</small>
+          <small>See what's saved and how to delete it</small>
         </Btn>
         <p className="foot">
           Version {BUILD}.{' '}

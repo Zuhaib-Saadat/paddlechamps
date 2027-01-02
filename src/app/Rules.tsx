@@ -54,8 +54,8 @@ const PAGES: readonly [string, () => ReactNode][] = [
         <p>The fewer points they make, the more stars you get:</p>
         <Rows
           of={[
-            [`They made ${STAR[0]} or fewer`, <Stars n={3} />],
-            [`They made ${STAR[0] + 1} or ${STAR[1]}`, <Stars n={2} />],
+            [`They made ${STAR[0]} at most`, <Stars n={3} />],
+            [`They made ${STAR[1]} at most`, <Stars n={2} />],
             ['Any other win', <Stars n={1} />],
           ]}
         />
@@ -68,8 +68,8 @@ const PAGES: readonly [string, () => ReactNode][] = [
     () => (
       <>
         <p>
-          Win a point and your opponent is out. The next one takes over and the rally goes on. You start with {say(RUN.balls)} balls. Each
-          point you lose costs you one, and every {say(RUN.back)} opponents you beat bring one back.
+          You serve the first ball. Win a point and your opponent is out. The next one takes over and the rally goes on. You start with{' '}
+          {say(RUN.balls)} balls. Each point you lose costs you one, and every {say(RUN.back)} opponents you beat bring one back.
         </p>
         <Rows
           of={[

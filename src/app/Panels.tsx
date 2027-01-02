@@ -19,7 +19,7 @@ export function PausePanel({ game }: P) {
           you've left the match.
         </p>
       )}
-      {game.controls.moves === 'tilt' && <p>Hold the phone as you like. That's your new middle when you continue.</p>}
+      {game.controls.moves === 'tilt' && <p>Hold the phone however you like. That's your new middle once you tap Continue.</p>}
       <div className="stack">
         <Btn kind="main" onClick={() => game.resume()}>
           <b>Continue</b>
@@ -36,7 +36,7 @@ export function PausePanel({ game }: P) {
         )}
         <Btn onClick={() => game.quit()}>
           <b>{friend ? 'Leave the match' : 'Leave'}</b>
-          {friend && lobby ? <small>Back to the lobby</small> : score > 0 && <small>Your score counts</small>}
+          {friend && lobby ? <small>Back to the lobby</small> : score > 0 && <small>Your score still counts</small>}
         </Btn>
       </div>
     </Panel>
@@ -48,7 +48,7 @@ export function LearnPanel({ game }: P) {
     basics = (
       <Btn kind={done ? '' : 'main'} onClick={() => void game.play('lesson')}>
         <b>The basics</b>
-        <small>{done ? `${STEPS.length} short lessons` : 'Start here. Takes three minutes'}</small>
+        <small>{done ? `${STEPS.length} short lessons` : 'Start here, it only takes three minutes'}</small>
       </Btn>
     );
   return (

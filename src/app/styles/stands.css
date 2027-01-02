@@ -67,6 +67,26 @@
   border-radius: 99px;
   background: var(--orange);
 }
+.petname {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+  font-size: calc(3 * var(--d));
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  padding: calc(0.5 * var(--u)) calc(1.2 * var(--u));
+  border-radius: 99px;
+  color: #fff;
+  background: rgb(10 28 77 / 0.7);
+}
+.petname.long {
+  font-size: calc(2.5 * var(--d));
+  padding: calc(0.5 * var(--u)) calc(0.9 * var(--u));
+}
 .house .tagged {
   font-size: calc(4.2 * var(--w));
   padding: calc(0.9 * var(--u)) calc(2.2 * var(--u));

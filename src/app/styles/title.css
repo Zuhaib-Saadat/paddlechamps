@@ -3,31 +3,6 @@ h2 {
   font-size: calc(8 * var(--d));
   line-height: 1.05;
 }
-.rackets {
-  margin-left: auto;
-  display: flex;
-  gap: calc(0.6 * var(--u));
-  align-items: center;
-}
-.rackets button {
-  width: calc(10.5 * var(--u));
-  height: calc(12 * var(--u));
-  padding: calc(1 * var(--u));
-  border: 0;
-  border-radius: calc(2 * var(--u));
-  background: none;
-  opacity: 0.75;
-}
-.rackets button[aria-pressed="true"] {
-  background: rgb(255 255 255 / 0.2);
-  opacity: 1;
-  box-shadow: inset 0 0 0 calc(0.5 * var(--u)) #fff;
-}
-.rackets svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
 .note {
   font-size: calc(3.5 * var(--w));
   opacity: 0.85;
@@ -84,6 +59,20 @@ h2 {
   font-size: calc(3.3 * var(--w));
   color: #4a5578;
   white-space: nowrap;
+}
+.card .no {
+  position: absolute;
+  top: calc(3 * var(--u));
+  left: calc(3 * var(--u));
+  min-width: calc(6.4 * var(--d));
+  border-radius: calc(2 * var(--u));
+  background: rgb(10 28 77 / 0.5);
+  color: #fff;
+  font:
+    700 calc(3.8 * var(--d)) / calc(6.4 * var(--d)) Nunito,
+    system-ui,
+    sans-serif;
+  text-align: center;
 }
 .card .stars {
   margin-top: calc(0.8 * var(--u));

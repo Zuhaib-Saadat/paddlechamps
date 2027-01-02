@@ -92,7 +92,8 @@ export class Run {
     if (this.over) return this.out;
     switch (e.type) {
       case 'hit':
-        this.shot = e.side === 0 ? { kind: e.shot, grade: e.grade } : null;
+        // The run begins with a serve. That is no return yet.
+        this.shot = e.side === 0 && e.shot !== 'serve' ? { kind: e.shot, grade: e.grade } : null;
         break;
       case 'refined':
         if (e.side === 0 && this.shot) this.shot.kind = e.shot;

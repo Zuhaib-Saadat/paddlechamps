@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { TO } from '../core/match.ts';
 import { ARENAS } from '../render/arenas.ts';
 import { points } from './calls.ts';
-import { HERO } from '../render/looks.ts';
-import { RIVALS } from '../roster.ts';
-import { Back, Crown, Gear, Lock, Logo, Racket, Stars, Trophy } from './icons.tsx';
-import { idOf } from '../wardrobe.ts';
+import { RIVALS, inWords } from '../roster.ts';
+import { Back, Crown, Gear, Lock, Logo, Stars, Trophy } from './icons.tsx';
 import { useUi } from './store.ts';
 import { Badge } from './Progress.tsx';
 import { Btn, Face, type P, Pick } from './parts.tsx';
@@ -19,7 +18,7 @@ export function Title({ game }: P) {
     <div className="screen title">
       <div className="side">
         <Logo />
-        <p className="tagline">Turn the phone to run. Swipe to hit.</p>
+        <p className="tagline">Turn your phone to run, swipe to hit</p>
         <nav>
           <Btn kind="main hero" onClick={() => void game.play('rally')}>
             <b>Endless rally</b>
@@ -44,7 +43,7 @@ export function Title({ game }: P) {
           <div className="row">
             <Btn onClick={() => game.tour()}>
               <b>The tour</b>
-              <small>{sum === 24 ? 'All 24 stars' : `Next: ${next.short}`}</small>
+              <small>{sum === 24 ? 'All 24 stars' : `Next up: ${next.short}`}</small>
             </Btn>
             <Btn onClick={() => game.panel('learn')}>
               <b>Learn to play</b>
@@ -87,8 +86,6 @@ export function Tour({ game }: P) {
   useEffect(() => {
     row.current?.querySelector(`[data-id="${next.id}"]`)?.scrollIntoView({ inline: 'center', block: 'center' });
   }, [next]);
-  const won = RIVALS.filter(r => game.saved.stars[r.id]),
-    now = idOf(game.outfit, 'racket');
   return (
     <div className="screen tour">
       <header>
@@ -96,23 +93,6 @@ export function Tour({ game }: P) {
           <Back />
         </Btn>
         <h2>The tour</h2>
-        <div className="rackets" role="group" aria-label="Your racket">
-          {[null, ...won].map(r => (
-            <button
-              type="button"
-              key={r?.id ?? 'hero'}
-              aria-label={r ? `${r.short}'s racket` : 'Your own racket'}
-              aria-pressed={now === (r?.id ?? 'hero')}
-              onClick={() => {
-                game.sound.click('soft');
-                game.fitting.wear('racket', r?.id ?? 'hero');
-              }}
-            >
-              <Racket {...(r ?? { look: HERO }).look.racket} />
-            </button>
-          ))}
-          {won.length === 0 && <span className="note">Beat an opponent to win their racket</span>}
-        </div>
       </header>
       <div className="cards" ref={row} data-scroll>
         {RIVALS.map((r, i) => {
@@ -135,13 +115,14 @@ export function Tour({ game }: P) {
               }}
             >
               <Face game={game} who={r} known={open} />
+              <i className="no">{i + 1}</i>
               {!open && (
                 <i className="lock">
                   <Lock />
                 </i>
               )}
-              <strong>{open ? r.short : '???'}</strong>
-              <small>{open ? ARENAS[r.arena] : `Beat ${RIVALS[i - 1]!.short} first`}</small>
+              <strong>{game.called(r)}</strong>
+              <small>{open ? ARENAS[r.arena] : `Beat ${inWords(RIVALS[i - 1]!.id, game.saved.stars)} first`}</small>
               {open && <Stars n={n} />}
             </button>
           );
@@ -183,7 +164,7 @@ export function Versus({ game }: P) {
             <Back />
           </Btn>
           <Btn kind="main" onClick={() => void game.play('match')}>
-            <b>Play to 7</b>
+            <b>Play to {TO}</b>
           </Btn>
         </div>
       </div>

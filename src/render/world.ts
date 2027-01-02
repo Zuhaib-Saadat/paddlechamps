@@ -281,6 +281,12 @@ export class World {
       f = facing(side);
     return p && this.stage.screen(p.x * f, p.high * 0.6 + (p.flies ? 0.6 : 0), p.z * f);
   }
+  /** Where the floor in front of the pet is on the screen: that is where its name stands. */
+  petFoot(side: Side) {
+    const p = this.pets[side],
+      f = facing(side);
+    return p && this.stage.screen(p.x * f, 0, p.z * f + 0.3);
+  }
   petPicture(id: PetId): string {
     const key = 'pet ' + id;
     let u = this.made.get(key);

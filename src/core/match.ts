@@ -185,12 +185,12 @@ export interface MatchOptions {
   help?: [Partial<Help>, Partial<Help>];
   hands?: [1 | -1, 1 | -1];
   endless?: boolean;
-  /** For lessons: always the same side serves. */
+  /** Always the same side serves. With `first` the other one may have the very first ball. */
   server?: Side;
 }
 
 /** So many points win a match, with two more than the other one. */
-export const TO = 7;
+export const TO = 5;
 export class Match {
   t = 0;
   phase: Phase = 'serve';
@@ -213,7 +213,7 @@ export class Match {
   readonly to: number;
   readonly endless: boolean;
   readonly relay: boolean;
-  /** Set for lessons: this side always serves. */
+  /** For lessons and the endless rally: this side always serves. */
   onlyServer: Side | null;
   /** Online: this side is played on another phone, or both are when somebody only watches. Its hits, and the fate of every ball that flies to it, are decided there. */
   remote: Side | 'both' | null = null;
@@ -244,7 +244,7 @@ export class Match {
 
   constructor(o: MatchOptions = {}) {
     this.onlyServer = o.server ?? null;
-    this.server = o.server ?? o.first ?? 0;
+    this.server = o.first ?? o.server ?? 0;
     this.to = o.to ?? TO;
     this.relay = !!o.relay;
     this.endless = !!o.endless || this.relay;
@@ -1126,12 +1126,13 @@ export class Match {
     this.serving = false;
     if (++this.bounced === 2) this.point(h, this.wonBy());
   }
-  private replay = false;
+  /** The point is played again: after a serve that touched the net, or because something else came in between. */
+  private replay: 'let' | 'again' | null = null;
   private let() {
     this.emit({ type: 'let' });
     this.phase = 'point';
     this.pointT = this.t - this.rest + 1.1;
-    this.replay = true;
+    this.replay = 'let';
     this.path = null;
     this.incoming = [null, null];
   }
@@ -1269,7 +1270,7 @@ export class Match {
     if (this.phase === 'over') return;
     this.phase = 'point';
     this.pointT = this.t - this.rest;
-    this.replay = true;
+    this.replay = 'again';
     this.path = null;
     this.incoming = [null, null];
   }
@@ -1323,9 +1324,9 @@ export class Match {
     // Two serves each, then the other one; one each once it is close at the end.
     const sum = this.score[0] + this.score[1],
       tight = !this.endless && Math.min(this.score[0], this.score[1]) >= this.to - 1;
-    if (this.onlyServer !== null) this.server = this.onlyServer;
+    if (this.onlyServer !== null && this.replay !== 'let') this.server = this.onlyServer;
     else if (!this.replay && (tight || sum % 2 === 0)) this.server = other(this.server);
-    this.replay = false;
+    this.replay = null;
     this.phase = 'serve';
     this.used = [FRESH, FRESH];
     this.hitter = null;

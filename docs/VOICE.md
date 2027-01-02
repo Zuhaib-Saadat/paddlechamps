@@ -31,7 +31,7 @@ For everything players read. The lines that are in the game now are in `src/rost
 | what they bring | style points | style |
 | the spin shot | around the world | turnaround, a shot around the world |
 | one go in the endless rally | run | game, rally |
-| against one opponent, to 7 | match | game |
+| against one opponent, to 5 | match | game |
 | a life in the endless rally | ball ("2 balls left") | life |
 | returns without losing the ball | in a row | streak (still in "Longest streak") |
 | clothes page | locker | wardrobe, shop |

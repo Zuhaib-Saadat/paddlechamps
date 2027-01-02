@@ -6,7 +6,7 @@ import { EMOTES, PAGES } from '../emotes.ts';
 import { Ball, Crown, Level, Move, Pause, Smile, Thumb } from './icons.tsx';
 import { Plate, PlateArt, fit } from './plates.tsx';
 import { useUi, type RunView, type Ui } from './store.ts';
-import { Quips, Speech, Waiting } from './Stands.tsx';
+import { PetName, Quips, Speech, Waiting } from './Stands.tsx';
 import { Btn, Face, Flip, type P, Pic, Rank } from './parts.tsx';
 
 /** The endless rally: score and record in the middle, balls on the left, multiplier and streak on the right. Everything above the table. */
@@ -143,6 +143,7 @@ export function Hud({ game }: P) {
           {banner.sub && <small>{banner.sub}</small>}
         </div>
       )}
+      <PetName game={game} name={game.fitting.petName} side={0} />
       {u.bubble && <Speech key={u.bubble.id} game={game} b={u.bubble} />}
       <Quips game={game} />
       {u.tray && !u.panel ? (
@@ -168,7 +169,7 @@ function Dock({ game, words, trick, serve }: P & { words: readonly number[]; tri
     };
   return (
     <div className={`dock ${game.saved.settings.hand}`} role="group" aria-label="Say something">
-      {trick && <p>{serve ? 'Swipe up to serve, sideways to dance' : 'Swipe up for a trick, sideways to dance'}</p>}
+      {trick && <p>{serve ? 'Swipe up to serve or sideways to dance' : 'Swipe up for a trick or sideways to dance'}</p>}
       <div className="phrases">
         {words.map(n => (
           <button type="button" key={n} data-through={n} className="word" onClick={press(() => game.chatter.emote(n))}>
@@ -325,10 +326,10 @@ export function Grip({ game }: P) {
         <b>Get ready</b>
         <p>
           {moves === 'tilt'
-            ? 'Hold the phone straight, tipped back as you like'
+            ? 'Hold the phone straight, the way you want to play'
             : moves === 'stick'
-              ? 'Left thumb moves, right thumb hits'
-              : 'Run with A and D, drag the mouse to hit'}
+              ? 'Move with your left thumb and hit with your right'
+              : 'Run with A and D and drag the mouse to hit'}
         </p>
       </div>
     </>

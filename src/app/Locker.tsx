@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { points } from './calls.ts';
 import type { Tending } from '../care.ts';
+import { SECRET } from '../roster.ts';
 import { PARTS, idOf, lock, nameOf, write, type Part } from '../wardrobe.ts';
 import { Edit } from './fields.tsx';
 import { Back, Ball } from './icons.tsx';
@@ -285,12 +286,12 @@ function Till({
   idle: ReactNode;
 }) {
   const l = tried && lock(tried.part, tried.id, game.fitting.mine),
-    name = tried ? nameOf(tried.part, tried.id) : '',
+    name = tried ? nameOf(tried.part, tried.id, game.saved.stars) : '',
     { coins, style } = game.saved.me,
     buy = (by: 'coins' | 'style') => {
       if (game.fitting.buy(tried!.part, tried!.id, by)) done();
     };
-  let is: ReactNode = idle ?? <p>Tap something to put it on. Swipe your player to see the back</p>;
+  let is: ReactNode = idle ?? <p>Tap something to try it on, and swipe your player to see the back</p>;
   if (l && 'style' in l) {
     const short = (l.coins === null || coins < l.coins) && style < l.style; // neither the one nor the other
     is = (
@@ -350,7 +351,7 @@ function Till({
   else if (l)
     is = (
       <p>
-        <b>{l.beat}'s racket</b> Beat {l.beat} on the tour and it's yours
+        <b>{name === SECRET ? 'A secret racket' : `${name}'s racket`}</b> Beat {l.beat} on the tour and it's yours
       </p>
     );
   return <div className="till">{is}</div>;

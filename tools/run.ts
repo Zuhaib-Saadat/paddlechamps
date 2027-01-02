@@ -42,7 +42,7 @@ export function trip(
     road = new Road(seed),
     run = new Run(goal),
     boss = new Director(past, goal, seed, rules),
-    m = new Match({ relay: true, server: 1, help: [{ feet: FEET.some, ease: h.ease, style: !!who.style }, {}] }),
+    m = new Match({ relay: true, first: 0, server: 1, help: [{ feet: FEET.some, ease: h.ease, style: !!who.style }, {}] }),
     me = new Human(m, 0, who, seed + 2);
   const style = (n: number): Player => suited(boss.style(road.stop(n), run), level);
   const meet = (n: number) => {

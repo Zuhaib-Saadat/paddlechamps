@@ -68,7 +68,7 @@ export interface Saved {
   played: number;
   learned: boolean;
   /** How often a tip has been shown, so that it stops one day. */
-  seen: { high: number; short: number; zone: number; trick: number; turn: number; snake: number };
+  seen: { high: number; short: number; zone: number; trick: number; turn: number; snake: number; serve: number };
   lag: number;
   racket: string;
   /** The stickers next to the button of the tray. */
@@ -98,7 +98,7 @@ const fresh = (): Saved => ({
   best: 0,
   runs: {},
   played: 0,
-  seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0 },
+  seen: { high: 0, short: 0, zone: 0, trick: 0, turn: 0, snake: 0, serve: 0 },
   learned: false,
   lag: 0.055,
   racket: 'hero',
@@ -197,6 +197,7 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
         trick: num(seen.trick, 0, 0, 99),
         turn: num(seen.turn, 0, 0, 99),
         snake: num(seen.snake, 0, 0, 99),
+        serve: num(seen.serve, 0, 0, 99),
       },
       learned,
       lag: num(o.lag, base.lag, -0.04, 0.14),

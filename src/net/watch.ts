@@ -2,8 +2,8 @@
 // it again. Nothing is ever sent back, so the two who play cannot be slowed down by anybody who watches.
 import { other, type Side } from '../core/constants.ts';
 import { clamp } from '../core/math.ts';
-import { Match } from '../core/match.ts';
-import { TO, isOver, serverAt } from './duel.ts';
+import { Match, TO } from '../core/match.ts';
+import { isOver, serverAt } from './duel.ts';
 import { isTalk, read, type Tally } from './online.ts';
 
 const middle = (l: number[]) => (l.length ? [...l].sort((a, b) => a - b)[l.length >> 1]! : 0.1);

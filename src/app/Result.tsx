@@ -69,7 +69,7 @@ function RunCard({ game, r, who, haul, titles }: { game: Game; r: RunResult; who
             <Face game={game} who={who} known />
             <blockquote>
               <b>
-                {who.short}, {r.place}
+                {game.called(who)}, {r.place}
               </b>
               {who.won}
             </blockquote>

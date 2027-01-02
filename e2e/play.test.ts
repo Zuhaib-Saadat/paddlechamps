@@ -34,7 +34,7 @@ test('a run that is left from the pause counts, and one without a single return 
   const p = await open({ clock: true, saved: { ...KNOWN, runs: {} } });
   await begin(p, 'rally');
   await p.do('g.pause()');
-  assert.doesNotMatch(await p.read(), /Your score counts/);
+  assert.doesNotMatch(await p.read(), /Your score still counts/);
   await p.do('g.quit()');
   assert.equal((await saved(p)).runs.normal, undefined);
   await begin(p, 'rally');
@@ -42,7 +42,7 @@ test('a run that is left from the pause counts, and one without a single return 
   await p.do('g.pause()');
   const score = await p.do<number>('return g.run.score');
   await sleep(200);
-  await p.tap(/Your score counts/);
+  await p.tap(/Your score still counts/);
   await sleep(300);
   const s = await saved(p);
   assert.equal(s.runs.normal?.score, score);

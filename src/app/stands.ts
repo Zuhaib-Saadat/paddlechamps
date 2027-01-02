@@ -301,7 +301,20 @@ export class Stands {
       this.pins.delete(el);
     };
   }
+  /** The name of a pet stands at its feet and goes wherever the pet goes, out of the picture too. */
+  tag(el: HTMLElement, side: Side) {
+    this.tags.set(el, side);
+    this.follow();
+    return () => {
+      this.tags.delete(el);
+    };
+  }
+  private tags = new Map<HTMLElement, Side>();
   follow() {
+    for (const [el, side] of this.tags) {
+      const p = this.game.world.petFoot(side);
+      el.style.transform = p ? `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translateX(-50%)` : 'translateX(-200vmax)';
+    }
     const { width } = this.game.controls;
     for (const [el, who] of this.pins) {
       const p = this.game.world.over(who),

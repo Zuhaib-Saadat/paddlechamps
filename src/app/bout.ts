@@ -1,11 +1,11 @@
 // A match against a friend. Nothing may stop it on one phone only: whatever halts it goes through the duel, so that both stop.
 import { writing } from './keyboard.ts';
 import type { Side } from '../core/constants.ts';
-import { Match } from '../core/match.ts';
+import { Match, TO } from '../core/match.ts';
 import type { Wait } from './store.ts';
 import { stayAwake } from '../input/controls.ts';
 import { PLACES } from '../render/places.ts';
-import { TO, type Why } from '../net/duel.ts';
+import type { Why } from '../net/duel.ts';
 import type { RoomView } from '../net/meeting.ts';
 import { idOf, later, look, petOf, read } from '../wardrobe.ts';
 import type { Game } from '../game.ts';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rng } from '../src/core/math.ts';
 import { FRIEND, HERO } from '../src/render/looks.ts';
-import { RIVALS, starsFor } from '../src/roster.ts';
+import { RIVALS, inWords, isKnown, starsFor } from '../src/roster.ts';
 import {
   ITEMS,
   ORDER,
@@ -197,6 +197,29 @@ test('what can be worn: free things, what was bought, what the level brings and 
   assert.ok(PARTS.plate.length <= 36);
   assert.equal(look(put(PLAIN, 'plate', 'dragonlord')), look(PLAIN), 'a title changes nobody');
 });
+test('an opponent nobody has met yet stays a secret, in the locker too', () => {
+  const names = RIVALS.flatMap(r => [r.short, r.name]);
+  // Somebody who has just begun, and somebody who is half way through.
+  for (const [stars, met] of [
+    [{}, 1],
+    [{ gramps: 1, polly: 3, chip: 2 }, 4],
+    [{ gramps: 1, polly: 3, chip: 2, dizzy: 1, brick: 1, skye: 1, smashley: 1 }, 8],
+  ] as const)
+    RIVALS.forEach((r, i) => {
+      const open = i < met,
+        l = lock('racket', r.id, { level: 1, own: [], stars, life: {} });
+      assert.equal(isKnown(r.id, stars), open);
+      assert.equal(nameOf('racket', r.id, stars), open ? r.short : '???');
+      assert.equal(inWords(r.id, stars), open ? r.short : `opponent ${i + 1}`);
+      assert.deepEqual(l, r.id in stars ? null : { beat: open ? r.short : `opponent ${i + 1}` });
+    });
+  assert.equal(nameOf('racket', 'grand'), '???', 'whoever forgets to say who has been met gives nothing away');
+  // Whoever has won against somebody out of turn, in a save from long ago, knows them.
+  assert.ok(isKnown('skye', { skye: 1 }));
+  for (const i of ITEMS) for (const n of names) assert.ok(!`${i.name} ${i.after?.text}`.includes(n), `${i.id} gives away ${n}`);
+  // In the endless rally everybody hears these two, whoever they know.
+  for (const r of RIVALS) for (const n of names) assert.ok(!`${r.won} ${r.trick}`.includes(n), `${r.short} talks about ${n}`);
+});
 test('the default look takes everything off, but not who somebody is', () => {
   for (const body of ['boy', 'girl']) {
     let o = put(put(PLAIN, 'body', body), 'hair', 'mohawk');
@@ -219,6 +242,6 @@ test('the default look takes everything off, but not who somebody is', () => {
     assert.deepEqual(read(write(o)).outfit, o, 'and back again');
   }
 });
-test('stars: three for at most two points against, two for at most four', () => {
-  assert.deepEqual([0, 2, 3, 4, 5, 12].map(starsFor), [3, 3, 2, 2, 1, 1]);
+test('stars: three for at most one point against, two for at most three', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 12].map(starsFor), [3, 3, 2, 2, 1, 1]);
 });

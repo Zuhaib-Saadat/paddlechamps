@@ -15,7 +15,7 @@ import {
 } from './render/looks.ts';
 import type { Life } from './profile.ts';
 import type { PetId } from './render/pets.ts';
-import { RIVALS } from './roster.ts';
+import { RIVALS, SECRET, inWords, isKnown } from './roster.ts';
 
 const COLORS = [
   '#ffffff',
@@ -367,8 +367,8 @@ export const ITEMS: readonly Item[] = [
   title('hall', 'Hall of Fame', { level: 75 }),
   title('showstopper', 'Show Stopper', { after: after('five', 1, 'Land a style shot against a smash, with perfect timing') }),
   title('century', 'Centurion', { after: after('row', 100, 'Return 100 balls in a row') }),
-  title('cleansweep', 'Clean Sweep', { after: after('sweep', 1, 'Win a match 7 to 0') }),
-  title('giantslayer', 'Giant Slayer', { after: after('stars', 3, 'Win three stars against the Grand Champ') }),
+  title('cleansweep', 'Clean Sweep', { after: after('sweep', 1, 'Win a match without losing a point') }),
+  title('giantslayer', 'Giant Slayer', { after: after('stars', 3, 'Win three stars against the last opponent on the tour') }),
   title('bestfriends', 'Best Friends', { after: after('care', 1, 'Pet or feed your pet five times a day, on five days of one week') }),
 ];
 const items = new Map(ITEMS.map(i => [`${i.part}/${i.id}`, i]));
@@ -434,10 +434,13 @@ const FREE: Partial<Record<Part, Record<string, string>>> = {
     'fierce+': 'Fierce, long',
   },
 };
-export const nameOf = (part: Part, id: string) =>
-  itemOf(part, id)?.name ?? FREE[part]?.[id] ?? RIVALS.find(r => part === 'racket' && r.id === id)?.short ?? id;
+/** An opponent's racket has their name, and that is a secret until they can be played: `stars` says who can. */
+export const nameOf = (part: Part, id: string, stars: Readonly<Record<string, number>> = {}) => {
+  const r = part === 'racket' && RIVALS.find(x => x.id === id);
+  return r ? (isKnown(id, stars) ? r.short : SECRET) : (itemOf(part, id)?.name ?? FREE[part]?.[id] ?? id);
+};
 
-/** Why something cannot be worn yet: it has to be bought, needs a level, something has to be done first, or its owner has to be beaten on the tour. null: it can. */
+/** Why something cannot be worn yet: it has to be bought, needs a level, something has to be done first, or its owner has to be beaten on the tour (`beat` is how to call them). null: it can. */
 export type Lock =
   | { coins: number | null; style: number }
   | { level: number }
@@ -459,7 +462,7 @@ export function lock(
   if (i?.style) return me.own.includes(id) ? null : { coins: i.coins ?? null, style: i.style };
   if (i?.level) return me.level >= i.level ? null : { level: i.level };
   const r = part === 'racket' && RIVALS.find(x => x.id === id);
-  return r && !me.stars[id] ? { beat: r.short } : null;
+  return r && !me.stars[id] ? { beat: inWords(id, me.stars) } : null;
 }
 
 /** Choosing a boy or a girl changes the body, and the hair if it is still the usual one. Skirts and lashes are for whoever picks them. */

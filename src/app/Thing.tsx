@@ -71,7 +71,7 @@ export function Thing({
               part === 'pet' && id === 'none' && <Paw />
             )}
           </span>
-          <b>{nameOf(part, id).replace(/ (racket|Ponger|wreath)$/, '')}</b>
+          <b>{nameOf(part, id, game.saved.stars).replace(/ (racket|Ponger|wreath)$/, '')}</b>
         </>
       )}
       {l ? (

@@ -4,7 +4,7 @@
 //   npm run balance -- normal 200 chip,brick    only some opponents
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { Brain } from '../src/core/brain.ts';
-import { Match, type GameEvent } from '../src/core/match.ts';
+import { Match, TO, type GameEvent } from '../src/core/match.ts';
 import { FEET, HELP, suited, type Level } from '../src/core/help.ts';
 import { RIVALS } from '../src/roster.ts';
 import { Human, PEOPLE } from './human.ts';
@@ -86,8 +86,8 @@ export function duel(personIndex: number, rivalId: string, level: Level, points:
   d.secs = m.t / d.points;
   return d;
 }
-/** Chance to win a match from the chance to win one point: first to 7, but two points ahead. */
-export function matchChance(p: number, to = 7) {
+/** Chance to win a match from the chance to win one point: first to 5, but two points ahead. */
+export function matchChance(p: number, to = TO) {
   const q = 1 - p;
   let sum = 0,
     ways = 1; // ways: how many orders lead to `to` points against k
@@ -96,7 +96,7 @@ export function matchChance(p: number, to = 7) {
     ways = (ways * (to + k)) / (k + 1);
   }
   let even = 1;
-  for (let k = 1; k < to; k++) even = (even * (to - 1 + k)) / k; // the ways to 6 : 6
+  for (let k = 1; k < to; k++) even = (even * (to - 1 + k)) / k; // the ways to 4 : 4
   return sum + (even * (p * q) ** (to - 1) * p * p) / (p * p + q * q);
 }
 

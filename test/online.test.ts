@@ -5,9 +5,9 @@ import { Brain, type Player } from '../src/core/brain.ts';
 import { LEAD, STEP, type Side } from '../src/core/constants.ts';
 import { FEET } from '../src/core/help.ts';
 import { Rng } from '../src/core/math.ts';
-import { Match } from '../src/core/match.ts';
+import { Match, TO } from '../src/core/match.ts';
 import { flourish, isStyle, type Style } from '../src/core/shots.ts';
-import { Duel, TO, isOver, serverAt, type Busy } from '../src/net/duel.ts';
+import { Duel, isOver, serverAt, type Busy } from '../src/net/duel.ts';
 import { loop, type Link } from '../src/net/link.ts';
 import { VERSION, read } from '../src/net/online.ts';
 import { Wire, type Fast, type FastHost } from '../src/net/wire.ts';
@@ -356,7 +356,7 @@ test('the direct way may open late, close in the middle of a rally or break toge
 
 test('a serve never comes without warning, however much the line stutters', () => {
   let n = 0;
-  for (let seed = 1; seed <= 6; seed++) {
+  for (let seed = 1; seed <= 8; seed++) {
     const o = play({ delay: 0.2, jitter: 0.03, loss: 0.08, seed: seed * 23 }),
       least = Math.min(...o.a.sent, ...o.b.sent);
     for (const s of [...o.a.seen, ...o.b.seen]) {

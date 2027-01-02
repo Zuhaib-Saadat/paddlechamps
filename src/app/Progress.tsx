@@ -120,7 +120,9 @@ export function Goals({ game }: P) {
       </div>
       <h4>
         {all ? 'All done for today!' : 'Goals for today'}
-        <small>{all || !swaps ? 'New ones tomorrow' : swaps > 1 ? `You can swap ${swaps}` : 'You can swap one'}</small>
+        <small>
+          {all || !swaps ? "You'll get new ones tomorrow" : swaps > 1 ? `You can swap ${swaps} of them` : 'You can swap one of them'}
+        </small>
       </h4>
       {!all && (
         <p className="bonus">

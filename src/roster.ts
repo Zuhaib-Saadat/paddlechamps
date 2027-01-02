@@ -35,7 +35,7 @@ const taste = (o: Partial<Style['taste']>): Style['taste'] => ({
 });
 
 /** Three stars for an opponent who made at most so many points, two stars for at most so many, one for every other win. */
-export const STAR = [2, 4] as const;
+export const STAR = [1, 3] as const;
 export const starsFor = (theirs: number) => (theirs <= STAR[0] ? 3 : theirs <= STAR[1] ? 2 : 1);
 export const RIVALS: Rival[] = [
   {
@@ -339,4 +339,16 @@ export const RIVALS: Rival[] = [
     },
   },
 ];
+
+/** Opponents are a secret until they can be played on the tour. Nothing may give away their names before that. */
+export const isKnown = (id: string, stars: Readonly<Record<string, number>>): boolean => {
+  const i = RIVALS.findIndex(r => r.id === id);
+  return i <= 0 || !!stars[id] || !!stars[RIVALS[i - 1]!.id];
+};
+/** What to call them in a sentence about the tour: "Polly", or "opponent 5". */
+export const inWords = (id: string, stars: Readonly<Record<string, number>>): string => {
+  const i = RIVALS.findIndex(r => r.id === id);
+  return isKnown(id, stars) ? RIVALS[i]!.short : `opponent ${i + 1}`;
+};
+export const SECRET = '???';
 export const rival = (id: string) => RIVALS.find(r => r.id === id) ?? RIVALS[0]!;
