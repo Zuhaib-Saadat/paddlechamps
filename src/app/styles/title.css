@@ -69,7 +69,7 @@ h2 {
 }
 .card.next {
   box-shadow:
-    0 0 0 calc(1.1 * var(--u)) var(--orange),
+    0 0 0 calc(1.1 * var(--u)) var(--ball),
     0 calc(2.2 * var(--u)) 0 rgb(4 12 44 / 0.4);
 }
 .card strong {

@@ -1,5 +1,6 @@
 // What is saved about the player, where, and how to get rid of it. Every sentence here has to be true: see docs/ONLINE.md for what the meeting place keeps.
 import { useState } from 'react';
+import { MONTHS, ONLINE_FROM } from './age.ts';
 import { useUi } from './store.ts';
 import { Btn, type P, Panel } from './parts.tsx';
 
@@ -8,7 +9,7 @@ type Step = 'read' | 'online' | 'all' | 'busy' | 'gone' | 'failed';
 export function DataPanel({ game }: P) {
   const [step, go] = useState<Step>('read'),
     up = useUi(game.ui, u => u.pals.up),
-    pals = game.saved.pals,
+    { pals, born } = game.saved,
     stop = () => {
       game.sound.click('no');
       go('read');
@@ -59,6 +60,12 @@ export function DataPanel({ game }: P) {
     <Panel title="Your data" onClose={() => game.closePanel()}>
       <div className="sets data" data-scroll>
         <p>Your progress is saved on this phone. Nobody tracks what you do here.</p>
+        {born && (
+          <p>
+            You said you were born in {MONTHS[born.m - 1]} {born.y}. That's only saved on this phone. Online play is for players aged{' '}
+            {ONLINE_FROM} and over.
+          </p>
+        )}
         {game.online && (
           <>
             <p>

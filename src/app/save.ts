@@ -1,6 +1,7 @@
 // What the phone remembers: settings, progress on the tour, and how late this player's swipes arrive.
 import { EMOTES, PINS } from '../emotes.ts';
 import { flat, headStart, newMe, readMe, type Me } from '../profile.ts';
+import { readBorn, type Born } from './age.ts';
 import { newCare, readCare, type Care } from '../care.ts';
 import { PARTS, PLAIN, put, read, write } from '../wardrobe.ts';
 export interface Settings {
@@ -85,6 +86,8 @@ export interface Saved {
   /** The secret number of this player's desk at the meeting place, and whether there is one: only for those who have friends. */
   desk: string;
   pals: boolean;
+  /** What was answered to "When were you born?", or null before that. Only on this phone. */
+  born: Born | null;
 }
 /** The longest name for a pet. */
 export const PET_NAME = 12;
@@ -107,6 +110,7 @@ const fresh = (): Saved => ({
   petNames: {},
   desk: '',
   pals: false,
+  born: null,
 });
 
 /** The level and the locker once more. A tab with a game from before there was a locker may still be open somewhere, and it drops what it does not know. */
@@ -211,6 +215,7 @@ export function parse(raw: string | null, spare: string | null = null): Saved {
       petNames: names(o.petNames),
       desk: typeof o.desk === 'string' && /^[a-f0-9]{32}$/.test(o.desk) ? o.desk : '',
       pals: o.pals === true && typeof o.desk === 'string' && /^[a-f0-9]{32}$/.test(o.desk),
+      born: readBorn(o.born),
     };
   } catch {
     return base;

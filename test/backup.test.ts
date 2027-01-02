@@ -87,3 +87,19 @@ test('whatever somebody writes into a code goes through the same checks as a sav
   assert.equal(l.saved.stars['gramps'], 3);
   assert.equal(l.saved.outfit, write(PLAIN));
 });
+test('when somebody was born is not in the code, and a code does not change it', () => {
+  const s = rich();
+  s.born = { y: 1990, m: 2 };
+  s.desk = 'a'.repeat(32);
+  s.pals = true;
+  const code = backup.pack(s);
+  assert.equal(backup.look(code)!.saved.born, null);
+  const grown = { ...load(), born: { y: 1985, m: 7 } };
+  assert.ok(backup.restore(code, grown));
+  assert.deepEqual(grown.born, { y: 1985, m: 7 });
+  assert.equal(grown.pals, true);
+  const child = { ...load(), born: { y: new Date().getFullYear() - 8, m: 7 }, desk: '', pals: false };
+  assert.ok(backup.restore(code, child));
+  assert.equal(child.me.xp, 5000);
+  assert.deepEqual([child.pals, child.desk], [false, ''], 'no friends for somebody who is too young');
+});

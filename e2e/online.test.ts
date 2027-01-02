@@ -123,6 +123,22 @@ test('friends find each other, and whoever deletes their online data is gone fro
   await b.until('return !g.saved.pals');
   for (const p of [a, b]) await p.close();
 });
+test('friends from before the age was asked are gone once somebody turns out to be too young', async () => {
+  const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone],
+    other = 'g.club.room.people.find(p => p.id !== g.club.now.you).id';
+  await a.do(`g.company.befriend(${other})`);
+  await sleep(400);
+  await b.do(`g.company.befriend(${other})`);
+  for (const p of [a, b]) await p.until('return g.pals.now.list?.length === 1');
+  await a.do('g.title(); g.saved.born = null; g.save()');
+  await a.page.reload();
+  await a.page.waitForFunction("window.game?.ui.get().screen === 'age'");
+  await a.do('g.company.told({ y: new Date().getFullYear() - 9, m: 1 })');
+  await a.until('return !g.saved.pals && !g.saved.desk');
+  await b.do('g.pals.look()');
+  await b.until('return !g.saved.pals');
+  for (const p of [a, b]) await p.close();
+});
 test('whoever leaves the match is back in the lobby, and both can carry on with the same score', async () => {
   const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone];
   await start(a, b);

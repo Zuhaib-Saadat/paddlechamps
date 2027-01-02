@@ -1,4 +1,5 @@
 // Progress as a code to copy: it takes everything to another phone, or brings it back when the browser has forgotten it.
+import { mayMeet } from './age.ts';
 import { standing } from '../profile.ts';
 import { parse, store, whole, type Saved } from './save.ts';
 
@@ -19,9 +20,9 @@ const open64 = (s: string) =>
     Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)),
   );
 
-/** Everything but how late the swipes of this one phone arrive. */
+/** Everything but how late the swipes of this one phone arrive, and when the player was born: a code goes through other hands. */
 export function pack(s: Saved): string {
-  const { lag: _, ...o } = whole(s),
+  const { lag: _, born: __, ...o } = whole(s),
     body = pack64(JSON.stringify(o));
   return `${HEAD}${body}.${check(body)}`;
 }
@@ -47,7 +48,8 @@ export function look(text: string): { saved: Saved; level: number; coins: number
 export function restore(text: string, into: Saved): boolean {
   const l = look(text);
   if (!l) return false;
-  Object.assign(into, l.saved, { lag: into.lag });
+  // Whoever is too young for playing online does not take over friends either.
+  Object.assign(into, l.saved, { lag: into.lag, born: into.born }, mayMeet(into.born) ? {} : { desk: '', pals: false });
   store(into);
   return true;
 }

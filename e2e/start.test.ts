@@ -51,6 +51,56 @@ test('a phone that saves nothing says so, and the game goes on', async () => {
   assert.equal(await q.at(), 'title');
   await q.close();
 });
+test('the first start asks when somebody was born, once, and gives no hint', async () => {
+  const p = await open({ asked: true });
+  assert.equal(await p.at(), 'age');
+  const text = await p.read();
+  assert.match(text, /When were you born/);
+  assert.doesNotMatch(text, /\b(13|online|friend|old enough|parent)/i, 'nothing says what the answer is good for');
+  const done = p.page.locator('.btn.main'),
+    turn = (i: number, rows: number) =>
+      p.page
+        .locator('.dial')
+        .nth(i)
+        .evaluate((d, n) => d.scrollTo({ top: (n * d.scrollHeight) / d.childElementCount }), rows);
+  assert.ok(await done.isDisabled(), 'nothing is filled in');
+  await turn(0, 5);
+  await sleep(300);
+  assert.ok(await done.isDisabled(), 'the year is still missing');
+  await turn(1, 31);
+  await p.until("return !document.querySelector('.btn.main').disabled");
+  await turn(1, 0);
+  await p.until("return document.querySelector('.btn.main').disabled");
+  await p.page.locator('.dial').nth(1).focus();
+  await p.page.keyboard.press('ArrowDown');
+  await p.until("return !document.querySelector('.btn.main').disabled");
+  await turn(1, 31);
+  await p.until("return document.querySelectorAll('.dial .on')[1].innerText !== String(new Date().getFullYear())");
+  await sleep(300);
+  await p.tap(/^Done/);
+  await p.until("return u.screen === 'title'");
+  assert.deepEqual(await p.do('return g.saved.born'), { y: new Date().getFullYear() - 30, m: 5 });
+  await p.reads(/Play online/);
+  await p.page.reload();
+  await p.page.waitForFunction("window.game?.ui.get().screen === 'title'");
+  await p.close();
+});
+test('somebody who is too young plays everything but online, and a link says why', async () => {
+  const p = await open({ asked: true, saved: { ...KNOWN, born: undefined }, query: '?with=ABCDEF' });
+  assert.equal(await p.at(), 'age', 'somebody who has played before is asked as well');
+  await p.do('g.company.told({ y: new Date().getFullYear() - 9, m: 1 })');
+  await p.reads(/Online play is for players aged 13 and over/);
+  assert.equal(await p.page.evaluate('location.search'), '');
+  await p.tap(/^OK/);
+  await p.until('return !u.panel');
+  assert.doesNotMatch(await p.read(), /Play online/);
+  await p.do('g.lobby.toOnline(); g.lobby.enterLobby()');
+  assert.equal(await p.at(), 'title');
+  assert.equal(await p.do('return g.club'), null);
+  await p.do("g.begin('rally')");
+  await p.until("return u.screen === 'play'");
+  await p.close();
+});
 test('without 3D there is an explanation', async () => {
   const p = await open({ fails: true, before: x => x.addInitScript('HTMLCanvasElement.prototype.getContext = () => null') });
   await p.reads(/no WebGL/);

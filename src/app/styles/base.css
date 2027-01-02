@@ -6,8 +6,12 @@
   --deep: #0f3d8c;
   --night: #0a1c4d;
   --line: #fff;
-  --orange: #ff7a1a;
-  --rust: #c24f06;
+  /* The ball, and lines in its colour. Behind white writing it is the darker one, and behind small writing the lower end of --warm:
+     there the contrast is 4.5 to 1. */
+  --ball: #ff7a1a;
+  --orange: #cc5200;
+  --warm: linear-gradient(180deg, #f2700f, #c94f00 78%);
+  --rust: #8f3a02;
   --gold: #ffd23e;
   --green: #3ddc84;
   --red: #ff5470;
@@ -185,7 +189,7 @@ h3,
     0 calc(0.2 * var(--u)) 0 var(--deep);
 }
 .btn.main {
-  background: var(--orange);
+  background: var(--warm);
   box-shadow:
     inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.95),
     0 calc(1.1 * var(--u)) 0 var(--rust),
@@ -195,6 +199,9 @@ h3,
   box-shadow:
     inset 0 0 0 calc(0.5 * var(--u)) #fff,
     0 calc(0.2 * var(--u)) 0 var(--rust);
+}
+.btn.main small {
+  opacity: 1;
 }
 .btn.main b {
   font-size: calc(6 * var(--u));

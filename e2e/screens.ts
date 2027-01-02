@@ -3,6 +3,7 @@ import { RIVALS } from '../src/roster.ts';
 const RUN = { score: 1234567, returns: 888, streak: 777, mult: 10, beaten: 99 };
 /** Long names and big numbers in every corner. */
 export const RICH = {
+  born: { y: 1999, m: 9 },
   learned: true,
   played: 900,
   name: 'WWWWWWWWWWWWWW',
@@ -17,6 +18,9 @@ const play = (mode: string, then = '') => `g.begin('${mode}'); setTimeout(() => 
     `setTimeout(() => [...document.querySelectorAll('#ui button')].find(b => ${what}.test(b.innerText))?.click(), 80)`;
 export const SCREENS: Record<string, string> = {
   title: '',
+  'when born?':
+    "g.ui.set({ screen: 'age' }); setTimeout(() => document.querySelectorAll('.dial').forEach(d => d.children[11].click()), 80)",
+  'too young': "g.panel('young')",
   learn: "g.panel('learn')",
   'how it works': `g.panel('rules'); ${press('/Stars/')}`,
   'high scores': "g.panel('scores')",

@@ -207,7 +207,7 @@
   border: calc(0.6 * var(--u)) solid rgb(255 255 255 / 0.7);
 }
 .dots i.on {
-  background: var(--orange);
+  background: var(--ball);
   border-color: #fff;
   animation: pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
@@ -272,7 +272,7 @@
   height: calc(5 * var(--u));
   margin: calc(-2.5 * var(--u));
   border-radius: 50%;
-  background: var(--orange);
+  background: var(--ball);
   border: calc(0.6 * var(--u)) solid #fff;
 }
 .turn .phone {
@@ -753,6 +753,54 @@ dd {
 }
 .panel > p {
   font-size: calc(4.2 * var(--u));
+}
+/* Two dials beside each other. What is chosen lies in the bright row in the middle. */
+.dials {
+  --row: calc(10.5 * var(--u));
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  height: calc(5 * var(--row));
+  border-radius: calc(2.4 * var(--u));
+  background: var(--deep);
+  overflow: hidden;
+}
+.dials::before {
+  content: "";
+  position: absolute;
+  inset: calc(2 * var(--row)) calc(1.4 * var(--u));
+  border-radius: calc(1.8 * var(--u));
+  background: #2f80e0;
+}
+.dial {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  cursor: pointer;
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.25), #000 40%, #000 60%, rgb(0 0 0 / 0.25));
+}
+.dial > * {
+  display: block;
+  height: var(--row);
+  scroll-snap-align: center;
+  text-align: center;
+  font-size: calc(5 * var(--u));
+  line-height: var(--row);
+  opacity: 0.8;
+}
+.dial > .on {
+  opacity: 1;
+  font-weight: 900;
+}
+.dial > [data-none] {
+  font-weight: 700;
+  color: var(--sky);
+}
+.dial > .on[data-none] {
+  color: #fff;
 }
 .sets,
 .shots {

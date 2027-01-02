@@ -9,7 +9,8 @@ import type { Way } from '../net/wire.ts';
 import type { Haul } from '../profile.ts';
 import type { Best, Level } from './save.ts';
 
-export type Screen = 'boot' | 'title' | 'locker' | 'tour' | 'online' | 'lobby' | 'watch' | 'versus' | 'grip' | 'play' | 'result' | 'speed';
+export type Screen =
+  'boot' | 'title' | 'locker' | 'tour' | 'online' | 'lobby' | 'watch' | 'versus' | 'grip' | 'play' | 'result' | 'speed' | 'age';
 export type Tone = 'gold' | 'green' | 'blue' | 'orange' | 'red' | 'white' | 'violet';
 /** A word that pops up next to the ball. */
 export interface Call {
@@ -131,6 +132,7 @@ export interface Ui {
   screen: Screen;
   panel:
     | 'settings'
+    | 'young'
     | 'pause'
     | 'sensor'
     | 'guide'

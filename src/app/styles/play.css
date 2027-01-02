@@ -38,7 +38,7 @@
   fill: #fff;
 }
 .you .ballicon path {
-  stroke: var(--orange);
+  stroke: var(--ball);
   stroke-opacity: 0.8;
 }
 .flip {
@@ -324,9 +324,6 @@
 }
 .banner.who .face img {
   animation: none;
-}
-.btn.hero {
-  background: linear-gradient(180deg, #ff9a2e, #ff6f12);
 }
 .btn.hero b {
   font-size: calc(8.4 * var(--u));

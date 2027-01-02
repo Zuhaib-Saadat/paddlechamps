@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { MARKS, RUN } from '../core/run.ts';
 import { TO } from '../core/match.ts';
 import type { Game } from '../game.ts';
+import { ONLINE_FROM } from './age.ts';
 import { CARE, REST } from '../care.ts';
 import { FAST, MOST, PAY, PLANS, TIMES, WORTH, kmh, step, type Answered } from '../profile.ts';
 import { RIVALS, STAR } from '../roster.ts';
@@ -250,7 +251,10 @@ const PAGES: readonly [string, () => ReactNode][] = [
     'Playing with friends',
     () => (
       <>
-        <p>Open a lobby under Play online and send the link to your friends. Up to eight people fit in.</p>
+        <p>
+          Open a lobby under Play online and send the link to your friends. Up to eight people fit in. Online play is for players aged{' '}
+          {ONLINE_FROM} and over.
+        </p>
         <p>Two of you play to {TO} while the others watch from the stands. The winner stays at the table and the next in line comes up.</p>
         <p>
           Tap <AddFriend /> next to somebody's name in a lobby to add them as a friend. Once they say yes, you can invite each other under

@@ -7,7 +7,12 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 export const URL_ = process.env.GAME ?? 'http://127.0.0.1:5199/';
 const text = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 /** Somebody who has played before. */
-export const KNOWN = { learned: true, played: 5, seen: { high: 9, short: 9, zone: 9, trick: 99, turn: 9, snake: 9 } };
+export const KNOWN = {
+  born: { y: 1996, m: 5 },
+  learned: true,
+  played: 5,
+  seen: { high: 9, short: 9, zone: 9, trick: 99, turn: 9, snake: 9 },
+};
 export const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 let browser: Promise<Browser> | undefined;
@@ -25,6 +30,8 @@ export interface Options {
   on?: BrowserContext;
   /** Time only goes on when told to. */
   clock?: boolean;
+  /** The first question of all stays open. Otherwise a new player is born in May 1996. */
+  asked?: boolean;
   before?: (p: Page) => Promise<unknown>;
   /** The game is not expected to start. */
   fails?: boolean;
@@ -111,15 +118,12 @@ export async function open(o: Options = {}): Promise<Phone> {
   await page.goto(URL_ + (o.query ?? ''), { waitUntil: 'commit' });
   if (o.fails) return phone;
   if (o.clock) {
-    for (
-      let i = 0;
-      i < 600 && !(await page.evaluate("window.game?.ui.get().screen === 'title' || window.game?.ui.get().screen === 'lobby'"));
-      i++
-    ) {
+    for (let i = 0; i < 600 && !(await page.evaluate("['title', 'lobby', 'age'].includes(window.game?.ui.get().screen)")); i++) {
       await page.clock.runFor(50);
       await sleep(10);
     }
   } else await phone.until("return !!g && u.screen !== 'boot'", 30);
+  if (!o.asked) await page.evaluate('window.game.company.told({ y: 1996, m: 5 })');
   await page.evaluate(BOT);
   return phone;
 }

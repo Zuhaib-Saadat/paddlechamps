@@ -61,6 +61,7 @@ export class Lobby {
 
   /** The choice between a lobby and somebody unknown. */
   toOnline() {
+    if (!this.game.online) return;
     this.game.sound.click(this.game.club ? 'no' : 'yes');
     this.game.deeper();
     this.part();
@@ -79,6 +80,7 @@ export class Lobby {
     this.join('random', null);
   }
   private join(kind: 'lobby' | 'random', code: string | null) {
+    if (!this.game.online) return;
     this.part();
     const c: Club = (this.game.club = new Club(
       kind,

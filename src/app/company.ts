@@ -1,5 +1,6 @@
 // Friends: meeting them again, inviting them and being invited, and what the meeting place knows about this player.
-import { nick, seat, secret } from './club.ts';
+import type { Born } from './age.ts';
+import { MEET, codeFrom, nick, seat, secret } from './club.ts';
 import type { AskView, Card } from './friends.ts';
 import { wipe } from './save.ts';
 import type { Game } from '../game.ts';
@@ -42,6 +43,38 @@ export class Company {
     this.game.me.me = this.game.saved.me;
     location.reload();
     return true;
+  }
+
+  /** The answer to the first question of all. */
+  told(born: Born) {
+    if (this.game.ui.get().screen !== 'age') return;
+    this.game.saved.born = born;
+    this.game.save();
+    this.game.sound.click('yes');
+    this.game.ui.set({ screen: 'title' });
+    this.arrive();
+  }
+  /** As soon as the age is known: the friends, and the lobby of whoever has sent a link. Neither for somebody who is too young. */
+  arrive() {
+    if (!MEET) return;
+    const { online, saved, lobby, pals } = this.game,
+      code = codeFrom(location.search);
+    if (online) {
+      if (saved.pals) pals.open(saved.desk);
+      if (code) lobby.enterLobby(code);
+      return;
+    }
+    if (saved.pals) void this.part();
+    if (!code) return;
+    lobby.address(null);
+    this.game.panel('young');
+  }
+  /** Friends from before the age was asked. They go now, or at the next start with internet. */
+  private async part() {
+    const { pals, saved } = this.game;
+    pals.open(saved.desk);
+    for (let i = 0; i < 40 && !pals.now.up; i++) await new Promise(next => setTimeout(next, 500));
+    if (!(await this.forget())) pals.close();
   }
 
   /** What friends get to see: name, clothes, level and the best runs. */

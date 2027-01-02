@@ -41,7 +41,7 @@ What the game is: [SPEC.md](SPEC.md). Playing online: [ONLINE.md](ONLINE.md). Ru
 | `game.stands` | `stands.ts` | watching two others |
 | `game.company` | `company.ts` | friends and invitations, deleting online data |
 
-A part keeps its own details `private` and reaches the rest through `this.game`. Smaller helpers know nothing of the game at all and can be tested alone: `camera.ts`, `rate.ts`, `idle.ts`, `flourish.ts`, `twice.ts`, `lag.ts`, `journal.ts`, `friends.ts`, `club.ts`.
+A part keeps its own details `private` and reaches the rest through `this.game`. Smaller helpers know nothing of the game at all and can be tested alone: `camera.ts`, `rate.ts`, `idle.ts`, `flourish.ts`, `twice.ts`, `lag.ts`, `journal.ts`, `age.ts`, `friends.ts`, `club.ts`.
 
 **Why parts that know the lead, and not a system of messages between them?** They all work on one match at the same moment, in a fixed order, 60 times a second. Calls in plain sight are easier to follow there than messages that could arrive in any order.
 

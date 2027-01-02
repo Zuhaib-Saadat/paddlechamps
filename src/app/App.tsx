@@ -9,6 +9,7 @@ import { Btn, type P, Panel } from './parts.tsx';
 import { Rules } from './Rules.tsx';
 import { SpeedTest } from './SpeedTest.tsx';
 import { FriendList, Invitation, Scores } from './Friends.tsx';
+import { AgePage, TooYoung } from './Age.tsx';
 import { Title, Tour, Versus } from './Title.tsx';
 import { Grip, Hud } from './Play.tsx';
 import { ResultCard } from './Result.tsx';
@@ -28,6 +29,7 @@ export function App({ game }: P) {
           <Logo />
         </div>
       )}
+      {screen === 'age' && <AgePage game={game} />}
       {screen === 'title' && <Title game={game} />}
       {screen === 'locker' && <Locker game={game} />}
       {screen === 'tour' && <Tour game={game} />}
@@ -81,7 +83,8 @@ export function App({ game }: P) {
           </Btn>
         </Panel>
       )}
-      <Invitation game={game} />
+      {panel === 'young' && <TooYoung game={game} />}
+      {game.online && <Invitation game={game} />}
       {panel === 'sensor' && <SensorPanel game={game} />}
       {panel === 'log' && <LogPanel game={game} />}
       {panel === 'second' && (

@@ -66,7 +66,7 @@ export class Camera {
       } else if (u.screen === 'lobby' || u.screen === 'online')
         to(1, [1.3 + Math.sin(t * 0.13) * 0.45, 2.3 + Math.sin(t * 0.09) * 0.15, 5.75], [0.1, -0.5, 0], 56);
       else to(1, [Math.sin(t * 0.11) * 0.7, 5.6 + Math.sin(t * 0.07) * 0.2, 5.5], [0, 0.5, 0.35], 56);
-    } else if (u.screen === 'boot' || u.screen === 'title' || u.screen === 'lobby' || u.screen === 'online')
+    } else if (u.screen === 'boot' || u.screen === 'age' || u.screen === 'title' || u.screen === 'lobby' || u.screen === 'online')
       to(1, [Math.sin(t * 0.11) * 0.8 - 0.35, 2.55 + Math.sin(t * 0.07) * 0.15, 4.35], [-1.35, 0.78, -0.35], 42);
     else if (u.screen === 'tour') to(1, [Math.sin(t * 0.09) * 0.7, 4.6, 5.2], [0, 0.6, -0.6], 44);
     else if (u.screen === 'versus') to(1, [0.3, 1.42, 0.02], [-0.74, 0.92, -1.95], 39);

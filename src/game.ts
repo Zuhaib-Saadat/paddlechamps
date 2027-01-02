@@ -25,7 +25,8 @@ import { Flourish } from './app/flourish.ts';
 import { Twice } from './app/twice.ts';
 import { Idle } from './app/idle.ts';
 import { Ink } from './app/ink.ts';
-import { type Club, MEET, codeFrom } from './app/club.ts';
+import { type Club, MEET } from './app/club.ts';
+import { mayMeet } from './app/age.ts';
 import { OWN, breakdown, slip } from './app/errors.ts';
 import { NONE, PRETEND, type Ads } from './app/ads.ts';
 import { Pals } from './app/friends.ts';
@@ -75,7 +76,9 @@ export class Game {
   run: Run | null = null;
   /** Playing online: the lobby, from the moment it is opened until it is left. */
   club: Club | null = null;
-  readonly online = MEET !== '';
+  get online() {
+    return MEET !== '' && mayMeet(this.saved.born);
+  }
   /** In the stands: the match of two others. */
   show: Watch | null = null;
   /** Faces, phrases and moves between the points: whether the thumb is free, when the tray was opened and when something was said last. */
@@ -142,7 +145,7 @@ export class Game {
         this.sound.sleep(true);
       } else {
         this.sync();
-        if (this.saved.pals) this.pals.wake(this.saved.desk);
+        if (this.saved.pals && this.online) this.pals.wake(this.saved.desk);
         this.sound.sleep(false);
         this.last = performance.now();
         if (this.show) this.show.go = -1;
@@ -157,6 +160,7 @@ export class Game {
     });
     addEventListener('popstate', () => {
       const u = this.ui.get();
+      if (u.screen === 'age') return; // the first page: one step back is out of the game
       if (u.screen !== 'title' || u.panel) {
         this.back();
         const now = this.ui.get();
@@ -183,14 +187,10 @@ export class Game {
     if (!this.blind) this.paint(0, performance.now());
     this.last = performance.now();
     requestAnimationFrame(this.frame);
-    if (this.online) {
-      this.ui.sub(() => this.pals.doing(!this.company.free));
-      if (this.saved.pals) this.pals.open(this.saved.desk);
-    }
-    this.ui.set({ screen: this.speed ? 'speed' : 'title', saved: 1 });
+    this.ui.sub(() => this.pals.doing(!this.company.free));
+    this.ui.set({ screen: this.speed ? 'speed' : this.saved.born ? 'title' : 'age', saved: 1 });
     performance.mark(READY);
-    const invited = this.online ? codeFrom(location.search) : null;
-    if (invited) this.lobby.enterLobby(invited);
+    if (this.saved.born) this.company.arrive();
     for (const id of Object.keys(PLACES) as PlaceId[]) this.chores.push(() => this.world.prepare(id));
     this.chatter.paintStickers();
     for (const r of RIVALS)
@@ -272,7 +272,8 @@ export class Game {
     this.me.me = this.saved.me;
     this.apply();
     this.fitting.changed = true;
-    if (this.saved.pals) this.pals.open(this.saved.desk);
+    if (this.saved.pals && this.online) this.pals.open(this.saved.desk);
+    if (this.ui.get().screen === 'age' && this.saved.born) this.ui.set({ screen: 'title' });
     if (this.ui.get().screen === 'locker') this.world.setPlayer(0, this.hero(), this.hand, this.pet);
     else this.fitting.dressed();
     this.ui.set({ saved: this.ui.get().saved + 1 });
@@ -451,7 +452,7 @@ export class Game {
     this.sound.click('no');
     this.lobby.part();
     this.demo();
-    this.ui.set({ screen: 'title' });
+    this.ui.set({ screen: this.saved.born ? 'title' : 'age' });
   }
   tour() {
     this.sound.click();
