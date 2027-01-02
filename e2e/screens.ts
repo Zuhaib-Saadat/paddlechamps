@@ -36,6 +36,7 @@ export const SCREENS: Record<string, string> = {
   match: play('match', 'g.match.score[0] = 22; g.match.score[1] = 21; g.ui.set({ score: [22, 21] })'),
   tray: play('match', "g.chatter.offer('start', 10); g.chatter.tray(true)"),
   pause: play('match', 'g.pause()'),
+  'pause in a rally': play('rally', 'g.run.score = 1234567; g.ui.set({ run: g.endless.view() }); g.pause()'),
   rally: play('rally', 'Object.assign(g.run, { score: 1234567, streak: 777, mult: 10, beaten: 99 }); g.ui.set({ run: g.endless.view() })'),
   lesson: play('lesson'),
   won: play('match', "g.match.score[0] = 11; g.match.score[1] = 2; g.match.phase = 'over'; g.results.finish()"),

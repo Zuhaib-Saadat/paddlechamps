@@ -145,7 +145,7 @@ export const Gap = ({ gap }: { gap: number }) => (
 
 const PlayBtn = ({ game, c }: P & { c: ClubView }) => (
   <Btn kind="main go" onClick={() => void game.play('friend')}>
-    <b>{c.room?.last ? 'Play next' : 'Play'}</b>
+    <b>{c.room?.last && !c.room.started ? 'Play next' : 'Play'}</b>
     <small>
       {c.foe!.apart ? `${c.foe!.name} is in another app` : c.wants || c.foe!.ready ? `${c.foe!.name} is ready` : `against ${c.foe!.name}`}
     </small>

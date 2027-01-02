@@ -103,6 +103,26 @@ export class Stage {
   /** The phone has taken the graphics away, or given them back. */
   onLost: (lost: boolean) => void = () => {};
 
+  private sign: WebGLSync | null = null;
+  private signAt = 0;
+  /** Something big was just handed to the graphics chip. */
+  mark() {
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    c.deleteSync(this.sign);
+    this.sign = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    this.signAt = performance.now();
+    c.flush();
+  }
+  /** The chip is still at it. Whoever reads a picture back now stops the game until it is through: 1.4 seconds on a phone from 2018. */
+  get behind(): boolean {
+    if (!this.sign) return false;
+    const c = this.gl.getContext() as WebGL2RenderingContext;
+    if (performance.now() - this.signAt < 8000 && c.clientWaitSync(this.sign, 0, 0) === c.TIMEOUT_EXPIRED) return true;
+    c.deleteSync(this.sign);
+    this.sign = null;
+    return false;
+  }
+
   /** A simple bright room to be reflected, so that plastic looks like plastic. */
   private reflections() {
     const room = new THREE.Scene(),

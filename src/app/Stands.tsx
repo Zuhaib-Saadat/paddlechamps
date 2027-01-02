@@ -161,7 +161,7 @@ export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
       <div className="grip hold">
         <Gap gap={gap} />
         <Btn onClick={() => game.quit()}>
-          <b>Leave</b>
+          <b>{lobby ? 'Back to the lobby' : 'Leave'}</b>
         </Btn>
       </div>
     );

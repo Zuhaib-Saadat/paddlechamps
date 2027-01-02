@@ -30,6 +30,33 @@ test('a run counts from the moment its last ball is lost, whatever happens then'
     await p.close();
   }
 });
+test('a run that is left from the pause counts, and one without a single return does not', async () => {
+  const p = await open({ clock: true, saved: { ...KNOWN, runs: {} } });
+  await begin(p, 'rally');
+  await p.do('g.pause()');
+  assert.doesNotMatch(await p.read(), /Your score counts/);
+  await p.do('g.quit()');
+  assert.equal((await saved(p)).runs.normal, undefined);
+  await begin(p, 'rally');
+  await p.until('return g.run.returns >= 5', 90, true);
+  await p.do('g.pause()');
+  const score = await p.do<number>('return g.run.score');
+  await sleep(200);
+  await p.tap(/Your score counts/);
+  await sleep(300);
+  const s = await saved(p);
+  assert.equal(s.runs.normal?.score, score);
+  assert.equal(s.played, 1 + ((KNOWN as { played?: number }).played ?? 0));
+  assert.equal(await p.do('return g.journal.list.at(-1).end'), 'quit');
+  assert.equal(await p.at(), 'title');
+  // A worse one afterwards leaves the record alone.
+  await p.do('g.saved.runs.normal.score = 1e6');
+  await begin(p, 'rally');
+  await p.until('return g.run.returns >= 2', 90, true);
+  await p.do('g.pause(); g.quit()');
+  assert.equal((await saved(p)).runs.normal?.score, 1e6);
+  await p.close();
+});
 test('a won match counts from the last ball', async () => {
   for (const then of ['g.pause(); g.quit()', 'location.reload()']) {
     const p = await open({ clock: true, saved: KNOWN });

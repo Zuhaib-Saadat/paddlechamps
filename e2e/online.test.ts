@@ -123,6 +123,30 @@ test('friends find each other, and whoever deletes their online data is gone fro
   await b.until('return !g.saved.pals');
   for (const p of [a, b]) await p.close();
 });
+test('whoever leaves the match is back in the lobby, and both can carry on with the same score', async () => {
+  const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone];
+  await start(a, b);
+  await a.do('window.bot.on = true');
+  await a.until('return g.match.score[0] >= 2', 60);
+  await a.do('g.pause()');
+  await b.until("return u.wait === 'pause'");
+  await sleep(300);
+  const was = await score(a);
+  await a.tap(/Leave the match/);
+  await a.until("return u.screen === 'lobby' && g.club?.state === 'open' && !u.panel");
+  await a.reads(/Your match is on/);
+  await b.until("return u.wait === 'lobby'");
+  await b.reads(/Anna is in the lobby/);
+  for (const p of [a, b]) assert.deepEqual(await p.audit(), []);
+  await a.tap(/^Play/);
+  for (const p of [a, b]) await p.until("return u.screen === 'play' && !u.wait && g.club.duel.playing");
+  const now = await score(a);
+  assert.ok(now[0]! >= was[0]! && now[1]! >= was[1]! && now[0]! + now[1]! <= was[0]! + was[1]! + 1, `${was} then ${now}`);
+  // Both go back to the lobby, and nobody has left it.
+  for (const p of [a, b]) await p.do('g.pause(); g.quit()');
+  for (const p of [a, b]) await p.until("return u.screen === 'lobby' && g.club.room.people.length === 2");
+  for (const p of [a, b]) await p.close();
+});
 test('a reload in the middle of a match leads back into the lobby', async () => {
   const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone];
   await start(a, b);

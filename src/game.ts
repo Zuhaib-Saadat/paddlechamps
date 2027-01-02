@@ -221,13 +221,14 @@ export class Game {
         this.still ||
         (m.phase === 'serve' && m.tossT === null && m.server === 1 && m.t < m.readyT + 0.3) ||
         (m.phase === 'relay' && this.idle.rested(m) < 0.4);
-    if (!quiet) return;
+    if (!quiet || (!this.unsaved && this.world.stage.behind)) return;
     if (this.unsaved) {
       this.bank();
       this.choreIn = 0.1;
       return;
     }
     while (this.chores.length) if (this.chores.shift()!()) break;
+    this.world.stage.mark();
     this.choreIn = u.mode === 'demo' ? 0.35 : 0.12;
   }
 
@@ -712,9 +713,10 @@ export class Game {
     });
   }
   quit() {
-    if (this.ui.get().mode === 'friend') return this.lobby.toOnline();
-    if (this.run?.over) this.results.book();
-    else if (this.run?.returns) this.endless.note('quit');
+    // Friends stay together: only the arrow in the lobby leads out of it.
+    if (this.ui.get().mode === 'friend') return this.club?.kind === 'lobby' ? this.lobby.toLobby() : this.lobby.toOnline();
+    // A run that is left counts like one that is over.
+    if (this.run?.over || this.run?.returns) this.results.book();
     this.title();
   }
   panel(p: Ui['panel']) {
@@ -986,7 +988,9 @@ export class Game {
         const t = performance.now();
         this.chores.shift()!();
         most = Math.max(most, performance.now() - t);
-        await new Promise(next => setTimeout(next, 20));
+        this.world.stage.mark();
+        do await new Promise(next => setTimeout(next, 20));
+        while (this.world.stage.behind);
       }
     };
     await all();

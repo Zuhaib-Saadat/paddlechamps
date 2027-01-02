@@ -8,7 +8,9 @@ import { useUi } from './store.ts';
 import { Btn, Face, type P, Panel, isApple } from './parts.tsx';
 
 export function PausePanel({ game }: P) {
-  const friend = useUi(game.ui, u => u.mode) === 'friend';
+  const friend = useUi(game.ui, u => u.mode) === 'friend',
+    lobby = useUi(game.ui, u => u.club?.kind === 'lobby'),
+    score = useUi(game.ui, u => u.run?.score ?? 0);
   return (
     <Panel title="Paused">
       {friend && (
@@ -34,6 +36,7 @@ export function PausePanel({ game }: P) {
         )}
         <Btn onClick={() => game.quit()}>
           <b>{friend ? 'Leave the match' : 'Leave'}</b>
+          {friend && lobby ? <small>Back to the lobby</small> : score > 0 && <small>Your score counts</small>}
         </Btn>
       </div>
     </Panel>

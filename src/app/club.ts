@@ -120,6 +120,8 @@ export class Club {
   /** The match that is being played, by its number, and whether "Play" was tapped. After a break of the line everything is reported again: something may have been lost with the old one. */
   private running: { n: number; score: readonly [number, number] } | null = null;
   private keen = false;
+  /** Has gone back to the lobby in the middle of a match. */
+  private out = false;
   private returned = false;
   /** What this player has just chosen for the lobby: shown at once, before the meeting place has confirmed it. */
   private wish: { title?: string; arena?: string; at: number } | null = null;
@@ -282,7 +284,7 @@ export class Club {
       this.pair = r.pair;
       this.meet = -1;
       this.result = this.running = null;
-      this.keen = false;
+      this.keen = this.out = false;
       this.wire?.shut();
       // A stranger must not learn this phone's address, so there everything goes through the meeting place.
       const now = () => performance.now() / 1000,
@@ -342,12 +344,13 @@ export class Club {
   private report() {
     const r = this.running;
     if (this.result) this.tellResult();
-    else if (r) this.begun(r.score, r.n);
+    else if (r && !this.out) this.begun(r.score, r.n);
     else if (this.keen) this.willing();
   }
   /** "Play" was tapped: the others see that it will begin. */
   willing(on = true) {
     this.keen = on;
+    this.out = !on;
     this.tell('ready', { on });
   }
   /** Match number n is on. In every other one the other player serves first. */

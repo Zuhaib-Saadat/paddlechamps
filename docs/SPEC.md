@@ -265,6 +265,7 @@ XP per minute is about the same in the endless rally and on the tour, so nobody 
 **What players can rely on** (release check, January 2027)
 
 - A star, a record and everything earned are saved the moment the last ball is decided, whatever happens to the phone after that.
+- A run that is left from the pause counts like one that is over: record, goals and XP (the owner's decision, 2027-01-02). Only the journal writes down that it was left, so that it does not count for the player's form.
 - The game starts without internet once it has been opened before. An update comes with the next start, never during a match.
 - A saved game that is damaged is replaced by its second copy. If the phone refuses to save, the game says so.
 - Nothing ends in an empty or frozen page: there is always a button to load again, and details to copy for whoever wants to report it.

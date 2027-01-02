@@ -92,7 +92,7 @@ const PAGES: readonly [string, () => ReactNode][] = [
           You also get extra points for not missing. {MARKS[1]![0]} in a row brings {MARKS[1]![1]}, {MARKS[3]![0]} in a row brings{' '}
           {MARKS[3]![1]}, and it goes up from there.
         </p>
-        <p>Relaxed, Normal and Pro each have their own record.</p>
+        <p>Relaxed, Normal and Pro each have their own record. If you pause and leave in the middle of a run, your score still counts.</p>
       </>
     ),
   ],

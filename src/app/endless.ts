@@ -157,13 +157,13 @@ export class Endless {
 
   /** Files the run and says what was new about it. */
   file(): RunResult {
-    this.note('over');
     const r = this.game.run!,
       l = this.runLevel,
       was = this.game.saved.runs[l],
       one = { score: r.score, returns: r.returns, streak: r.longest, mult: r.best, beaten: r.beaten },
       old = was ?? { score: 0, returns: 0, streak: 0, mult: 1, beaten: 0 },
       better = (k: keyof Best) => !!was && one[k] > old[k];
+    this.note(r.over ? 'over' : 'quit');
     const best: Best = {
       score: Math.max(old.score, one.score),
       returns: Math.max(old.returns, one.returns),

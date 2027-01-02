@@ -85,6 +85,35 @@ test('a broken line keeps the place, for a while', () => {
   assert.equal(names(r), 'Ann Cat Bob');
   assert.ok(r.d.pair > pair);
 });
+test('whoever leaves in the middle of a match keeps their place for a minute, then the next one plays', () => {
+  const r = lobby('Ann', 'Bob', 'Cat'),
+    pair = r.d.pair,
+    [a, b] = [get(r, 'Ann').id, get(r, 'Bob').id];
+  for (const id of [a, b]) r.ready(id, pair);
+  for (const id of [a, b]) r.started(id, pair);
+  assert.ok(!r.tick(5000), 'a long match is not interrupted');
+  // Gone to the lobby and back at the table in time.
+  r.ready(b, pair, false, 5000);
+  assert.equal(r.next(5000), 5000 + WAIT.ready);
+  r.ready(b, pair, true, 5030);
+  assert.ok(!r.tick(5000 + WAIT.ready + 1));
+  // The word that they are back was lost, but play goes on.
+  r.ready(b, pair, false, 6000);
+  r.started(b, pair);
+  assert.ok(!r.tick(6000 + WAIT.ready + 1));
+  r.ready(b, pair, false, 7000);
+  r.ready(b, pair, false, 7050);
+  assert.ok(!r.tick(7000 + WAIT.ready - 1));
+  assert.ok(r.tick(7000 + WAIT.ready), 'saying it twice does not buy time');
+  assert.equal(names(r), 'Ann Cat Bob');
+  assert.equal(r.d.started, false);
+  // With nobody waiting there is no hurry.
+  const s = lobby('Ann', 'Bob');
+  s.started(get(s, 'Ann').id, s.d.pair);
+  s.ready(get(s, 'Bob').id, s.d.pair, false, 10);
+  assert.ok(!s.tick(3000));
+  assert.equal(s.d.started, true, 'the match can go on');
+});
 test('somebody who looks at another app keeps their place and their line, but nobody waits for them for long', () => {
   const r = lobby('Ann', 'Bob', 'Cat', 'Dan'),
     pair = r.d.pair,

@@ -11,6 +11,8 @@ export interface Person {
   apart?: boolean;
   /** Has tapped "Play". */
   ready: boolean;
+  /** Has gone back to the lobby in the middle of the match. */
+  out?: boolean;
   wins: number;
   /** Since when they are away or apart, or in the pair. */
   since: number;
@@ -111,7 +113,7 @@ const dress = (p: Person, o: Worn) => {
 };
 
 export const MOST = { lobby: 8, random: 2 } as const;
-/** Seconds: a player who is away while others wait; a player who does not tap "Play" while others wait; somebody in the line who is away; a room with nobody in it. */
+/** Seconds: a player who is away while others wait; a player who does not tap "Play" or has left the match while others wait; somebody in the line who is away; a room with nobody in it. */
 export const WAIT = { player: 40, ready: 60, line: 600, room: 3600 } as const;
 
 const clean = (s: string, most: number) => [...s.replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, most).join('').trim();
@@ -266,8 +268,11 @@ export class Room {
   }
   ready(id: string, pair: number, on = true, now = 0) {
     const p = this.find(id);
-    if (!p || pair !== this.d.pair || !this.rival(id) || p.ready === on) return;
+    if (!p || pair !== this.d.pair || !this.rival(id)) return;
+    const out = !on && this.d.started;
+    if (p.ready === on && !!p.out === out) return;
     p.ready = on;
+    p.out = out;
     if (!on) p.since = now;
   }
   /** Play begins, or goes on after a stop. Both players say so. */
@@ -278,6 +283,7 @@ export class Room {
     if (d.rest || !d.started) d.score = [0, 0];
     d.rest = false;
     d.started = true;
+    p.out = false;
     dress(p, o);
     if (p === d.people[0]) {
       d.first = o.first === 1 ? 1 : 0;
@@ -306,7 +312,7 @@ export class Room {
     d.streak = d.streak.id === w.id ? { id: w.id, n: d.streak.n + 1 } : { id: w.id, n: 1 };
     d.rest = true;
     d.started = false;
-    for (const p of d.people) p.ready = false;
+    for (const p of d.people) p.ready = p.out = false;
     if (this.waiting().length) this.change(now, () => this.turn());
   }
   private old(n: unknown) {
@@ -341,7 +347,7 @@ export class Room {
     d.done = -1;
     d.rest = d.started = false;
     d.score = [0, 0];
-    for (const p of d.people) p.ready = false;
+    for (const p of d.people) p.ready = p.out = false;
     if (t) {
       for (const p of t) if (p.here) p.since = now;
       if (t[0].here && t[1].here) d.meet++;
@@ -355,6 +361,10 @@ export class Room {
     if (d.pals) d.pals = d.pals.filter(([a, b]) => this.find(a) && this.find(b));
   }
 
+  /** One of the two who could play, but sits in the lobby: has not tapped "Play", or has left the match. */
+  private idle(p: Person) {
+    return this.d.started ? !!p.out : !p.ready;
+  }
   /** Deadlines: whoever keeps the others waiting loses their turn. Returns whether anything has changed. */
   tick(now: number): boolean {
     const d = this.d,
@@ -365,7 +375,7 @@ export class Room {
       );
       for (const p of this.two ?? []) {
         const next = this.waiting()[0],
-          late = !p.here || p.apart ? now - p.since >= WAIT.player : !d.started && !p.ready && now - p.since >= WAIT.ready;
+          late = !p.here || p.apart ? now - p.since >= WAIT.player : this.idle(p) && now - p.since >= WAIT.ready;
         if (next && late) {
           const i = d.people.indexOf(p);
           d.people = d.people.filter(x => x !== p && x !== next);
@@ -386,7 +396,7 @@ export class Room {
     d.people.forEach((p, i) => {
       if (!p.here) t = Math.min(t, p.since + (d.kind === 'random' || (i < 2 && w) ? WAIT.player : i < 2 ? WAIT.room : WAIT.line));
       else if (i < 2 && w && p.apart) t = Math.min(t, p.since + WAIT.player);
-      else if (i < 2 && w && !d.started && !p.ready) t = Math.min(t, p.since + WAIT.ready);
+      else if (i < 2 && w && this.idle(p)) t = Math.min(t, p.since + WAIT.ready);
     });
     return Math.max(now + 1, t);
   }
