@@ -270,7 +270,8 @@ XP per minute is about the same in the endless rally and on the tour, so nobody 
 - A saved game that is damaged is replaced by its second copy. If the phone refuses to save, the game says so.
 - Nothing ends in an empty or frozen page: there is always a button to load again, and details to copy for whoever wants to report it.
 - Friends don't type messages to each other for now. They have phrases and stickers (the owner's decision: players from 13 on, and nobody who watches over a chat).
-- The very first start asks for the month and year of birth, on two dials. Whoever is under 13 plays everything but online: no lobby, no friends, no line to the meeting place, and a friend's link explains it. The answer stays on the phone. Nobody knows the day, so a birthday counts from the next month on.
+- The very first start asks for the month and year of birth, on two dials. Whoever is under 13 plays everything but online: no lobby, no friends, no line to the meeting place, and a note right after the answer explains it, as does a friend's link. The answer stays on the phone. Nobody knows the day, so a birthday counts from the next month on.
+- Whoever has set larger letters on the phone gets them in the menus too, up to 30 % larger, and no button is cut off.
 - "Your data" in the settings says what is saved where, deletes what is online, and can start over.
 
 ## 11. How it is built

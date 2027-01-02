@@ -85,6 +85,20 @@ export class Phone {
     }
     assert.match(t, what);
   }
+  /** As if the browser drew all letters larger, as it does inside other apps: every size of writing in the styles is multiplied. */
+  async enlarge(by: number) {
+    await this.page.evaluate(n => {
+      const old = [...document.styleSheets],
+        css = old.flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n'),
+        now = document.createElement('style');
+      now.textContent = css
+        .replace(/(?<!--w: *)var\(--([wd])\)/g, `(${n} * var(--$1))`)
+        .replace(/font-size: (\d+)px/g, (_, px) => `font-size: ${px * n}px`);
+      document.head.append(now);
+      for (const s of old) s.disabled = true;
+      dispatchEvent(new Event('resize'));
+    }, by);
+  }
   audit(): Promise<string[]> {
     return this.page.evaluate('window.audit()');
   }

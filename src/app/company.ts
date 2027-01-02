@@ -52,10 +52,10 @@ export class Company {
     this.game.save();
     this.game.sound.click('yes');
     this.game.ui.set({ screen: 'title' });
-    this.arrive();
+    this.arrive(true);
   }
   /** As soon as the age is known: the friends, and the lobby of whoever has sent a link. Neither for somebody who is too young. */
-  arrive() {
+  arrive(first = false) {
     if (!MEET) return;
     const { online, saved, lobby, pals } = this.game,
       code = codeFrom(location.search);
@@ -65,9 +65,8 @@ export class Company {
       return;
     }
     if (saved.pals) void this.part();
-    if (!code) return;
-    lobby.address(null);
-    this.game.panel('young');
+    if (code) lobby.address(null);
+    if (code || first) this.game.panel('young');
   }
   /** Friends from before the age was asked. They go now, or at the next start with internet. */
   private async part() {

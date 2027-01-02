@@ -12,3 +12,4 @@ import './names.css';
 import './pets.css';
 import './friends.css';
 import './speed.css';
+import './big.css';

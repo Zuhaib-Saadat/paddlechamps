@@ -19,14 +19,14 @@
   height: calc(44 * var(--u));
 }
 .advert h2 {
-  font-size: calc(11 * var(--u));
+  font-size: calc(11 * var(--d));
 }
 .advert p {
-  font-size: calc(6 * var(--u));
+  font-size: calc(6 * var(--w));
   font-weight: 800;
 }
 .advert small {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   opacity: 0.85;
 }
 .advert .top {
@@ -37,7 +37,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: calc(4.2 * var(--u));
+  font-size: calc(4.2 * var(--w));
   font-weight: 800;
 }
 .advert .bar {
@@ -65,7 +65,7 @@
 }
 .log table {
   border-collapse: collapse;
-  font-size: calc(3.2 * var(--u));
+  font-size: calc(3.2 * var(--w));
   white-space: nowrap;
   text-align: left;
 }
@@ -117,7 +117,7 @@
   display: flex;
   align-items: center;
   gap: 0.5em;
-  font-size: calc(5 * var(--u));
+  font-size: calc(5 * var(--w));
   font-weight: 900;
   text-shadow: 0 calc(0.4 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.7);
 }
@@ -134,7 +134,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: calc(3.8 * var(--u));
+  font-size: calc(3.8 * var(--w));
 }
 .grip {
   position: absolute;
@@ -152,7 +152,7 @@
 }
 .grip b {
   font:
-    400 calc(8 * var(--u)) / 1.1 "Paytone One",
+    400 calc(8 * var(--d)) / 1.1 "Paytone One",
     system-ui,
     sans-serif;
 }
@@ -178,7 +178,7 @@
   flex: 1;
 }
 .lesson h3 {
-  font-size: calc(6 * var(--u));
+  font-size: calc(6 * var(--w));
   line-height: 1.1;
   display: flex;
   align-items: baseline;
@@ -187,12 +187,12 @@
 .lesson h3 small {
   white-space: nowrap;
   font:
-    800 calc(3.3 * var(--u)) Nunito,
+    800 calc(3.3 * var(--w)) Nunito,
     sans-serif;
   color: var(--sky);
 }
 .lesson p {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   margin: calc(0.6 * var(--u)) 0 calc(1.2 * var(--u));
 }
 .dots {
@@ -216,7 +216,7 @@
 }
 .skip {
   font: inherit;
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--w));
   color: #cfe0ff;
   background: none;
   border: 0;
@@ -610,7 +610,7 @@
 }
 kbd {
   font:
-    400 calc(7 * var(--u)) / 1 "Paytone One",
+    400 calc(7 * var(--d)) / 1 "Paytone One",
     sans-serif;
   width: calc(11 * var(--u));
   height: calc(11 * var(--u));
@@ -629,14 +629,14 @@ kbd {
   display: contents;
 }
 .result h2 {
-  font-size: calc(11 * var(--u));
+  font-size: calc(11 * var(--d));
 }
 .final {
   display: flex;
   align-items: center;
   gap: calc(1.6 * var(--u));
   font:
-    400 calc(8 * var(--u)) / 1 "Paytone One",
+    400 calc(8 * var(--d)) / 1 "Paytone One",
     sans-serif;
 }
 .final > i {
@@ -674,7 +674,7 @@ dl div {
   justify-content: space-between;
   gap: calc(2 * var(--u));
   border-bottom: calc(0.3 * var(--u)) solid rgb(255 255 255 / 0.28);
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   padding-bottom: calc(0.5 * var(--u));
   white-space: nowrap;
 }
@@ -695,7 +695,7 @@ dd {
   display: block;
 }
 .prize small {
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--w));
   color: var(--sky);
 }
 
@@ -752,7 +752,7 @@ dd {
   background: #2f80e0;
 }
 .panel > p {
-  font-size: calc(4.2 * var(--u));
+  font-size: calc(4.2 * var(--w));
 }
 /* Two dials beside each other. What is chosen lies in the bright row in the middle. */
 .dials {
@@ -787,7 +787,7 @@ dd {
   height: var(--row);
   scroll-snap-align: center;
   text-align: center;
-  font-size: calc(5 * var(--u));
+  font-size: calc(5 * var(--w));
   line-height: var(--row);
   opacity: 0.8;
 }
@@ -828,13 +828,13 @@ dd {
   min-height: calc(11 * var(--u));
 }
 .set span {
-  font-size: calc(4.1 * var(--u));
+  font-size: calc(4.1 * var(--w));
   line-height: 1.15;
   font-weight: 800;
 }
 .set small {
   display: block;
-  font-size: calc(3.2 * var(--u));
+  font-size: calc(3.2 * var(--w));
   font-weight: 700;
   color: #d5e6ff;
 }
@@ -843,7 +843,7 @@ dd {
 }
 .set .pick button {
   padding: 0 calc(2 * var(--u));
-  font-size: calc(3.5 * var(--u));
+  font-size: calc(3.5 * var(--w));
 }
 .sets.data {
   grid-template-columns: minmax(0, 1fr);
@@ -874,13 +874,13 @@ dd {
   background: var(--deep);
 }
 .shots span {
-  font-size: calc(3.8 * var(--u));
+  font-size: calc(3.8 * var(--w));
   line-height: 1.2;
 }
 .shots b {
   display: block;
   font:
-    400 calc(4.8 * var(--u)) / 1.1 "Paytone One",
+    400 calc(4.8 * var(--w)) / 1.1 "Paytone One",
     sans-serif;
 }
 .guide .pick {
@@ -889,7 +889,7 @@ dd {
 .guide .pick button {
   flex: 1;
   min-height: calc(10 * var(--u));
-  font-size: calc(4.3 * var(--u));
+  font-size: calc(4.3 * var(--w));
 }
 .shots .sign {
   flex: none;
@@ -911,7 +911,7 @@ dd {
   grid-column: 1 / -1;
 }
 .foot {
-  font-size: calc(3.5 * var(--u)) !important;
+  font-size: calc(3.5 * var(--w)) !important;
 }
 .foot a {
   color: #fff;

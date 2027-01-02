@@ -35,7 +35,7 @@ window.audit = () => {
     const x = r.left + r.width / 2,
       y = r.top + r.height / 2,
       sc = scroller(el);
-    if (sc && !inside({ left: x, right: x, top: y, bottom: y }, sc.getBoundingClientRect())) continue; // scrolled away
+    if (sc && !inside({ left: x, right: x, top: y, bottom: y }, sc.getBoundingClientRect(), -2)) continue; // scrolled away
     if (!sc && !inside(r, page)) found.push(`button cut off: ${name(el)}`);
     if (el.disabled || getComputedStyle(el).pointerEvents === 'none') continue;
     const mine = (px, py) => {
@@ -69,6 +69,8 @@ window.audit = () => {
     const sc = scroller(el),
       size = parseFloat(getComputedStyle(el).fontSize),
       lines = r.height / (size * 1.2);
+    // Cut short with three dots: what counts is the box, not the text that goes on behind it.
+    if (getComputedStyle(el).textOverflow === 'ellipsis' && inside(el.getBoundingClientRect(), page)) continue;
     if (!sc && !inside(r, page)) found.push(`text off the screen: ${text.slice(0, 40)}`);
     if (sc) {
       const q = sc.getBoundingClientRect();

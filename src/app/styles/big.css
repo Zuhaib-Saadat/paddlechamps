@@ -1,0 +1,61 @@
+/* Only for phones with larger letters (src/app/bigtext.ts): rows may break, and what has a fixed place keeps its size. */
+:root[data-big] {
+  :is(.badge, .purse, .ring, .plate, .board, .rally, .mult, .inrow, .lives, .level, .dock, .tray, .flip, .pages, .thing, .locker > header) {
+    --w: var(--d);
+  }
+  .btn :is(b, small),
+  .tagline,
+  .grip p,
+  .card :is(strong, small) {
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+  :is(.sets, .shots, .stack) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .set {
+    flex-wrap: wrap;
+    padding-block: calc(1 * var(--u));
+  }
+  .set .pick {
+    margin-left: auto;
+  }
+  .lesson h3 {
+    flex-wrap: wrap;
+  }
+  .pr {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .side .row {
+    flex-wrap: wrap;
+  }
+  .title nav .row {
+    flex-wrap: nowrap;
+  }
+  .result .side {
+    max-height: 100cqh;
+    padding-top: calc(4 * var(--u) + var(--st));
+  }
+  .result .body {
+    display: flex;
+    flex-direction: column;
+    gap: calc(2.4 * var(--u));
+    padding: calc(1 * var(--u));
+    margin: calc(-1 * var(--u));
+    min-height: 0;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+  .result .body > * {
+    flex: none;
+  }
+  .result dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

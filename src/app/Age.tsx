@@ -70,10 +70,14 @@ export function AgePage({ game }: P) {
   );
 }
 
-/** For somebody who is too young and has tapped the link of a friend. */
+/** For somebody who is too young: right after the answer, never before it (a question that says what it is for invites wrong answers), and for the link of a friend. */
 export const TooYoung = ({ game }: P) => (
   <Panel title="Playing online" onClose={() => game.closePanel()}>
-    <p>Online play is for players aged {ONLINE_FROM} and over. You can play everything else in the game.</p>
+    <p>
+      Online play is for players aged {ONLINE_FROM} and over. Others can see your name there, and the phones connect to each other, so for
+      your safety it stays closed until you're old enough.
+    </p>
+    <p>You can play everything else in the game.</p>
     <Btn kind="main" onClick={() => game.closePanel()}>
       <b>OK</b>
     </Btn>

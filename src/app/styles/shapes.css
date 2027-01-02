@@ -5,7 +5,7 @@
     display: none;
   }
   .news h3 {
-    font-size: calc(7 * var(--u));
+    font-size: calc(7 * var(--d));
   }
   .open {
     min-height: calc(5 * var(--u));
@@ -111,7 +111,7 @@
     padding-inline: calc(2.5 * var(--u));
   }
   .side .row .btn.main b {
-    font-size: calc(5.6 * var(--u));
+    font-size: calc(5.6 * var(--w));
   }
   .title .side {
     top: 0;
@@ -121,12 +121,12 @@
     background: linear-gradient(0deg, rgb(10 28 77 / 0.92), rgb(10 28 77 / 0.7) 26%, transparent 44%, transparent 72%, rgb(10 28 77 / 0.7));
   }
   .title .logo {
-    font-size: calc(17 * var(--u));
+    font-size: calc(17 * var(--d));
     margin: 0;
   }
   .tagline {
     margin-top: auto;
-    font-size: calc(4.8 * var(--u));
+    font-size: calc(4.8 * var(--w));
   }
   .title nav {
     width: 100%;
@@ -180,7 +180,7 @@
   .versus .pick button {
     flex: 1;
     min-height: calc(10.5 * var(--u));
-    font-size: calc(4.2 * var(--u));
+    font-size: calc(4.2 * var(--w));
   }
   .hud .corner {
     flex-direction: column;
@@ -210,7 +210,7 @@
     top: calc(12 * var(--u));
     left: 50%;
     transform: translateX(-50%);
-    font-size: calc(2.7 * var(--u));
+    font-size: calc(2.7 * var(--w));
     text-shadow:
       0 0 calc(0.8 * var(--u)) var(--deep),
       0 0 calc(0.8 * var(--u)) var(--deep),
@@ -228,7 +228,7 @@
   }
   .throw button {
     height: calc(12 * var(--u));
-    font-size: calc(9.6 * var(--u));
+    font-size: calc(9.6 * var(--d));
   }
   .rally {
     top: calc(30 * var(--u) + var(--st));
@@ -245,10 +245,10 @@
     height: calc(14.5 * var(--u));
   }
   .mult b {
-    font-size: calc(7 * var(--u));
+    font-size: calc(7 * var(--d));
   }
   .mult.top b {
-    font-size: calc(6 * var(--u));
+    font-size: calc(6 * var(--w));
   }
   .inrow {
     right: calc(3 * var(--u) + var(--sr));
@@ -256,19 +256,19 @@
     width: calc(14.5 * var(--u));
   }
   .inrow b {
-    font-size: calc(7.6 * var(--u));
+    font-size: calc(7.6 * var(--d));
   }
   .title nav .btn.hero {
     min-height: calc(23 * var(--u));
   }
   .title nav .btn.hero b {
-    font-size: calc(9.4 * var(--u));
+    font-size: calc(9.4 * var(--d));
   }
   .title nav .row .btn {
     flex-basis: 0;
   }
   .title nav .row .btn b {
-    font-size: calc(5 * var(--u));
+    font-size: calc(5 * var(--w));
   }
   .runs dl {
     max-width: none;
@@ -276,10 +276,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .runs dl div {
-    font-size: calc(4.3 * var(--u));
+    font-size: calc(4.3 * var(--w));
   }
   .total b {
-    font-size: calc(19 * var(--u));
+    font-size: calc(19 * var(--d));
   }
   .dock ~ .hint {
     bottom: calc(34 * var(--u) + var(--sb));
@@ -292,7 +292,7 @@
     white-space: normal;
     text-align: center;
     border-radius: calc(4 * var(--u));
-    font-size: calc(4.4 * var(--u));
+    font-size: calc(4.4 * var(--w));
   }
   .grip {
     width: calc(76 * var(--u));
@@ -317,7 +317,7 @@
   }
   .locker > header .pick button {
     min-height: calc(9.4 * var(--u));
-    font-size: calc(4.4 * var(--u));
+    font-size: calc(4.4 * var(--w));
   }
   .locker .stand {
     flex: 1;
@@ -355,7 +355,7 @@
     gap: calc(2.4 * var(--u));
   }
   .lesson p {
-    font-size: calc(4.2 * var(--u));
+    font-size: calc(4.2 * var(--w));
   }
   .panel,
   .panel.wide {

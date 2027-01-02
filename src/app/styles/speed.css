@@ -9,7 +9,7 @@
   align-items: center;
   gap: calc(2 * var(--u));
   color: #fff;
-  font-size: calc(4.6 * var(--u));
+  font-size: calc(4.6 * var(--w));
 }
 .speed i {
   align-self: flex-start;
@@ -23,7 +23,7 @@
   max-height: calc(70 * var(--u));
   padding: calc(3 * var(--u));
   font:
-    600 calc(3.3 * var(--u)) / 1.5 ui-monospace,
+    600 calc(3.3 * var(--w)) / 1.5 ui-monospace,
     monospace;
   white-space: pre;
   overflow: auto;

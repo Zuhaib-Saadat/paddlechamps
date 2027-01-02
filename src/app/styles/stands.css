@@ -20,7 +20,7 @@
   box-shadow:
     0 0 0 calc(0.6 * var(--u)) var(--c),
     0 calc(1 * var(--u)) calc(2 * var(--u)) rgb(4 12 44 / 0.35);
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   font-weight: 800;
   line-height: 1.15;
   animation: pop 0.16s;
@@ -60,7 +60,7 @@
   border-top: calc(1.8 * var(--u)) solid var(--c);
 }
 .tagged {
-  font-size: calc(3.2 * var(--u));
+  font-size: calc(3.2 * var(--w));
   font-weight: 900;
   line-height: 1;
   padding: calc(0.7 * var(--u)) calc(1.6 * var(--u));
@@ -68,7 +68,7 @@
   background: var(--orange);
 }
 .house .tagged {
-  font-size: calc(4.2 * var(--u));
+  font-size: calc(4.2 * var(--w));
   padding: calc(0.9 * var(--u)) calc(2.2 * var(--u));
   z-index: 0;
   box-shadow: 0 0 0 calc(0.4 * var(--u)) rgb(255 255 255 / 0.9);

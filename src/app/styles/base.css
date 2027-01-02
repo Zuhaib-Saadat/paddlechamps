@@ -45,6 +45,15 @@ body {
   overflow: hidden;
   background: var(--night);
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+  font-size: 100px;
+  font-family: Nunito, system-ui, sans-serif;
 }
 body {
   position: fixed;
@@ -79,9 +88,18 @@ body {
   position: absolute;
   inset: 0;
   --u: 1cqh;
-  font-size: calc(4.1 * var(--u));
+  font-size: calc(4.1 * var(--w));
   line-height: 1.25;
   pointer-events: none;
+}
+/* What writing is measured in, wherever --u is set anew: --w may grow on phones with larger letters, --d never does. See src/app/bigtext.ts. */
+#ui,
+.result,
+.meet,
+.dock,
+.tray {
+  --w: calc(var(--u) * var(--text, 1));
+  --d: calc(var(--u) * var(--still, 1));
 }
 #ui button,
 #ui [data-scroll],
@@ -173,12 +191,12 @@ h3,
     box-shadow 0.06s;
 }
 .btn b {
-  font-size: calc(5 * var(--u));
+  font-size: calc(5 * var(--w));
   line-height: 1.1;
   white-space: nowrap;
 }
 .btn small {
-  font-size: calc(3.3 * var(--u));
+  font-size: calc(3.3 * var(--w));
   opacity: 0.92;
   white-space: nowrap;
 }
@@ -204,7 +222,7 @@ h3,
   opacity: 1;
 }
 .btn.main b {
-  font-size: calc(6 * var(--u));
+  font-size: calc(6 * var(--w));
 }
 .btn.round {
   flex: none;
@@ -213,7 +231,7 @@ h3,
   height: calc(12 * var(--u));
   min-height: 0;
   border-radius: 50%;
-  font-size: calc(7 * var(--u));
+  font-size: calc(7 * var(--d));
   line-height: 1;
 }
 .btn.round svg {
@@ -244,7 +262,7 @@ h3,
   fill: currentColor;
 }
 .btn.level b {
-  font-size: calc(3.8 * var(--u));
+  font-size: calc(3.8 * var(--w));
 }
 button:focus-visible {
   outline: calc(0.8 * var(--u)) solid var(--gold);
@@ -296,7 +314,7 @@ button:focus-visible {
 }
 
 .logo {
-  font-size: calc(17.5 * var(--u));
+  font-size: calc(17.5 * var(--d));
   line-height: 0.82;
   transform: rotate(-3.5deg);
   transform-origin: 0 50%;
@@ -362,7 +380,7 @@ button:focus-visible {
 }
 .tagline {
   white-space: nowrap;
-  font-size: calc(4.4 * var(--u));
+  font-size: calc(4.4 * var(--w));
   margin-bottom: calc(1 * var(--u));
 }
 .title nav {

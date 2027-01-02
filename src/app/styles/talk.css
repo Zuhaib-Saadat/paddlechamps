@@ -3,13 +3,13 @@
   max-width: calc(60 * var(--u));
 }
 .quip > div {
-  font-size: calc(5 * var(--u));
+  font-size: calc(5 * var(--w));
   padding: calc(1.2 * var(--u)) calc(3 * var(--u));
   border-radius: calc(4 * var(--u));
 }
 .quip.big > div {
   font:
-    calc(9.5 * var(--u)) / 1 "Apple Color Emoji",
+    calc(9.5 * var(--d)) / 1 "Apple Color Emoji",
     "Segoe UI Emoji",
     "Noto Color Emoji",
     sans-serif;
@@ -66,7 +66,7 @@
 }
 .dock p {
   text-align: center;
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   font-weight: 900;
   text-shadow: 0 calc(0.4 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.9);
 }
@@ -101,7 +101,7 @@
   text-align: center;
   color: var(--night);
   background: var(--paper);
-  font-size: calc(4.3 * var(--u));
+  font-size: calc(4.3 * var(--w));
   font-weight: 900;
   line-height: 1.05;
   min-height: calc(9.6 * var(--u));
@@ -135,7 +135,7 @@
 }
 .emoji {
   font:
-    calc(9.6 * var(--u)) / 1 "Apple Color Emoji",
+    calc(9.6 * var(--d)) / 1 "Apple Color Emoji",
     "Segoe UI Emoji",
     "Noto Color Emoji",
     sans-serif;
@@ -152,7 +152,7 @@
   filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.4));
 }
 .dock .emoji {
-  font-size: calc(11 * var(--u));
+  font-size: calc(11 * var(--d));
 }
 .dock.left .pins {
   flex-direction: row-reverse;
@@ -232,7 +232,7 @@
   place-items: center;
   padding: 0 calc(1 * var(--u));
   border-radius: calc(2.8 * var(--u));
-  font-size: calc(3.9 * var(--u));
+  font-size: calc(3.9 * var(--w));
   font-weight: 900;
   color: #cfe0ff;
 }
@@ -243,7 +243,7 @@
 .tray nav .shut {
   flex: none;
   width: calc(9.4 * var(--u));
-  font-size: calc(7 * var(--u));
+  font-size: calc(7 * var(--d));
   line-height: 1;
   color: #fff;
 }
@@ -278,7 +278,7 @@
 .all .word {
   min-height: 0;
   padding: 0 calc(1.4 * var(--u));
-  font-size: calc(3.9 * var(--u));
+  font-size: calc(3.9 * var(--w));
 }
 .all.moves {
   grid-template: repeat(2, 1fr) / repeat(4, 1fr);
@@ -296,11 +296,11 @@
 .all.moves button > span:last-child {
   text-align: center;
   line-height: 1.1;
-  font-size: calc(3.5 * var(--u));
+  font-size: calc(3.5 * var(--w));
 }
 .all.moves small {
   display: block;
-  font-size: calc(3 * var(--u));
+  font-size: calc(3 * var(--w));
   color: #cfe0ff;
   min-height: 1.1em;
 }
@@ -329,7 +329,7 @@
   background: rgb(10 28 77 / 0.86);
   border-radius: 99px;
   padding: calc(2 * var(--u)) calc(5 * var(--u));
-  font-size: calc(4.8 * var(--u));
+  font-size: calc(4.8 * var(--w));
   font-weight: 900;
   animation: in 0.2s;
 }
@@ -344,7 +344,7 @@
 }
 .rail p {
   text-align: center;
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   font-weight: 900;
   text-shadow: 0 calc(0.4 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.8);
 }
@@ -366,7 +366,7 @@
   display: grid;
   place-items: center;
   font:
-    calc(6.4 * var(--u)) / 1 "Apple Color Emoji",
+    calc(6.4 * var(--w)) / 1 "Apple Color Emoji",
     "Segoe UI Emoji",
     "Noto Color Emoji",
     sans-serif;
@@ -476,7 +476,7 @@
   border-radius: calc(4 * var(--u));
   color: var(--night);
   background: var(--paper);
-  font-size: calc(4.1 * var(--u));
+  font-size: calc(4.1 * var(--w));
   font-weight: 900;
   box-shadow: 0 calc(0.7 * var(--u)) 0 rgb(6 18 56 / 0.35);
 }

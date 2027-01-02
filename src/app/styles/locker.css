@@ -24,13 +24,13 @@
 .ring b {
   position: relative;
   font:
-    400 calc(5.6 * var(--u)) / 1 "Paytone One",
+    400 calc(5.6 * var(--w)) / 1 "Paytone One",
     system-ui,
     sans-serif;
   color: #fff;
 }
 .ring b.long {
-  font-size: calc(4.4 * var(--u));
+  font-size: calc(4.4 * var(--w));
 }
 .style {
   display: inline-flex;
@@ -90,7 +90,7 @@ p .style {
   padding: 0 0.4em;
   border-radius: 99px;
   font:
-    400 calc(3.4 * var(--u)) / 1 "Paytone One",
+    400 calc(3.4 * var(--w)) / 1 "Paytone One",
     system-ui,
     sans-serif;
   color: var(--night);
@@ -131,18 +131,18 @@ p .style {
 }
 .badge b {
   display: block;
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   font-weight: 900;
   line-height: 1.15;
 }
 .badge .ring b {
   font:
-    400 calc(5.6 * var(--u)) / 1 "Paytone One",
+    400 calc(5.6 * var(--w)) / 1 "Paytone One",
     system-ui,
     sans-serif;
 }
 .badge .style {
-  font-size: calc(4.1 * var(--u));
+  font-size: calc(4.1 * var(--w));
 }
 .badge .fresh {
   right: auto;
@@ -167,7 +167,7 @@ p .style {
   align-items: center;
   gap: 0.6em;
   font:
-    400 calc(5 * var(--u)) / 1.2 "Paytone One",
+    400 calc(5 * var(--w)) / 1.2 "Paytone One",
     system-ui,
     sans-serif;
 }
@@ -175,7 +175,7 @@ p .style {
   display: flex;
   align-items: center;
   gap: 0.35em;
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   color: #d5e6ff;
 }
 .earned .check {
@@ -211,12 +211,12 @@ p .style {
 .toast b {
   display: block;
   font:
-    400 calc(4.6 * var(--u)) / 1.15 "Paytone One",
+    400 calc(4.6 * var(--w)) / 1.15 "Paytone One",
     system-ui,
     sans-serif;
 }
 .toast small {
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   color: #fff;
 }
 @keyframes toast {
@@ -263,13 +263,13 @@ p .style {
   padding: calc(1.3 * var(--u)) calc(2.6 * var(--u));
   border-radius: calc(3 * var(--u));
   background: rgb(6 18 56 / 0.6);
-  font-size: calc(4.1 * var(--u));
+  font-size: calc(4.1 * var(--w));
 }
 .locker > header > .purse .style {
   font-size: 1em;
 }
 .locker > header > .style {
-  font-size: calc(4.8 * var(--u));
+  font-size: calc(4.8 * var(--w));
   padding: calc(2 * var(--u)) calc(2.8 * var(--u));
   border-radius: 99px;
   background: rgb(6 18 56 / 0.6);
@@ -301,7 +301,7 @@ p .style {
   border-radius: calc(2.4 * var(--u));
   background: var(--shade, rgb(6 18 56 / 0.5));
   color: #dbe6ff;
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   font-weight: 900;
 }
 #ui .pages button[aria-pressed="true"] {
@@ -319,7 +319,7 @@ p .style {
   mask-image: linear-gradient(#0000, #000 calc(1.2 * var(--u)), #000 calc(100% - 3 * var(--u)), #0000);
 }
 .rack h4 {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   font-weight: 900;
   margin: calc(2.4 * var(--u)) 0 calc(1.2 * var(--u));
   display: flex;
@@ -327,7 +327,7 @@ p .style {
   justify-content: space-between;
 }
 .rack h4 small {
-  font-size: calc(3.5 * var(--u));
+  font-size: calc(3.5 * var(--w));
   color: #cfe0ff;
 }
 .things {
@@ -365,14 +365,14 @@ p .style {
   width: calc(26 * var(--u));
 }
 #ui .thing.body b {
-  font-size: calc(4.4 * var(--u));
+  font-size: calc(4.4 * var(--w));
 }
 .thing.trail .pic {
   width: 100%;
 }
 .thing b {
   letter-spacing: -0.015em;
-  font-size: calc(3.3 * var(--u));
+  font-size: calc(3.3 * var(--w));
   font-weight: 900;
   line-height: 1.1;
   max-width: 100%;
@@ -386,7 +386,7 @@ p .style {
   gap: 0.25em;
   min-height: 1.3em;
   font:
-    400 calc(3.4 * var(--u)) / 1.2 "Paytone One",
+    400 calc(3.4 * var(--w)) / 1.2 "Paytone One",
     system-ui,
     sans-serif;
   color: #b9c8ea;
@@ -469,7 +469,7 @@ p .style {
 }
 .steps b {
   font:
-    400 calc(6 * var(--u)) / 1.1 "Paytone One",
+    400 calc(6 * var(--w)) / 1.1 "Paytone One",
     system-ui,
     sans-serif;
   color: #ecd2ff;
@@ -485,10 +485,10 @@ p .style {
   gap: calc(2.4 * var(--u));
 }
 #ui .till .btn b {
-  font-size: calc(5.2 * var(--u));
+  font-size: calc(5.2 * var(--w));
 }
 .till .btn .style {
-  font-size: calc(5.2 * var(--u));
+  font-size: calc(5.2 * var(--w));
   color: #fff;
 }
 .till .btn .spark {
@@ -496,14 +496,14 @@ p .style {
 }
 .till p {
   text-align: center;
-  font-size: calc(3.9 * var(--u));
+  font-size: calc(3.9 * var(--w));
   line-height: 1.25;
   text-wrap: balance;
 }
 .till p b {
   display: block;
   font:
-    400 calc(4.6 * var(--u)) / 1.2 "Paytone One",
+    400 calc(4.6 * var(--w)) / 1.2 "Paytone One",
     system-ui,
     sans-serif;
 }
@@ -534,7 +534,7 @@ p .style {
   height: calc(16 * var(--u));
 }
 .climb .ring b {
-  font-size: calc(7.6 * var(--u));
+  font-size: calc(7.6 * var(--d));
 }
 .climb > span {
   flex: 1;
@@ -543,12 +543,12 @@ p .style {
 }
 .climb > span > b {
   font:
-    400 calc(6 * var(--u)) / 1.1 "Paytone One",
+    400 calc(6 * var(--w)) / 1.1 "Paytone One",
     system-ui,
     sans-serif;
 }
 .goals small {
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--w));
   color: #d5e6ff;
 }
 .goals ul {
@@ -572,7 +572,7 @@ p .style {
   gap: calc(0.6 * var(--u));
 }
 .goals li b {
-  font-size: calc(4.3 * var(--u));
+  font-size: calc(4.3 * var(--w));
   font-weight: 900;
   line-height: 1.15;
 }
@@ -597,7 +597,7 @@ p .style {
   gap: calc(0.4 * var(--u));
 }
 .pays .style {
-  font-size: calc(4.2 * var(--u));
+  font-size: calc(4.2 * var(--w));
 }
 #ui :is(.swap, .foot a),
 .edit {
@@ -609,7 +609,7 @@ p .style {
   inset: calc(-1.8 * var(--u)) 0;
 }
 .locker > header > .purse.long {
-  font-size: calc(3.3 * var(--u));
+  font-size: calc(3.3 * var(--w));
   padding-left: calc(1.6 * var(--u));
   padding-right: calc(1.6 * var(--u));
 }
@@ -629,10 +629,10 @@ p .style {
 .worth {
   width: 100%;
   border-collapse: collapse;
-  font-size: calc(3.9 * var(--u));
+  font-size: calc(3.9 * var(--w));
 }
 .worth th {
-  font-size: calc(3.4 * var(--u));
+  font-size: calc(3.4 * var(--w));
   font-weight: 700;
   color: #d5e6ff;
 }
@@ -660,7 +660,7 @@ p .style {
   max-width: none;
 }
 .goals dl div {
-  font-size: calc(3.9 * var(--u));
+  font-size: calc(3.9 * var(--w));
 }
 .goals dd {
   display: flex;
@@ -668,7 +668,7 @@ p .style {
   gap: calc(2 * var(--u));
 }
 .goals > p {
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   color: #d5e6ff;
   margin-top: calc(2 * var(--u));
 }
@@ -688,7 +688,7 @@ p .style {
   box-shadow:
     inset 0 0 0 calc(0.4 * var(--u)) #fff,
     0 calc(0.8 * var(--u)) 0 var(--rust);
-  font-size: calc(4.4 * var(--u));
+  font-size: calc(4.4 * var(--w));
   animation: in 0.3s;
 }
 .locker .ready svg {

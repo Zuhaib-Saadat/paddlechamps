@@ -93,6 +93,14 @@ test('somebody who is too young plays everything but online, and a link says why
   assert.equal(await p.page.evaluate('location.search'), '');
   await p.tap(/^OK/);
   await p.until('return !u.panel');
+  const q = await open({ asked: true });
+  await q.do('g.company.told({ y: new Date().getFullYear() - 9, m: 1 })');
+  await q.reads(/Online play is for players aged 13 and over/);
+  await q.close();
+  const r = await open({ asked: true });
+  await r.do('g.company.told({ y: 1990, m: 1 })');
+  assert.equal(await r.at(), 'title', 'whoever is old enough sees no note');
+  await r.close();
   assert.doesNotMatch(await p.read(), /Play online/);
   await p.do('g.lobby.toOnline(); g.lobby.enterLobby()');
   assert.equal(await p.at(), 'title');

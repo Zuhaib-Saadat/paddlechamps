@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   gap: calc(0.9 * var(--u));
-  font-size: calc(4.1 * var(--u));
+  font-size: calc(4.1 * var(--w));
   font-weight: 800;
 }
 .board > span:not(.flip) {
@@ -50,7 +50,7 @@
   background: linear-gradient(#fff 49.4%, #cfd6e6 49.4% 50.8%, #f3f5fb 50.8%);
   color: #1b2036;
   border-radius: calc(1.8 * var(--u));
-  font-size: calc(9 * var(--u));
+  font-size: calc(9 * var(--d));
   line-height: 1;
   box-shadow: 0 calc(0.8 * var(--u)) 0 rgb(4 12 44 / 0.45);
   perspective: calc(40 * var(--u));
@@ -122,7 +122,7 @@
 }
 .points b {
   display: block;
-  font-size: calc(11 * var(--u));
+  font-size: calc(11 * var(--d));
   animation: bump 0.24s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 @keyframes bump {
@@ -135,7 +135,7 @@
   left: calc(3.4 * var(--u) + var(--sl));
   top: calc(10 * var(--u));
   font:
-    400 calc(5 * var(--u)) / 1 "Paytone One",
+    400 calc(5 * var(--w)) / 1 "Paytone One",
     system-ui,
     sans-serif;
   color: var(--h);
@@ -146,7 +146,7 @@
 .plus small {
   display: block;
   font:
-    900 calc(3.3 * var(--u)) / 1.1 Nunito,
+    900 calc(3.3 * var(--w)) / 1.1 Nunito,
     sans-serif;
   color: #fff;
 }
@@ -174,7 +174,7 @@
   width: calc(44 * var(--u));
   height: calc(8.4 * var(--u));
   margin: calc(1 * var(--u)) auto 0;
-  font-size: calc(4.2 * var(--u));
+  font-size: calc(4.2 * var(--w));
 }
 .goal .way {
   all: unset;
@@ -210,7 +210,7 @@
   flex: none;
 }
 .goal .note {
-  font-size: calc(4.9 * var(--u));
+  font-size: calc(4.9 * var(--w));
   animation: note 1.9s both;
 }
 .goal .best.after {
@@ -291,11 +291,11 @@
 }
 .mult b {
   position: relative;
-  font-size: calc(6.4 * var(--u));
+  font-size: calc(6.4 * var(--w));
   animation: pop 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
 .mult.top b {
-  font-size: calc(5.4 * var(--u));
+  font-size: calc(5.4 * var(--w));
 }
 .inrow {
   position: absolute;
@@ -304,11 +304,11 @@
 }
 .inrow b {
   display: block;
-  font-size: calc(6.6 * var(--u));
+  font-size: calc(6.6 * var(--w));
   animation: bump 0.2s;
 }
 .inrow span {
-  font-size: calc(3.2 * var(--u));
+  font-size: calc(3.2 * var(--w));
   font-weight: 900;
 }
 .banner.who {
@@ -326,7 +326,7 @@
   animation: none;
 }
 .btn.hero b {
-  font-size: calc(8.4 * var(--u));
+  font-size: calc(8.4 * var(--d));
 }
 .pr {
   display: flex;
@@ -336,7 +336,7 @@
 }
 .pr em {
   font-style: normal;
-  font-size: calc(5.4 * var(--u));
+  font-size: calc(5.4 * var(--w));
 }
 .pr .crown {
   width: calc(5.4 * var(--u));
@@ -348,18 +348,18 @@
 }
 .total b {
   display: block;
-  font-size: calc(17 * var(--u));
+  font-size: calc(17 * var(--d));
   line-height: 1;
 }
 #ui .total b.long {
-  font-size: calc(14.5 * var(--u));
+  font-size: calc(14.5 * var(--d));
 }
 .total span {
   display: flex;
   align-items: center;
   gap: 0.35em;
   margin-top: calc(1 * var(--u));
-  font-size: calc(4.6 * var(--u));
+  font-size: calc(4.6 * var(--w));
 }
 .total.record b {
   color: var(--gold);
@@ -382,11 +382,11 @@
 }
 .rally b {
   display: block;
-  font-size: calc(12 * var(--u));
+  font-size: calc(12 * var(--d));
   animation: pop 0.22s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 .rally span {
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--w));
   font-weight: 800;
 }
 .rally.warm b {
@@ -412,12 +412,12 @@
   animation: call 0.8s both;
 }
 .call b {
-  font-size: calc(6.4 * var(--u));
+  font-size: calc(6.4 * var(--w));
   line-height: 1;
   white-space: pre;
 }
 .call small {
-  font-size: calc(3.7 * var(--u));
+  font-size: calc(3.7 * var(--w));
   font-weight: 900;
   white-space: nowrap;
   line-height: 1.15;
@@ -431,10 +431,10 @@
   -webkit-text-stroke: calc(1.3 * var(--u)) var(--night);
 }
 .call.big b {
-  font-size: calc(9.5 * var(--u));
+  font-size: calc(9.5 * var(--d));
 }
 .call.big small {
-  font-size: calc(4.6 * var(--u));
+  font-size: calc(4.6 * var(--w));
 }
 @keyframes call {
   0% {
@@ -488,18 +488,18 @@
 }
 .banner b {
   display: block;
-  font-size: calc(12 * var(--u));
+  font-size: calc(12 * var(--d));
   line-height: 1.02;
   -webkit-text-stroke-width: calc(2.2 * var(--u));
 }
 .banner small {
-  font-size: calc(4.8 * var(--u));
+  font-size: calc(4.8 * var(--w));
   font-weight: 900;
   color: #fff;
   -webkit-text-stroke-width: calc(1.5 * var(--u));
 }
 .banner.big b {
-  font-size: calc(18 * var(--u));
+  font-size: calc(18 * var(--d));
   transform: rotate(-3deg);
 }
 @keyframes banner {
@@ -531,7 +531,7 @@
   background: rgb(10 28 77 / 0.82);
   border-radius: 99px;
   padding: calc(1.6 * var(--u)) calc(4 * var(--u));
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   white-space: nowrap;
   animation: in 0.3s;
 }

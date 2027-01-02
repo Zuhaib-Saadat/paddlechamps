@@ -9,7 +9,7 @@
   padding-block: calc(1.4 * var(--u));
 }
 #ui .pets .care .btn b {
-  font-size: calc(5.4 * var(--u));
+  font-size: calc(5.4 * var(--w));
 }
 #ui .pets .care .btn:disabled {
   opacity: 1;
@@ -24,7 +24,7 @@
 }
 .pets .told {
   text-align: center;
-  font-size: calc(3.9 * var(--u));
+  font-size: calc(3.9 * var(--w));
   line-height: 1.25;
   margin: calc(2 * var(--u)) 0 0;
   text-wrap: balance;
@@ -44,10 +44,10 @@
   display: grid;
 }
 .week b {
-  font-size: calc(4.2 * var(--u));
+  font-size: calc(4.2 * var(--w));
 }
 .week small {
-  font-size: calc(3.5 * var(--u));
+  font-size: calc(3.5 * var(--w));
   opacity: 0.9;
 }
 .paws {
@@ -90,7 +90,7 @@
   opacity: 0.22;
 }
 #ui .thing.pet b {
-  font-size: calc(2.95 * var(--u));
+  font-size: calc(2.95 * var(--w));
   letter-spacing: -0.04em;
   overflow: visible;
   text-overflow: clip;
@@ -136,7 +136,7 @@
   min-height: calc(12.5 * var(--u));
   padding: 0 calc(3.4 * var(--u));
   font:
-    400 calc(5 * var(--u)) / 1.15 "Paytone One",
+    400 calc(5 * var(--w)) / 1.15 "Paytone One",
     system-ui,
     sans-serif;
 }
@@ -165,7 +165,7 @@
   animation: in 0.14s;
 }
 .rules p {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
   line-height: 1.35;
 }
 .rules p .style {
@@ -176,7 +176,7 @@
   max-width: none;
 }
 .rules dl div {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
 }
 .rules dd {
   display: flex;
@@ -184,15 +184,15 @@
   gap: calc(1.6 * var(--u));
 }
 .rules .worth {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--w));
 }
 .rules .worth th {
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--w));
 }
 .rules .stars svg {
   width: calc(5 * var(--u));
   height: calc(5 * var(--u));
 }
 .rules .steps small {
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--w));
 }

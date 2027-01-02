@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.tsx';
+import { fitText } from './app/bigtext.ts';
 import { breakdown, listen, slip } from './app/errors.ts';
 import { loadFonts } from './app/fonts.ts';
 import './app/styles/index.ts';
@@ -32,6 +33,7 @@ async function run() {
   }
   try {
     await loadFonts();
+    fitText();
     game = new Game(el<HTMLCanvasElement>('view'), el('stage'), el<HTMLCanvasElement>('ink'));
     const g = game;
     Object.assign(window, { game }); // for tests and for the curious
