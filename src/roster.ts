@@ -91,7 +91,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.33, legs: 1.15, slip: 0.31, read: 0.45, place: 0.22, tempo: 0.8, power: 0.5, flair: 0.05 },
       taste: taste({ drive: 6, block: 1, hard: 0.4, smash: 0.5 }),
-      habit: { back: 0.35, serveChop: 0.1, serveCurve: 0.1, alternates: true },
+      habit: { back: 0.35, serveChop: 0.1, serveCurve: 0.1, serveFast: 0.4, alternates: true },
     },
     look: {
       skin: '#c98a5e',
@@ -130,7 +130,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.3, legs: 1.15, slip: 0.33, read: 0.6, place: 0.15, tempo: 0.81, power: 0.6, flair: 0.08 },
       taste: taste({ chop: 5.5, drop: 0.7, drive: 2.4, smash: 0.6 }),
-      habit: { back: 0.55, serveChop: 0.8, serveCurve: 0 },
+      habit: { back: 0.55, serveChop: 0.75, serveCurve: 0, serveFast: 0.1 },
     },
     look: {
       skin: '#efb48c',
@@ -167,7 +167,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.27, legs: 1.35, slip: 0.19, read: 0.7, place: 0.34, tempo: 0.9, power: 0.6, flair: 0.12 },
       taste: taste({ curve: 7, drive: 1, chop: 0.8, smash: 0.8, block: 0.6 }),
-      habit: { back: 0.4, serveChop: 0.05, serveCurve: 0.85 },
+      habit: { back: 0.4, serveChop: 0.05, serveCurve: 0.8, serveFast: 0.05 },
     },
     look: {
       skin: '#7a4a2c',
@@ -203,7 +203,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.24, legs: 1.5, slip: 0.1, read: 0.85, place: 0.22, tempo: 0.99, power: 0.4, flair: 0.15 },
       taste: taste({ block: 5, drive: 4, chop: 1 }),
-      habit: { back: 0.45, serveChop: 0.2, serveCurve: 0.1 },
+      habit: { back: 0.45, serveChop: 0.1, serveCurve: 0.1, serveFast: 0.65 },
     },
     look: {
       skin: '#d99a6c',
@@ -239,7 +239,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.22, legs: 1.75, slip: 0.09, read: 0.85, place: 0.62, tempo: 1.04, power: 0.7, flair: 0.2 },
       taste: taste({ lob: 5, drop: 2, drive: 2.4, curve: 0.8, hard: 0.5 }),
-      habit: { back: 0.8, serveChop: 0.3, serveCurve: 0.2 },
+      habit: { back: 0.8, serveChop: 0.35, serveCurve: 0.25, serveFast: 0.05 },
     },
     look: {
       skin: '#fbd3b6',
@@ -279,7 +279,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.18, legs: 1.6, slip: 0.12, read: 0.88, place: 0.58, tempo: 1.07, power: 1, flair: 0.28 },
       taste: taste({ hard: 4.5, smash: 8, drive: 5, curve: 0.6, block: 0.6 }),
-      habit: { back: 0.5, serveChop: 0.1, serveCurve: 0.25 },
+      habit: { back: 0.5, serveChop: 0.05, serveCurve: 0.2, serveFast: 0.65 },
     },
     look: {
       skin: '#f2bd97',
@@ -318,7 +318,7 @@ export const RIVALS: Rival[] = [
     style: {
       skill: { react: 0.16, legs: 1.85, slip: 0.09, read: 0.97, place: 0.76, tempo: 1.12, power: 1, flair: 0.38 },
       taste: taste({ drive: 4, curve: 2.2, chop: 1.4, drop: 0.9, block: 0.6, hard: 4, smash: 8, lob: 0.2 }),
-      habit: { back: 0.4, serveChop: 0.35, serveCurve: 0.4, learns: true },
+      habit: { back: 0.4, serveChop: 0.3, serveCurve: 0.3, serveFast: 0.35, learns: true },
     },
     look: {
       skin: '#e3a981',

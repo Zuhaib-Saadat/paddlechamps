@@ -303,8 +303,8 @@ export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows,
 }
 const B = newBall();
 /** How far beside the middle it passes the other player, or 0 if it never gets there. */
-function beside(from: Ball, v: { vx: number; vy: number; vz: number }, plan: Plan): number {
-  Object.assign(B, { x: from.x, y: from.y, z: from.z, ...v, top: plan.top, side: plan.side });
+export function beside(from: Ball, v: { vx: number; vy: number; vz: number }, spin: { top: number; side: number }): number {
+  Object.assign(B, { x: from.x, y: from.y, z: from.z, vx: v.vx, vy: v.vy, vz: v.vz, top: spin.top, side: spin.side });
   for (let i = 0; i < 400; i++) {
     const touch = stepBall(B, STEP);
     if (B.z < -FAIR.z) return Math.abs(B.x);

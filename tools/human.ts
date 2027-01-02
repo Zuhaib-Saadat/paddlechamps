@@ -3,6 +3,7 @@
 import { BODY, COURT, LEAD, STEP, TABLE, type Side } from '../src/core/constants.ts';
 import { Rng, clamp, span } from '../src/core/math.ts';
 import { TOSS, type Match } from '../src/core/match.ts';
+import type { ServeKind } from '../src/core/serve.ts';
 import { flourish, isStyle, leap, swipe, tap, type Stroke } from '../src/core/shots.ts';
 
 export interface Person {
@@ -33,6 +34,9 @@ export const PEOPLE: Person[] = [
   { name: 'good', react: 0.28, turn: 0.12, place: 0.12, spread: 0.042, aim: 0.2, corners: 0.6, smash: 0.85, fit: 0.85 },
   { name: 'expert', react: 0.24, turn: 0.1, place: 0.08, spread: 0.03, aim: 0.14, corners: 0.8, smash: 0.95, fit: 0.96 },
 ];
+
+/** What they serve: the simple one as often as all the others together. */
+const SERVES: ServeKind[] = ['simple', 'simple', 'simple', 'fast', 'swing', 'chop'];
 
 export class Human {
   private rng: Rng;
@@ -82,10 +86,18 @@ export class Human {
           this.seenServe = m.readyT;
           this.from = m.readyT + 0.6 + r.next();
         }
-        if (m.t >= this.from) m.toss(side);
-      } else if (!this.served && m.t >= m.tossT + TOSS.best - LEAD + this.off(1)) {
+        if (m.t >= this.from && m.toss(side)) this.kind = this.serves ?? SERVES[Math.floor(r.next() * SERVES.length)]!;
+      } else if (!this.served && (this.kind === 'simple' || m.t >= m.tossT + TOSS.best - LEAD + this.off(1))) {
         this.served = true;
-        m.swing(side, swipe({ aim: clamp(this.normal() * who.aim * 1.5, -1, 1), pace: r.range(0.2, 0.9) }));
+        m.swing(
+          side,
+          swipe({
+            aim: clamp(this.normal() * who.aim * 1.5, -1, 1),
+            pace: r.range(0.2, 0.9),
+            up: this.kind !== 'chop',
+            curve: this.kind === 'swing' ? (r.next() < 0.5 ? -1 : 1) * r.range(0.4, 1) : 0,
+          }),
+        );
       }
       return;
     }
@@ -154,6 +166,9 @@ export class Human {
     }
   }
   private wrong = [0, 0];
+  private kind: ServeKind = 'simple';
+  /** Always this serve, or any of them. */
+  serves: ServeKind | null = null;
   private once = 0;
   /** One draw per swing, kept until it is used. */
   private off(k: number) {

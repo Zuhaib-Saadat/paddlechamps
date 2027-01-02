@@ -106,7 +106,17 @@ A shot around the world and a snake need a tenth more exactness than a normal sh
 
 ## 6. Serving
 
-A resting thumb throws the ball up, the swipe hits it. A quick swipe up alone is a normal serve; the exact moment makes a sharp one. All swipe kinds work once the ball is in the air; before that a quick swipe sideways or down is a dance. The rules are the real ones: own half first, two serves each, a lead of two to win.
+A quick swipe up is a whole serve: safe and medium fast. A resting thumb throws the ball up, and the swipe that meets it makes one of three others (`src/core/serve.ts`), with the same swipes as in a rally:
+
+| Swipe | Serve | What it is for |
+|---|---|---|
+| Straight up | **Fast serve**: flat, deep, much topspin | there 0.2 s sooner than the simple one |
+| In a curve | **Swing serve**: bends the way it was drawn, more with a rounder swipe | makes them run |
+| Down | **Chop serve**: short, backspin | a tap drops it into the net |
+
+The swipe aims, its speed makes the serve faster and deeper, and the ring says when. Badly met, each of them turns into the same slow, high ball. The throw always has the same height: a second gesture for it would only make serving complicated. Between equal players every kind comes back at least nine times in ten and none is clearly the best (`npm run balance:serve`). The rest of the swipe counts until a tenth of a second after the ball is hit, because a bend takes that long to draw. No serve passes the other player further than 1.7 m beside the middle. Opponents serve in their own way (`habit` in `roster.ts`) and sometimes meet the ball badly.
+
+With the ball still in the hand, a quick swipe sideways or down is a dance. The rules are the real ones: own half first, two serves each, a lead of two to win.
 
 ## 7. Opponents
 

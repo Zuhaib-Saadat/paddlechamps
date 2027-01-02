@@ -18,6 +18,7 @@
     "balance:run": "node --import ./tools/ts.mjs tools/run.ts",
     "balance:career": "node --import ./tools/ts.mjs tools/career.ts",
     "balance:style": "node --import ./tools/ts.mjs tools/returns.ts",
+    "balance:serve": "node --import ./tools/ts.mjs tools/serves.ts",
     "balance:repeat": "node --import ./tools/ts.mjs tools/repeat.ts",
     "balance:xp": "node --import ./tools/ts.mjs tools/xp.ts"
   },

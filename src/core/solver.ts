@@ -117,11 +117,12 @@ function solve(from: Ball, spot: Spot, speed: number, top: number, side: number)
 /**
  * A serve touches the server's own half first. Tries several downward angles and, for each, the speed that makes the
  * second bounce land on the spot; keeps the one with a sensible first bounce that is closest to the wanted clearance.
+ * as: a serve much like it, whose angle is taken over, which saves most of the work.
  */
-export function aimServe(from: Ball, spot: Spot, top: number, side: number, clear: number, soft = 1): Launch {
+export function aimServe(from: Ball, spot: Spot, top: number, side: number, clear: number, soft = 1, as?: Launch): Launch {
   let best: Launch | null = null,
     bestCost = Infinity;
-  for (let vy = -2.4; vy <= 0.6; vy += 0.2) {
+  for (let vy = as ? as.vy : -2.4; vy <= (as ? as.vy : 0.6); vy += 0.2) {
     let aimX = spot.x,
       lo = 1.2,
       hi = 7.5,
@@ -154,7 +155,7 @@ export function aimServe(from: Ball, spot: Spot, top: number, side: number, clea
       best = { vx, vy, vz, time: r.t, clear: over };
     }
   }
-  return best ?? { vx: 0, vy: -0.8, vz: -3.4, time: 1, clear: 0.05 };
+  return best ?? as ?? { vx: 0, vy: -0.8, vz: -3.4, time: 1, clear: 0.05 };
 }
 
 function serveFlight(from: Ball, vx: number, vy: number, vz: number, top: number, side: number) {

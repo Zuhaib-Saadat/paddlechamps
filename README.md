@@ -4,19 +4,20 @@
 
 ## How to play
 
-| Phone                                                                | What happens                                                           | Computer       |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------- |
-| turn it like a steering wheel                                        | run left and right                                                     | A, D           |
-| tip it forward or back                                               | step to the table and lean in over it for a short ball, or step away   | W, S           |
-| swipe up as the ring closes                                          | drive (topspin); a faster flick is a faster ball                       | drag the mouse |
-| swipe diagonally                                                     | aim                                                                    |                |
-| swipe up in an arc                                                   | the ball bends the same way                                            |                |
-| swipe down                                                           | chop (backspin); short and gentle is a drop shot                       |                |
-| tap                                                                  | block, the safest answer to a smash; from far back a lob               | Space or click |
-| hold, then swipe up                                                  | power shot, and a smash when the ring is gold. Mistime it and you miss |                |
-| draw a circle, done as the ring closes                               | around the world: once around yourself and into the ball               |                |
-| step back into the purple circle, let the ball drop, draw an S       | snake: from below the table, bends in the air and kicks away           |                |
-| tap, press again at once and hold, swipe up at the top of the bounce | jump smash: no ring helps with this one                                |                |
+| Phone                                                                | What happens                                                            | Computer       |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------- |
+| turn it like a steering wheel                                        | run left and right                                                      | A, D           |
+| tip it forward or back                                               | step to the table and lean in over it for a short ball, or step away    | W, S           |
+| swipe up as the ring closes                                          | drive (topspin); a faster flick is a faster ball                        | drag the mouse |
+| swipe diagonally                                                     | aim                                                                     |                |
+| swipe up in an arc                                                   | the ball bends the same way                                             |                |
+| swipe down                                                           | chop (backspin); short and gentle is a drop shot                        |                |
+| tap                                                                  | block, the safest answer to a smash; from far back a lob                | Space or click |
+| hold, then swipe up                                                  | power shot, and a smash when the ring is gold. Mistime it and you miss  |                |
+| at your serve: swipe up, or hold to throw the ball and then swipe    | simple serve; thrown: up is fast and deep, a curve bends, down is short |                |
+| draw a circle, done as the ring closes                               | around the world: once around yourself and into the ball                |                |
+| step back into the purple circle, let the ball drop, draw an S       | snake: from below the table, bends in the air and kicks away            |                |
+| tap, press again at once and hold, swipe up at the top of the bounce | jump smash: no ring helps with this one                                 |                |
 
 Timing is everything: on the beat the ball goes exactly where you aimed. Too late and it floats up, an invitation for the other side to smash. Too early and it dives.
 
@@ -45,6 +46,7 @@ npm run balance:career             # the same people, run after run: how often a
 npm run balance:xp                 # how quickly they get levels, coins and style points with 20 minutes a day
 npm run balance:style              # how many of the shots for show come back
 npm run balance:repeat             # what the same shot is worth when somebody plays nothing else
+npm run balance:serve              # what each kind of serve is worth between equal players
 npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095
 ```

@@ -1,5 +1,5 @@
 // What happens on the court, told with words, sounds and vibration: every event of the match passes through here.
-import { GRADES, LAST_WORDS, MISSED, SHOTS } from './calls.ts';
+import { GRADES, LAST_WORDS, MISSED, SERVES, SHOTS } from './calls.ts';
 import { clamp } from '../core/math.ts';
 import type { GameEvent } from '../core/match.ts';
 import { isStyle, smashes } from '../core/shots.ts';
@@ -9,6 +9,16 @@ import type { Tone } from './store.ts';
 import { SPIN } from '../render/ballview.ts';
 import { kmh } from '../profile.ts';
 import type { Game } from '../game.ts';
+
+/** First that there are two ways to serve, later what the three serves with a thrown ball are. n: which time this is, from 1 on. */
+const serveHint = (n: number) =>
+  n <= 3
+    ? 'Your serve. Just swipe up, or hold to throw the ball first'
+    : [
+        'Hold to throw the ball, then swipe straight up for a fast serve',
+        'Hold to throw the ball, then swipe in a curve for a swing serve',
+        'Hold to throw the ball, then swipe down for a chop serve',
+      ][(n - 1) % 3]!;
 
 export class Commentary {
   private readonly game: Game;
@@ -118,7 +128,7 @@ export class Commentary {
         } else if (e.server === 0 && this.hinted < 2 && !this.game.lesson && this.game.saved.seen.serve < 12) {
           this.hinted++;
           this.game.saved.seen.serve++;
-          this.game.ui.set({ hint: 'Your serve. Just swipe up, or hold to throw the ball first' });
+          this.game.ui.set({ hint: serveHint(this.game.saved.seen.serve) });
         } else if (
           e.server === 1 &&
           this.hinted < 2 &&
@@ -192,11 +202,12 @@ export class Commentary {
             text,
             true,
           );
-        else this.say(p.x + out * 0.8, 1.05, p.z - 0.05, text, tone, e.shot === 'serve' ? '' : (SHOTS[e.shot] ?? ''));
+        else this.say(p.x + out * 0.8, 1.05, p.z - 0.05, text, tone, e.serve ? SERVES[e.serve] : (SHOTS[e.shot] ?? ''));
         break;
       }
       case 'refined':
-        if (e.side === 0 && e.shot !== e.was && u.call) this.game.ui.set({ call: { ...u.call, sub: SHOTS[e.shot] ?? '' } });
+        if (e.side === 0 && e.serve && u.call) this.game.ui.set({ call: { ...u.call, sub: SERVES[e.serve] } });
+        else if (e.side === 0 && e.shot !== e.was && u.call) this.game.ui.set({ call: { ...u.call, sub: SHOTS[e.shot] ?? '' } });
         break;
       case 'whiff':
         if (e.side === 0) {

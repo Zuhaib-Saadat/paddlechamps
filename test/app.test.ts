@@ -51,6 +51,7 @@ function pupil(seconds: number) {
     said = 0;
   const into = () => {
     m.onlyServer = l.step.server ?? 1;
+    m.coach = 1;
     brains.length = 0;
     if (l.step.style) brains.push(new Brain(m, 1, l.step.style, 7 + l.n));
     if (l.n) m.again();
@@ -65,7 +66,10 @@ function pupil(seconds: number) {
     else m.move(0, 0, 1.95);
     if (m.phase === 'serve' && m.server === 0) {
       if (m.tossT === null) m.toss(0);
-      else if (m.t >= m.tossT + TOSS.best - LEAD && !me.swing) m.swing(0, swipe());
+      else if (m.t >= m.tossT + TOSS.best - LEAD && !me.swing) {
+        m.swing(0, swipe({ up: l.show !== 'down' }));
+        if (l.show === 'curve') bend = m.t + LEAD + 0.03;
+      }
     }
     if (m.receiver === 0 && inc && hit !== m.hitT) {
       const smash = s.show === 'hold' && inc.high;
@@ -96,7 +100,7 @@ function pupil(seconds: number) {
       into();
     }
   }
-  assert.fail(`stuck in lesson ${l.n + 1}, "${l.step.title}", with ${l.done} of ${l.step.need}`);
+  assert.fail(`stuck in lesson ${l.n + 1}, "${l.step.title}", with ${l.done} of ${l.step.need}, after ${when}`);
 }
 test('every lesson can be finished by doing what it says, in about three minutes', () => {
   const { when } = pupil(240);

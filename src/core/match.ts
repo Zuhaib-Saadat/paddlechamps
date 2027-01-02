@@ -23,7 +23,7 @@ import {
   type Used,
   type Windows,
 } from './shots.ts';
-import { aimServe } from './solver.ts';
+import { launchServe, planServe, serveKind, type ServeKind } from './serve.ts';
 
 /** What makes the game kinder for one side. */
 export interface Help {
@@ -56,6 +56,9 @@ export interface Swing {
   hitAt: number;
   /** What this side had already made of height and spin before this shot. */
   used?: Readonly<Used>;
+  /** A serve: was the ball thrown first, and which kind came of it. */
+  thrown?: boolean;
+  serve?: ServeKind;
 }
 
 /** A player in their OWN frame: x to their right, z away from the net. */
@@ -122,6 +125,8 @@ export type GameEvent =
       type: 'hit';
       side: Side;
       shot: ShotKind;
+      /** Only known where the serve was hit. */
+      serve?: ServeKind;
       grade: Grade;
       e: number;
       x: number;
@@ -135,7 +140,7 @@ export type GameEvent =
       rally: number;
     }
   /** The rest of the swipe has corrected the ball: it may even have become another kind of shot. */
-  | { type: 'refined'; side: Side; shot: ShotKind; was: ShotKind }
+  | { type: 'refined'; side: Side; shot: ShotKind; was: ShotKind; serve?: ServeKind }
   /** dizzy: a shot for show that came too early, and which way round it went. */
   | { type: 'whiff'; side: Side; why: 'early' | 'late' | 'reach'; dizzy?: { shot: Style; way: 1 | -1 } }
   /** The ball bounces off the head of somebody who is dizzy. The point follows at once. */
@@ -153,6 +158,8 @@ export type GameEvent =
 
 export type Phase = 'serve' | 'rally' | 'relay' | 'point' | 'over';
 
+/** Seconds after a serve was hit in which the rest of the swipe still counts. */
+const REFINE_SERVE = 0.1;
 export const TOSS = { up: 2.3, y: 0.98, best: 0.7, z: 0.4, x: 0.05 } as const;
 /** From this many seconds before contact on, the best moment no longer moves with the player's feet: whoever trusts the ring must be able to rely on it. */
 export const LOCK = 0.34;
@@ -223,6 +230,8 @@ export class Match {
   goneT = -1;
   /** What each side has already made of height and spin in this rally. */
   used: [Readonly<Used>, Readonly<Used>] = [FRESH, FRESH];
+  /** The coach of a lesson: height and spin never wear off, or a good pupil would wait in vain for the ball the lesson is about. */
+  coach: Side | null = null;
   private hops = 0;
   private bounced = 0;
   /** Which point of the path has been fixed as the best one, or -1. */
@@ -435,6 +444,7 @@ export class Match {
     if (change < 0.05) return;
     sw.stroke = next;
     if (this.queued) this.queued = next;
+    if (sw.thrown) return this.refineServe(side, sw);
     if (
       !sw.done ||
       !sw.from ||
@@ -455,6 +465,19 @@ export class Match {
     this.feel(top, bend);
     this.look();
     this.emit({ type: 'refined', side, shot: plan.kind, was });
+  }
+
+  /** The same for a serve. A bend takes longer to draw than the racket needs, so there is a little more time, but only until the ball touches the table. */
+  private refineServe(side: Side, sw: Swing) {
+    if (!sw.done || !sw.from || this.hitter !== side || this.phase !== 'rally' || this.t - sw.hitAt > REFINE_SERVE) return;
+    if (!this.serving || this.servedOwn) return;
+    const b = newBall();
+    this.launchServe(b, this.players[side], sw);
+    for (let i = Math.round((this.t - sw.hitAt) / STEP); i > 0; i--) if (stepBall(b, STEP)) return;
+    copyBall(b, this.ball);
+    this.feel(b.top, b.side);
+    this.look();
+    this.emit({ type: 'refined', side, shot: 'serve', was: 'serve', serve: sw.serve! });
   }
 
   /** For the network and for lessons: puts the ball in the air just as if `side` had hit it. */
@@ -654,7 +677,7 @@ export class Match {
         this.players[side].help.tempo * (1 + 0.36 * this.heat),
         (sw.used ??= this.used[side]),
       );
-    this.used[side] = use(sw.used, r.plan.kind, r.peak);
+    this.used[side] = side === this.coach ? FRESH : use(sw.used, r.plan.kind, r.peak);
     ball.x = from.x * f;
     ball.y = from.y;
     ball.z = from.z * f;
@@ -896,6 +919,7 @@ export class Match {
       w,
       e,
       shot: 'serve',
+      thrown: !quick,
       done: false,
       miss: null,
       from: null,
@@ -928,24 +952,12 @@ export class Match {
   private serve(p: Player, sw: Swing) {
     sw.done = true;
     sw.hitAt = this.t;
-    const f = facing(p.side),
-      from = this.own(p.side, this.ball),
-      s = sw.stroke,
-      a = Math.abs(sw.e),
-      g = sw.w;
-    const grade: Grade = a <= g.perfect ? 'perfect' : a <= g.good ? 'good' : sw.e < 0 ? 'early' : 'late';
-    const weak = grade === 'early' || grade === 'late' ? clamp((a - g.good) / 0.2, 0.3, 1) : 0,
-      crisp = grade === 'perfect' ? 1 : 0;
-    from.y = 1.07; // always struck at the same height, or a late serve, hit lower, would come out faster than a good one
-    const bent = Math.abs(s.curve) >= 0.3 ? s.curve : 0,
-      down = s.kind === 'swipe' && !s.up;
-    const top = (down ? -0.85 : 0.55) * (1 - 0.7 * weak) * (1 + 0.15 * crisp),
-      side = bent * (down ? 0.75 : 1) * (1 - 0.6 * weak);
-    const depth = down ? lerp(0.5, 0.95, s.pace) : lerp(0.85, 1.12, s.pace),
-      x = s.aim * (TABLE.halfW - 0.15) * (1 - 0.6 * weak);
-    const soft = lerp(down ? 0.95 : 0.88, down ? 0.8 : 0.66, s.pace) / p.help.tempo + 0.22 * weak - 0.05 * crisp;
-    const L = aimServe(from, { x, z: -lerp(depth, 0.75, weak) }, top, side, 0.05 + 0.14 * weak, soft);
-    Object.assign(this.ball, { x: from.x * f, y: from.y, z: from.z * f, vx: L.vx * f, vy: L.vy, vz: L.vz * f, top, side });
+    // Always struck at the same height, or a late serve, hit lower, would come out faster than a good one.
+    sw.from = { ...this.own(p.side, this.ball), y: 1.07 };
+    const a = Math.abs(sw.e),
+      grade: Grade = a <= sw.w.perfect ? 'perfect' : a <= sw.w.good ? 'good' : sw.e < 0 ? 'early' : 'late';
+    this.launchServe(this.ball, p, sw);
+    const b = this.ball;
     this.phase = 'rally';
     this.serving = true;
     this.servedOwn = false;
@@ -956,19 +968,31 @@ export class Match {
       type: 'hit',
       side: p.side,
       shot: 'serve',
+      serve: sw.serve!,
       grade,
       e: sw.e,
-      x: this.ball.x,
-      y: this.ball.y,
-      z: this.ball.z,
-      speed: Math.sqrt(L.vx ** 2 + L.vz ** 2),
-      top,
-      bend: side,
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      speed: Math.sqrt(b.vx ** 2 + b.vz ** 2),
+      top: b.top,
+      bend: b.side,
       charge: 0,
       stretch: 0,
       rally: 1,
     });
-    this.after(p.side, 'serve', { top, side });
+    this.after(p.side, 'serve', { top: b.top, side: b.side });
+  }
+  /** Launches from sw.from into `ball` (world frame). */
+  private launchServe(ball: Ball, p: Player, sw: Swing) {
+    const a = Math.abs(sw.e),
+      weak = a > sw.w.good ? clamp((a - sw.w.good) / 0.2, 0.3, 1) : 0,
+      f = facing(p.side),
+      from = sw.from!;
+    sw.serve = serveKind(sw.stroke, !!sw.thrown);
+    const o = planServe(sw.serve, sw.stroke, weak, a <= sw.w.perfect ? 1 : 0, p.help.tempo),
+      L = launchServe(from, o);
+    Object.assign(ball, { x: from.x * f, y: from.y, z: from.z * f, vx: L.vx * f, vy: L.vy, vz: L.vz * f, top: o.top, side: o.side });
   }
 
   // ---- the handover ----------------------------------------------------------------------------------------------

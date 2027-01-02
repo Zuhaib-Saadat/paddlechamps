@@ -32,7 +32,10 @@ const TURNING: Record<Ui['moves'], Line[]> = {
 const SHOT_LIST: Line[] = [
   ['up', 'Drive', 'Swipe up when the ring closes. A faster swipe makes a faster ball', '#ff9a2e'],
   ['aim', 'Aim', 'The ball goes where you swipe', '#7dffa8'],
-  ['serve', 'Serve', 'Hold to throw the ball, then swipe. Or just swipe up', '#ffffff'],
+  ['up', 'Simple serve', 'Just swipe up', '#ffffff'],
+  ['serve', 'Fast serve', 'Hold to throw the ball, then swipe straight up when the ring closes. It lands deep and comes fast', '#ff9a2e'],
+  ['curve', 'Swing serve', 'Hold to throw the ball, then swipe in a curve. The rounder your swipe, the more the ball bends', '#c77dff'],
+  ['down', 'Chop serve', "Hold to throw the ball, then swipe down. It stays short, and they can't just tap it back", '#36c5ff'],
   ['down', 'Chop', 'Swipe down for a low, slow ball with backspin', '#36c5ff'],
   ['curve', 'Curve', 'Swipe up in a curve and the ball bends the same way', '#c77dff'],
   ['hold', 'Power and smash', "Hold, then swipe up. When the ring is gold, it's a smash", '#ffe14d'],

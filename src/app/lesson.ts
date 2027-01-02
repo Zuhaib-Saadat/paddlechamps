@@ -3,6 +3,7 @@ import type { Player as Style } from '../core/brain.ts';
 import { TABLE, type Side } from '../core/constants.ts';
 import type { GameEvent, Match } from '../core/match.ts';
 import { DISCO, TRICK, TWIST } from '../emotes.ts';
+import type { ServeKind } from '../core/serve.ts';
 import { isStyle } from '../core/shots.ts';
 import type { Gesture } from './store.ts';
 
@@ -27,6 +28,10 @@ export interface Step {
   /** Does this event bring the goal closer? */
   counts?: (e: GameEvent, m: Match) => boolean;
   nudge?: string;
+  /** Every one of these serves has to land once. */
+  each?: ServeKind[];
+  /** What to say after a serve without a throw, where a thrown ball is wanted. */
+  simple?: string;
   /** Here the ball rests: swipes are tricks, or everything there is to say is on offer. */
   says?: 'move' | 'any';
   /** Only swipes that begin in the lower part of the screen count. */
@@ -163,13 +168,25 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Serve',
-    text: 'Hold your thumb down to throw the ball up, then swipe when the ring closes. A quick swipe up works too.',
-    keys: 'Hold the button to throw the ball up, then drag when the ring closes. A quick drag up works too.',
+    text: 'Hold your thumb down to throw the ball up, then swipe when the ring closes.',
+    keys: 'Hold the button to throw the ball up, then drag when the ring closes.',
+    show: 'serve',
+    need: 2,
+    style: null,
+    server: 0,
+    counts: e => mine(e) && e.shot === 'serve' && e.serve !== 'simple',
+    simple: 'A quick swipe is fine in a match. Now hold first, so the ball goes up.',
+  },
+  {
+    title: 'Three serves',
+    text: 'Throw the ball, then swipe up for a fast serve, in a curve for a swing serve, or down for a chop serve.',
+    keys: 'Throw the ball, then drag up for a fast serve, in a curve for a swing serve, or down for a chop serve.',
     show: 'serve',
     need: 3,
     style: null,
     server: 0,
-    counts: e => mine(e) && e.shot === 'serve',
+    each: ['fast', 'swing', 'chop'],
+    simple: 'Hold your thumb down first, so the ball goes up.',
   },
   {
     title: 'Show off',
@@ -259,6 +276,9 @@ export const FLAIR: Step[] = [
   },
 ];
 
+/** How a serve is swiped once the ball is in the air. */
+const SWIPES: Record<ServeKind, Gesture> = { simple: 'up', fast: 'up', swing: 'curve', chop: 'down' };
+
 /** Follows the pupil through the steps. */
 export class Lesson {
   n = 0;
@@ -276,6 +296,8 @@ export class Lesson {
   private wrong = 0;
   /** What was shown off already: the racket, a dance. */
   private shown = new Set<string>();
+  /** The serve that is in the air. */
+  private served: ServeKind | null = null;
   /** One shot counts once: when the ball is hit, or a moment later, when the rest of the swipe has corrected it. */
   private fresh = false;
   private late = false;
@@ -289,7 +311,8 @@ export class Lesson {
   }
   /** The gesture on the card: first up for the racket, then sideways for the dance. */
   get show(): Gesture {
-    return this.step.says === 'move' && !this.shown.has('racket') ? 'trick' : this.step.show;
+    const next = this.step.each?.find(k => !this.shown.has(k));
+    return next ? SWIPES[next] : this.step.says === 'move' && !this.shown.has('racket') ? 'trick' : this.step.show;
   }
   get spot(): [number, number] | null {
     return this.step.spots?.[this.done] ?? null;
@@ -310,8 +333,16 @@ export class Lesson {
       }
       this.high = false;
     }
+    if (e.type === 'hit' || e.type === 'refined') this.served = e.side === 0 && e.shot === 'serve' ? (e.serve ?? null) : null;
+    if (s.simple && mine(e) && e.shot === 'serve') this.tip = e.serve === 'simple' ? s.simple : null;
     let hit = false;
-    if (s.show === 'aim') {
+    if (s.each) {
+      // It counts when it lands over there, and by then the whole swipe is known.
+      if (e.type === 'bounce' && e.side === 1 && this.served && s.each.includes(this.served) && !this.shown.has(this.served)) {
+        this.shown.add(this.served);
+        hit = true;
+      }
+    } else if (s.show === 'aim') {
       if ((mine(e) || (e.type === 'refined' && e.side === 0)) && this.fresh && !this.late) {
         const land = m.path?.touches.find(t => t.touch.kind === 'table')?.touch,
           x = land && land.kind === 'table' ? land.x / TABLE.halfW : 0;
@@ -384,6 +415,7 @@ export class Lesson {
   next(): boolean {
     this.done = this.left = this.right = this.wrong = 0;
     this.shown.clear();
+    this.served = null;
     this.high = false;
     this.tip = null;
     this.n++;

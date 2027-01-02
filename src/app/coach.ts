@@ -56,6 +56,7 @@ export class Coach {
       s = l.step,
       m = this.game.match;
     m.onlyServer = s.server ?? 1;
+    m.coach = 1;
     this.game.brains = s.style ? [new Brain(m, 1, s.style, this.game.seed++)] : [];
     if (l.n) m.again();
     this.game.world.spot(l.spot);

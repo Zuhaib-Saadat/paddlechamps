@@ -1,5 +1,6 @@
 // The short words that pop up around the table: how well a ball was hit, what it was, and why a point was lost.
 import type { Extra } from '../core/run.ts';
+import type { ServeKind } from '../core/serve.ts';
 import type { Grade, ShotKind } from '../core/shots.ts';
 import type { Answered } from '../profile.ts';
 import type { Tone } from './store.ts';
@@ -25,6 +26,8 @@ export const SHOTS: Partial<Record<ShotKind, string>> = {
   snake: 'Snake',
   jump: 'Jump smash',
 };
+/** The name of a serve. The simple one needs none. */
+export const SERVES: Record<ServeKind, string> = { simple: '', fast: 'Fast serve', swing: 'Swing serve', chop: 'Chop serve' };
 /** What the audience thinks of a streak. */
 export const PRAISE: Record<number, string> = {
   5: 'Nice!',

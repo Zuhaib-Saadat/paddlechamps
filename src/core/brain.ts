@@ -3,7 +3,8 @@
 // It never reads the player's input. Everything it knows, a person across the table could see.
 import { BODY, COURT, LEAD, STEP, TABLE, other, type Side } from './constants.ts';
 import { Rng, clamp, lerp, span } from './math.ts';
-import type { Incoming, Match } from './match.ts';
+import { TOSS, type Incoming, type Match } from './match.ts';
+import type { ServeKind } from './serve.ts';
 import { bends, flourish, leap, swipe, tap, windows, type Stroke, type Style } from './shots.ts';
 
 export interface Skill {
@@ -41,9 +42,10 @@ export interface Taste {
 export interface Habit {
   /** Where it likes to stand: 0 at the table, 1 far back. */
   back: number;
-  /** Serves: chance of backspin and of sidespin. */
+  /** Serves: chance of each kind (src/core/serve.ts). Whatever is left of 1 is the simple one. */
   serveChop: number;
   serveCurve: number;
+  serveFast?: number;
   /** Remembers where you usually play and waits there. */
   learns?: boolean;
   /** Plays left, right, left, right. */
@@ -87,6 +89,8 @@ export class Brain {
   private error = 0;
   private stroke: Stroke | null = null;
   private serveAt = 0;
+  /** The serve it has in mind, and how many seconds beside the best moment it will meet it. */
+  private toServe: { kind: ServeKind; off: number } | null = null;
   private turn = 1;
   private lean = 0;
   /** Going all out for this ball? null: has not looked yet. */
@@ -407,7 +411,7 @@ export class Brain {
   private serve() {
     const m = this.match,
       r = this.rng,
-      { habit, skill } = this.who;
+      { skill } = this.who;
     if (m.server !== this.side) {
       m.move(this.side, 0, this.homeZ() + 0.1);
       return;
@@ -421,24 +425,32 @@ export class Brain {
         m.toss(this.side);
         this.stroke = null;
         this.serveAt = 0;
+        this.toServe = null;
       }
       return;
     }
     const me = m.players[this.side];
     if (me.swing && !me.swing.done) return;
-    if (m.t >= m.tossT + 0.7 - LEAD) {
-      const a = r.next(),
-        aim = r.next() < skill.place ? (r.next() < 0.5 ? -1 : 1) * r.range(...CORNER) : r.bell() * 0.3;
-      m.swing(
-        this.side,
-        a < habit.serveChop
-          ? swipe({ aim, up: false, pace: r.next() })
-          : swipe({
-              aim,
-              pace: r.range(0.2, 0.9),
-              curve: a < habit.serveChop + habit.serveCurve ? (r.next() < 0.5 ? -1 : 1) * r.range(0.6, 1) : 0,
-            }),
-      );
-    }
+    this.toServe ??= this.pickServe();
+    const { kind, off } = this.toServe;
+    if (kind !== 'simple' && m.t < m.tossT + TOSS.best - LEAD + off) return;
+    this.toServe = null;
+    const aim = r.next() < skill.place ? (r.next() < 0.5 ? -1 : 1) * r.range(...CORNER) : r.bell() * 0.3,
+      way = r.next() < 0.5 ? -1 : 1;
+    m.swing(
+      this.side,
+      kind === 'chop'
+        ? swipe({ aim, up: false, pace: r.next() })
+        : swipe({ aim, pace: r.range(0.2, 0.9), curve: kind === 'swing' ? way * r.range(0.45, 1) : 0 }),
+    );
+  }
+  /** Which serve it will be, and how well it is met: like a thumb, most of the time nearly right, and now and then clearly not. */
+  private pickServe(): { kind: ServeKind; off: number } {
+    const r = this.rng,
+      { habit, skill } = this.who,
+      a = r.next(),
+      curve = habit.serveChop + habit.serveCurve,
+      kind = a < habit.serveChop ? 'chop' : a < curve ? 'swing' : a < curve + (habit.serveFast ?? 0) ? 'fast' : 'simple';
+    return { kind, off: r.next() < 0.5 * skill.slip ? (r.next() < 0.4 ? -1 : 1) * r.range(0.14, 0.26) : r.bell() * 0.07 };
   }
 }
