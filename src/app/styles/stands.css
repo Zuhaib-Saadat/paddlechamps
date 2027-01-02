@@ -1,0 +1,78 @@
+/* The stands: what friends say above their heads, and what somebody who watches can do. */
+.speech,
+.tagged {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform;
+}
+.speech {
+  padding-bottom: calc(1.6 * var(--u));
+  max-width: calc(52 * var(--u));
+}
+.speech > div {
+  background: var(--paper);
+  color: var(--night);
+  border-radius: calc(2.2 * var(--u));
+  padding: calc(0.9 * var(--u)) calc(2 * var(--u));
+  box-shadow:
+    0 0 0 calc(0.6 * var(--u)) var(--c),
+    0 calc(1 * var(--u)) calc(2 * var(--u)) rgb(4 12 44 / 0.35);
+  font-size: calc(3.7 * var(--u));
+  font-weight: 800;
+  line-height: 1.15;
+  animation: pop 0.16s;
+  transform-origin: var(--tail) 100%;
+}
+.speech span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.speech b {
+  margin-right: 0.4em;
+  color: #4a5578;
+}
+/* On a short screen a second line would reach down to the opponent. */
+@container (min-aspect-ratio: 1 / 2) {
+  .hud:not(.stands) .speech {
+    max-width: calc(66 * var(--u));
+  }
+  .hud:not(.stands) .speech span {
+    -webkit-line-clamp: 1;
+  }
+}
+.speech.low::after {
+  visibility: hidden;
+}
+.speech::after {
+  content: "";
+  position: absolute;
+  left: var(--tail);
+  bottom: 0;
+  transform: translateX(-50%);
+  border: calc(1.5 * var(--u)) solid transparent;
+  border-bottom: 0;
+  border-top: calc(1.8 * var(--u)) solid var(--c);
+}
+.tagged {
+  font-size: calc(3.2 * var(--u));
+  font-weight: 900;
+  line-height: 1;
+  padding: calc(0.7 * var(--u)) calc(1.6 * var(--u));
+  border-radius: 99px;
+  background: var(--orange);
+}
+.house .tagged {
+  font-size: calc(4.2 * var(--u));
+  padding: calc(0.9 * var(--u)) calc(2.2 * var(--u));
+  z-index: 0;
+  box-shadow: 0 0 0 calc(0.4 * var(--u)) rgb(255 255 255 / 0.9);
+}
+.tagged.foe {
+  background: #8b4fe0;
+}

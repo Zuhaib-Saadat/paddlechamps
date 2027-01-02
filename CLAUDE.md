@@ -1,6 +1,6 @@
 # Paddle Champs: how to work on it
 
-Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why) and the README for the folders and commands.
+Read [docs/SPEC.md](docs/SPEC.md) first (what the game is and why), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (where things are) and the README for the commands.
 
 ## House rules
 

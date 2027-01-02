@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App.tsx';
 import { breakdown, listen, slip } from './app/errors.ts';
 import { loadFonts } from './app/fonts.ts';
-import './app/styles.css';
+import './app/styles/index.ts';
 import { Game } from './game.ts';
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

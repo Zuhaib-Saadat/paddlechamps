@@ -1,0 +1,247 @@
+/* The title, the tour and the cards before a match. */
+h2 {
+  font-size: calc(8 * var(--u));
+  line-height: 1.05;
+}
+.rackets {
+  margin-left: auto;
+  display: flex;
+  gap: calc(0.6 * var(--u));
+  align-items: center;
+}
+.rackets button {
+  width: calc(10.5 * var(--u));
+  height: calc(12 * var(--u));
+  padding: calc(1 * var(--u));
+  border: 0;
+  border-radius: calc(2 * var(--u));
+  background: none;
+  opacity: 0.75;
+}
+.rackets button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.2);
+  opacity: 1;
+  box-shadow: inset 0 0 0 calc(0.5 * var(--u)) #fff;
+}
+.rackets svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.note {
+  font-size: calc(3.5 * var(--u));
+  opacity: 0.85;
+}
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: calc(1 * var(--u)) calc(5 * var(--u) + var(--sr)) calc(5 * var(--u) + var(--sb)) calc(5 * var(--u) + var(--sl));
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.cards::-webkit-scrollbar {
+  display: none;
+}
+.card {
+  font: inherit;
+  color: var(--night);
+  position: relative;
+  flex: 0 0 calc(43 * var(--u));
+  border: 0;
+  padding: calc(1.6 * var(--u)) calc(1.6 * var(--u)) calc(2.4 * var(--u));
+  border-radius: calc(3.4 * var(--u));
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 calc(1.2 * var(--u)) 0 rgb(4 12 44 / 0.4);
+  touch-action: pan-x;
+  transition: transform 0.1s;
+}
+.card:active {
+  transform: scale(0.97);
+}
+.card.next {
+  box-shadow:
+    0 0 0 calc(1.1 * var(--u)) var(--orange),
+    0 calc(2.2 * var(--u)) 0 rgb(4 12 44 / 0.4);
+}
+.card strong {
+  font:
+    400 calc(5.2 * var(--u)) / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+  margin-top: calc(1.6 * var(--u));
+  white-space: nowrap;
+}
+.card small {
+  font-size: calc(3.3 * var(--u));
+  color: #4a5578;
+  white-space: nowrap;
+}
+.card .stars {
+  margin-top: calc(0.8 * var(--u));
+}
+.face {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: calc(2.2 * var(--u));
+  overflow: hidden;
+}
+.face img {
+  width: 100%;
+  display: block;
+  animation: in 0.2s;
+  pointer-events: none;
+}
+.card.locked {
+  background: #c9d0e2;
+}
+.lock {
+  position: absolute;
+  top: calc(14 * var(--u));
+  width: calc(13 * var(--u));
+  color: #fff;
+}
+.lock svg {
+  fill: currentColor;
+  display: block;
+  filter: drop-shadow(0 calc(0.6 * var(--u)) 0 rgb(4 12 44 / 0.4));
+}
+.shake {
+  animation: shake 0.4s;
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(calc(-1.2 * var(--u)));
+  }
+  40%,
+  80% {
+    transform: translateX(calc(1.2 * var(--u)));
+  }
+}
+.stars {
+  display: inline-flex;
+  gap: calc(0.5 * var(--u));
+}
+.star {
+  width: calc(6 * var(--u));
+  display: block;
+  fill: rgb(12 28 77 / 0.16);
+  stroke: rgb(12 28 77 / 0.22);
+  stroke-width: 1.4;
+}
+.star.on {
+  fill: var(--gold);
+  stroke: #c98a00;
+}
+
+.versus .side {
+  gap: calc(2 * var(--u));
+}
+.where {
+  font-size: calc(3.7 * var(--u));
+  color: var(--sky);
+}
+.versus h2 {
+  font-size: calc(10.5 * var(--u));
+}
+.job {
+  font-size: calc(4.2 * var(--u));
+  opacity: 0.95;
+}
+blockquote {
+  position: relative;
+  align-self: flex-start;
+  background: var(--paper);
+  color: var(--night);
+  border-radius: calc(3 * var(--u));
+  padding: calc(2 * var(--u)) calc(3.4 * var(--u));
+  font-size: calc(4.3 * var(--u));
+  font-weight: 800;
+}
+blockquote::after {
+  content: "";
+  position: absolute;
+  right: calc(-2.6 * var(--u));
+  top: 50%;
+  border: calc(1.6 * var(--u)) solid transparent;
+  border-left-color: var(--paper);
+  border-right: 0;
+  border-left-width: calc(3 * var(--u));
+  transform: translateY(-50%);
+}
+/* After a match: whose words these are. */
+.quote {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+.quote .face {
+  flex: none;
+  width: calc(15 * var(--u));
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(0.7 * var(--u)) #fff;
+}
+.quote blockquote {
+  align-self: center;
+  padding-block: calc(1.4 * var(--u));
+  line-height: 1.2;
+}
+.quote blockquote b {
+  display: block;
+  font-size: calc(3.5 * var(--u));
+  color: #4a5578;
+}
+#ui .quote blockquote::after {
+  right: auto;
+  left: calc(-2.8 * var(--u));
+  top: 50%;
+  transform: translateY(-50%);
+  border: calc(1.6 * var(--u)) solid transparent;
+  border-left: 0;
+  border-right: calc(3 * var(--u)) solid var(--paper);
+}
+.tip {
+  font-size: calc(4 * var(--u));
+  max-width: 40ch;
+}
+.tip b {
+  background: var(--gold);
+  color: var(--night);
+  border-radius: calc(1.2 * var(--u));
+  padding: 0 0.5em;
+  margin-right: 0.3em;
+}
+.pick {
+  display: inline-flex;
+  background: rgb(6 18 56 / 0.6);
+  border-radius: calc(2.4 * var(--u));
+  padding: calc(0.7 * var(--u));
+  gap: calc(0.5 * var(--u));
+  align-self: flex-start;
+}
+.pick button {
+  font: inherit;
+  font-size: calc(3.7 * var(--u));
+  font-weight: 800;
+  color: #dbe6ff;
+  background: none;
+  border: 0;
+  border-radius: calc(1.8 * var(--u));
+  min-height: calc(8.6 * var(--u));
+  padding: 0 calc(2.8 * var(--u));
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.pick button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: #fff;
+  color: var(--night);
+}

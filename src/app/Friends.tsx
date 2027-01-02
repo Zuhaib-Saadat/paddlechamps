@@ -1,16 +1,16 @@
 // Friends: who has the game open, asking them to play, being asked, and the high scores of everybody.
 import { useEffect, useState } from 'react';
-import { Btn, type P } from './App.tsx';
 import type { ClubView } from './club.ts';
 import { bestRuns, ranking, type AskView, type FriendView } from './friends.ts';
 import { AddFriend, Ball, Check, Crown } from './icons.tsx';
-import { Rank } from './Locker.tsx';
 import { LEVELS, type Level } from './save.ts';
 import { useUi } from './store.ts';
 import { read } from '../wardrobe.ts';
+import { Btn, type P, Rank } from './parts.tsx';
 
 const points = (n: number) => n.toLocaleString('en-US'),
   ORDER = { here: 0, busy: 1, off: 2 } as const;
+
 const STATE = { here: 'In the game', busy: 'In a match', off: 'Not here right now' } as const;
 
 /** All friends, those who have the game open first. A tap on a name offers to take them off the list. */
@@ -75,6 +75,7 @@ export function FriendList({ game }: P) {
     </div>
   );
 }
+
 function Ask({ game, f }: P & { f: FriendView }) {
   const s = useUi(game.ui, u => u.pals.sent[f.id]),
     asked = s === 'wait' || s === 'here' || s === 'busy';
@@ -104,6 +105,7 @@ export function Befriend({ game, c, id, desk }: P & { c: ClubView; id: string; d
     </button>
   );
 }
+
 /** In the lobby, above the chat: somebody would like to be friends, or what has become of it. */
 export function Meet({ game, c }: P & { c: ClubView }) {
   const met = useUi(game.ui, u => u.met),
@@ -163,6 +165,7 @@ export function Invitation({ game }: P) {
   }, [a]);
   return !a || ['boot', 'play', 'grip', 'versus', 'watch'].includes(screen) ? null : <Ring key={a.from + a.code} game={game} a={a} />;
 }
+
 function Ring({ game, a }: P & { a: AskView }) {
   useEffect(() => {
     game.sound.spot();
@@ -186,6 +189,7 @@ function Ring({ game, a }: P & { a: AskView }) {
 
 const NAMES: Record<Level, string> = { easy: 'Relaxed', normal: 'Normal', pro: 'Pro' },
   day = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
 /** The endless rally: this player's best runs, and the ranking of everybody. */
 export function Scores({ game }: P) {
   const [level, set] = useState<Level>(game.saved.settings.level),

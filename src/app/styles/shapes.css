@@ -1,0 +1,418 @@
+/* What is different on wide, short and upright screens. */
+/* A short screen: the last match in fewer words. */
+@container (min-aspect-ratio: 1 / 2) and (max-aspect-ratio: 1 / 1) {
+  .news .mine {
+    display: none;
+  }
+  .news h3 {
+    font-size: calc(7 * var(--u));
+  }
+  .open {
+    min-height: calc(5 * var(--u));
+  }
+  .chat {
+    min-height: calc(24 * var(--u));
+  }
+}
+
+/* Wide: the logo needs the corner on the left, so the badge stands next to the gear. */
+:root[data-shape="wide"] #ui .badge {
+  left: auto;
+  right: calc(32.5 * var(--u) + var(--sr));
+}
+/* Wide: what a match has brought is smaller and scrolls if it has to, the buttons below it always show. */
+:root[data-shape="wide"] .result {
+  --u: 0.8cqh;
+}
+:root[data-shape="wide"] .result .side {
+  width: max(47cqw, calc(114 * var(--u)));
+  padding-right: calc(9 * var(--u));
+}
+:root[data-shape="wide"] .result .body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: calc(2.4 * var(--u));
+  overflow: hidden auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #fff transparent;
+  padding: calc(1.5 * var(--u));
+  margin: calc(-1.5 * var(--u));
+}
+:root[data-shape="wide"] .result .body > * {
+  flex: none;
+}
+@container (max-aspect-ratio: 8 / 5) {
+  :root[data-shape="wide"] :is(.sets, .shots) {
+    grid-template-columns: 1fr;
+  }
+  :root[data-shape="wide"] .panel.wide {
+    width: calc(104 * var(--u));
+  }
+}
+/* Wide: the menus of the online mode on the left, the arena on the right. */
+:root[data-shape="wide"] .meet {
+  --u: 0.76cqh;
+  padding-left: calc(5 * var(--u) + var(--sl));
+  padding-right: max(calc(4 * var(--u)), 100cqw - 96 * var(--u));
+}
+:root[data-shape="wide"] .meet::before {
+  background:
+    linear-gradient(90deg, rgb(8 20 62 / 0.94), rgb(8 20 62 / 0.8) calc(88 * var(--u)), transparent calc(130 * var(--u))),
+    radial-gradient(ellipse 80% 80% at 64% 46%, transparent 46%, rgb(5 12 44 / 0.6) 110%);
+}
+:root[data-shape="wide"] .open {
+  flex: 0 0 0;
+  min-height: 0;
+  margin-top: calc(-2.6 * var(--u));
+}
+:root[data-shape="wide"] .arena {
+  position: absolute;
+  left: calc(110 * var(--u));
+  right: calc(4 * var(--u));
+  top: calc(4 * var(--u));
+  margin: 0 auto;
+}
+:root[data-shape="wide"] .meet .chat {
+  flex: 1 1 auto;
+}
+:root[data-shape="wide"] :is(.dock, .tray) {
+  left: auto;
+  --u: 0.8cqh;
+}
+:root[data-shape="wide"] .dock {
+  max-width: calc(84 * var(--u));
+}
+:root[data-shape="wide"] .tray {
+  width: calc(94 * var(--u));
+}
+
+/* Upright: the scene on top, everything to tap below, where the thumb is. */
+:root[data-shape="tall"] {
+  #ui {
+    --u: min(1.06cqw, 0.6cqh);
+  }
+  .side {
+    right: 0;
+    top: auto;
+    width: auto;
+    max-width: none;
+    padding: calc(16 * var(--u)) calc(5 * var(--u)) calc(6 * var(--u) + var(--sb));
+    background: linear-gradient(0deg, rgb(10 28 77 / 0.94), rgb(10 28 77 / 0.84) 76%, transparent);
+    animation-name: lift;
+  }
+  .side .row {
+    width: 100%;
+  }
+  .side .row .btn:not(.round) {
+    flex: 1 1 auto;
+    padding-inline: calc(2.5 * var(--u));
+  }
+  .side .row .btn.main b {
+    font-size: calc(5.6 * var(--u));
+  }
+  .title .side {
+    top: 0;
+    justify-content: flex-start;
+    align-items: center;
+    padding-top: calc(17 * var(--u) + var(--st));
+    background: linear-gradient(0deg, rgb(10 28 77 / 0.92), rgb(10 28 77 / 0.7) 26%, transparent 44%, transparent 72%, rgb(10 28 77 / 0.7));
+  }
+  .title .logo {
+    font-size: calc(17 * var(--u));
+    margin: 0;
+  }
+  .tagline {
+    margin-top: auto;
+    font-size: calc(4.8 * var(--u));
+  }
+  .title nav {
+    width: 100%;
+    align-items: stretch;
+  }
+  .title nav > .btn {
+    min-width: 0;
+  }
+  .title nav .btn {
+    min-height: calc(15 * var(--u));
+  }
+  .tour header {
+    flex-wrap: wrap;
+  }
+  .rackets {
+    width: 100%;
+    margin: 0;
+    min-height: calc(12 * var(--u));
+    justify-content: space-between;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    align-content: start;
+    gap: calc(4 * var(--u));
+    overflow: hidden auto;
+    touch-action: pan-y;
+  }
+  .card {
+    touch-action: pan-y;
+  }
+  .versus .side {
+    gap: calc(2.6 * var(--u));
+  }
+  blockquote::after {
+    right: auto;
+    left: calc(8 * var(--u));
+    top: calc(-2.9 * var(--u));
+    transform: none;
+    border: calc(1.6 * var(--u)) solid transparent;
+    border-top: 0;
+    border-bottom: calc(3 * var(--u)) solid var(--paper);
+  }
+  .tip {
+    max-width: none;
+  }
+  .versus .pick {
+    align-self: stretch;
+  }
+  .versus .pick button {
+    flex: 1;
+    min-height: calc(10.5 * var(--u));
+    font-size: calc(4.2 * var(--u));
+  }
+  .hud .corner {
+    flex-direction: column;
+  }
+  .hud .btn.level {
+    position: fixed;
+    left: calc(3 * var(--u) + var(--sl));
+    top: calc(27 * var(--u) + var(--st));
+  }
+  /* The lesson's card fills the left: here the button is round, below Pause, with its name under it. */
+  .hud.teach .corner {
+    align-items: center;
+    right: calc(1.75 * var(--u) + var(--sr));
+    width: calc(13 * var(--u));
+  }
+  .hud.teach .btn.level {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: calc(10.5 * var(--u));
+    padding: 0;
+    justify-content: center;
+    order: 1;
+  }
+  .hud.teach .btn.level b {
+    position: absolute;
+    top: calc(12 * var(--u));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: calc(2.7 * var(--u));
+    text-shadow:
+      0 0 calc(0.8 * var(--u)) var(--deep),
+      0 0 calc(0.8 * var(--u)) var(--deep),
+      0 calc(0.2 * var(--u)) calc(0.4 * var(--u)) var(--deep);
+  }
+  .stands .rally {
+    top: calc(44 * var(--u) + var(--st));
+  }
+  .rail {
+    left: calc(3 * var(--u) + var(--sl));
+    width: auto;
+  }
+  .throw {
+    gap: calc(1 * var(--u));
+  }
+  .throw button {
+    height: calc(12 * var(--u));
+    font-size: calc(9.6 * var(--u));
+  }
+  .rally {
+    top: calc(30 * var(--u) + var(--st));
+    right: calc(3 * var(--u) + var(--sr));
+  }
+  .banner {
+    top: 33cqh;
+  }
+
+  .mult {
+    right: calc(3 * var(--u) + var(--sr));
+    top: calc(26 * var(--u));
+    width: calc(14.5 * var(--u));
+    height: calc(14.5 * var(--u));
+  }
+  .mult b {
+    font-size: calc(7 * var(--u));
+  }
+  .mult.top b {
+    font-size: calc(6 * var(--u));
+  }
+  .inrow {
+    right: calc(3 * var(--u) + var(--sr));
+    top: calc(42 * var(--u));
+    width: calc(14.5 * var(--u));
+  }
+  .inrow b {
+    font-size: calc(7.6 * var(--u));
+  }
+  .title nav .btn.hero {
+    min-height: calc(23 * var(--u));
+  }
+  .title nav .btn.hero b {
+    font-size: calc(9.4 * var(--u));
+  }
+  .title nav .row .btn {
+    flex-basis: 0;
+  }
+  .title nav .row .btn b {
+    font-size: calc(5 * var(--u));
+  }
+  .runs dl {
+    max-width: none;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .runs dl div {
+    font-size: calc(4.3 * var(--u));
+  }
+  .total b {
+    font-size: calc(19 * var(--u));
+  }
+  .dock ~ .hint {
+    bottom: calc(34 * var(--u) + var(--sb));
+  }
+  .hint {
+    left: calc(6 * var(--u));
+    right: calc(6 * var(--u));
+    bottom: calc(9 * var(--u) + var(--sb));
+    transform: none;
+    white-space: normal;
+    text-align: center;
+    border-radius: calc(4 * var(--u));
+    font-size: calc(4.4 * var(--u));
+  }
+  .grip {
+    width: calc(76 * var(--u));
+  }
+  .grip p {
+    white-space: normal;
+  }
+  .stickhint {
+    bottom: calc(24 * var(--u) + var(--sb));
+  }
+  /* My player stands on top, everything to choose from lies below. */
+  .locker {
+    display: flex;
+    flex-direction: column;
+  }
+  .locker::before {
+    display: none;
+  }
+  .locker > header {
+    background: linear-gradient(rgb(10 28 77 / 0.78), rgb(10 28 77 / 0.5) 70%, transparent);
+    padding-right: calc(3 * var(--u) + var(--sr));
+  }
+  .locker > header .pick button {
+    min-height: calc(9.4 * var(--u));
+    font-size: calc(4.4 * var(--u));
+  }
+  .locker .stand {
+    flex: 1;
+    min-height: 0;
+  }
+  #ui .locker .ready {
+    right: auto;
+    left: 50%;
+    bottom: calc(min(112 * var(--u), 58cqh) + 2.4 * var(--u));
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .shelf {
+    flex: none;
+    height: min(calc(112 * var(--u)), 58cqh);
+    padding-top: calc(3 * var(--u));
+    background: var(--blue);
+    border-radius: calc(5 * var(--u)) calc(5 * var(--u)) 0 0;
+    box-shadow:
+      inset 0 calc(0.6 * var(--u)) 0 rgb(255 255 255 / 0.92),
+      0 calc(-1 * var(--u)) calc(3 * var(--u)) rgb(4 12 44 / 0.35);
+  }
+  .till .btn {
+    width: 100%;
+  }
+  .result #ui .earned,
+  .result .earned {
+    width: 100%;
+  }
+  .lesson {
+    right: calc(16.5 * var(--u) + var(--sr));
+    width: auto;
+    max-width: none;
+    padding: calc(2.2 * var(--u)) calc(2.6 * var(--u));
+    gap: calc(2.4 * var(--u));
+  }
+  .lesson p {
+    font-size: calc(4.2 * var(--u));
+  }
+  .panel,
+  .panel.wide {
+    width: calc(92 * var(--u));
+    max-width: 94cqw;
+  }
+  .sets,
+  .shots {
+    grid-template-columns: 1fr;
+  }
+  .set .pick button {
+    min-height: calc(9.5 * var(--u));
+  }
+  .move {
+    width: calc(17 * var(--u));
+    height: calc(22 * var(--u));
+  }
+  .snake .way,
+  .snake .dot {
+    scale: none;
+  }
+  .phone {
+    width: calc(11.5 * var(--u));
+    height: calc(20 * var(--u));
+  }
+  .phone .net {
+    left: 0;
+    right: 0;
+    top: 50%;
+    bottom: auto;
+    width: auto;
+    border-left: 0;
+    border-top: calc(0.4 * var(--u)) solid rgb(255 255 255 / 0.4);
+  }
+  .shots .move {
+    margin-block: calc(-2.4 * var(--u));
+  }
+}
+@keyframes lift {
+  from {
+    transform: translateY(8cqh);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hop,
+  .move .phone,
+  .move .dot {
+    animation-duration: 3.5s;
+  }
+  .screen,
+  .side,
+  .panel,
+  .tray,
+  .dock,
+  .dock .more,
+  .quip.sticker img {
+    animation: none !important;
+  }
+}

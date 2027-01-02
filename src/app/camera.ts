@@ -88,7 +88,7 @@ export class Camera {
     c.fov = lerp(c.fov, w.fov, e);
     this.world.shot(c.k, c.pos, c.look, c.fov);
   }
-  /** The locker: the player in the part of the picture that the shelf leaves free, as near as its page needs. The numbers are those of styles.css. */
+  /** The locker: the player in the part of the picture that the shelf leaves free, as near as its page needs. The numbers are those of styles/shapes.css. */
   private mirror(to: (k: number, pos: P3, look: P3, fov: number) => void, hand: number) {
     const { width: w, height: h, tall } = this.controls,
       p = this.world.playerAt(0),

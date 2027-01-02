@@ -20,7 +20,8 @@
 | `meet/room.ts` | The line of a lobby, without any network, so that it can be tested |
 | `meet/pass.ts` | Passes for the relay: who gets one and how many there are a day |
 | `meet/check.ts` | Asks Cloudflare whether the key for the relay works, every time the game is published |
-| `meet/worker.ts` | The meeting place itself: a Cloudflare Worker with one Durable Object per lobby. It passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
+| `meet/worker.ts` | The way into the meeting place, a Cloudflare Worker |
+| `meet/rooms.ts`, `queue.ts`, `desks.ts` | Its three kinds of Durable Objects. One `Rooms` per lobby passes messages on and keeps the line; an hour after the last one has left it forgets the lobby |
 | `meet/desk.ts` | The rules of a player's desk: friends, invitations, high scores. Pure, tested in `test/desk.test.ts` |
 | `src/app/friends.ts`, `src/app/Friends.tsx` | The same from the phone: the line to the desk, and the lists, invitations and high scores on the screen |
 
@@ -103,7 +104,7 @@ Nothing up to 100,000 requests a day; 20 messages count as one request. Measured
 Three things keep it that low:
 
 - **Positions** are most of the messages. While the direct way works and nobody watches, the meeting place gets only every fifth (`watched` in `src/net/wire.ts`). Points, shots and stops always go both ways.
-- **Writing:** a lobby is written down only when something has changed, once a second at most (`keep` in `meet/worker.ts`).
+- **Writing:** a lobby is written down only when something has changed, once a second at most (`keep` in `meet/rooms.ts`).
 - **Limits** (`meet/limit.ts`): so many messages and changes for each person, and so many new lines a minute from one internet address (`VISITS` in `meet/wrangler.jsonc`). That address is counted for a minute and never kept. Who gets no answer tries again quickly for a few seconds, because a match may be waiting, and then more and more slowly (`patience` in `src/net/meeting.ts`).
 
 Friends add a little: opening the game costs one request, and looking at the list one per friend every 12 seconds. Ten friends, looked at for a minute, are about 50 requests.

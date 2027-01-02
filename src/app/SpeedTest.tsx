@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../game.ts';
 import { PLACES } from '../render/places.ts';
 import { ROUND, Touch, battery, heap, phone, startTime, weigh, write, type Report } from './meter.ts';
-import { Btn, Panel } from './App.tsx';
+import { Btn, Panel } from './parts.tsx';
 
 /** Seconds for one arena, and how long a finger is waited for and watched at the end. */
 const LAP = 30;
+
 const FINGER = { wait: 20, watch: 6 } as const;
+
 const sleep = (secs: number) => new Promise(done => setTimeout(done, secs * 1000));
 
 interface Step {
@@ -69,6 +71,7 @@ export async function measure(
     version: import.meta.env.MODE === 'production' ? '' : import.meta.env.MODE,
   };
 }
+
 function stop(game: Game) {
   game.meter.on = false;
   game.meter.touch = null;

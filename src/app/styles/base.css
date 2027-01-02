@@ -1,0 +1,384 @@
+/* The look: the table itself. Blue surface, white inset line, orange ball, flip-cards for numbers.
+   1u is a hundredth of the wide picture's height; upright, about a hundredth of its width. So everything keeps its proportions on
+   every phone. Phones are always upright (data-shape="tall", at the end of this file), computers wide. */
+:root {
+  --blue: #1f6fd0;
+  --deep: #0f3d8c;
+  --night: #0a1c4d;
+  --line: #fff;
+  --orange: #ff7a1a;
+  --rust: #c24f06;
+  --gold: #ffd23e;
+  --green: #3ddc84;
+  --red: #ff5470;
+  --sky: #7fd4ff;
+  --paper: #fffaf0;
+  --sl: env(safe-area-inset-left);
+  --sr: env(safe-area-inset-right);
+  --st: env(safe-area-inset-top);
+  --sb: env(safe-area-inset-bottom);
+}
+/* When the picture is turned back by the page, the notch is on another side. */
+:root[data-turned="90"] {
+  --sl: env(safe-area-inset-top);
+  --sr: env(safe-area-inset-bottom);
+  --st: env(safe-area-inset-right);
+  --sb: env(safe-area-inset-left);
+}
+:root[data-turned="270"] {
+  --sl: env(safe-area-inset-bottom);
+  --sr: env(safe-area-inset-top);
+  --st: env(safe-area-inset-left);
+  --sb: env(safe-area-inset-right);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+  overscroll-behavior: none;
+}
+body {
+  position: fixed;
+  inset: 0;
+  font-family: Nunito, system-ui, sans-serif;
+  font-weight: 700;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: fixed;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  touch-action: none;
+  container-type: size;
+}
+#stage > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#ink {
+  pointer-events: none;
+}
+#ui {
+  position: absolute;
+  inset: 0;
+  --u: 1cqh;
+  font-size: calc(4.1 * var(--u));
+  line-height: 1.25;
+  pointer-events: none;
+}
+#ui button,
+#ui [data-scroll],
+#ui .veil {
+  pointer-events: auto;
+}
+#ui [data-scroll] {
+  overscroll-behavior: contain;
+}
+.broken {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--deep);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.broken h2 {
+  font:
+    400 28px / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+}
+.broken p {
+  max-width: 24em;
+}
+.broken button {
+  font: inherit;
+  font-weight: 800;
+  color: #fff;
+  min-width: 220px;
+  min-height: 52px;
+  border: 2px solid #fff;
+  border-radius: 14px;
+  background: var(--blue);
+}
+.broken button.main {
+  background: var(--rust);
+}
+.broken textarea {
+  width: min(90vw, 34em);
+  font: 12px / 1.4 monospace;
+}
+.sorry {
+  padding: 20cqh 10cqw;
+  text-align: center;
+}
+h1,
+h2,
+h3,
+.btn b,
+.flip,
+.banner b,
+.call b,
+.rally b {
+  font-family: "Paytone One", system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.btn {
+  font: inherit;
+  color: #fff;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1em;
+  min-height: calc(12 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: var(--blue);
+  box-shadow:
+    inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.92),
+    0 calc(1.1 * var(--u)) 0 var(--deep),
+    0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(4 12 44 / 0.35);
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s;
+}
+.btn b {
+  font-size: calc(5 * var(--u));
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.btn small {
+  font-size: calc(3.3 * var(--u));
+  opacity: 0.92;
+  white-space: nowrap;
+}
+.btn:active {
+  transform: translateY(calc(0.9 * var(--u)));
+  box-shadow:
+    inset 0 0 0 calc(0.5 * var(--u)) #fff,
+    0 calc(0.2 * var(--u)) 0 var(--deep);
+}
+.btn.main {
+  background: var(--orange);
+  box-shadow:
+    inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.95),
+    0 calc(1.1 * var(--u)) 0 var(--rust),
+    0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(4 12 44 / 0.35);
+}
+.btn.main:active {
+  box-shadow:
+    inset 0 0 0 calc(0.5 * var(--u)) #fff,
+    0 calc(0.2 * var(--u)) 0 var(--rust);
+}
+.btn.main b {
+  font-size: calc(6 * var(--u));
+}
+.btn.round {
+  flex: none;
+  padding: 0;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  min-height: 0;
+  border-radius: 50%;
+  font-size: calc(7 * var(--u));
+  line-height: 1;
+}
+.btn.round svg {
+  width: 56%;
+  fill: currentColor;
+  display: block;
+}
+.btn .hole {
+  fill: var(--blue);
+}
+.btn.round.small {
+  width: calc(10.5 * var(--u));
+  height: calc(10.5 * var(--u));
+}
+.btn.level {
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  padding: 0 calc(3 * var(--u)) 0 calc(2 * var(--u));
+  min-height: 0;
+  height: calc(10.5 * var(--u));
+  border-radius: calc(5.25 * var(--u));
+}
+.btn.level svg {
+  width: calc(6 * var(--u));
+  fill: currentColor;
+}
+.btn.level b {
+  font-size: calc(3.8 * var(--u));
+}
+button:focus-visible {
+  outline: calc(0.8 * var(--u)) solid var(--gold);
+  outline-offset: calc(0.5 * var(--u));
+}
+.row {
+  display: flex;
+  gap: calc(2.4 * var(--u));
+  align-items: center;
+}
+.corner {
+  position: absolute;
+  right: calc(3 * var(--u) + var(--sr));
+  top: calc(3 * var(--u) + var(--st));
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  animation: in 0.28s ease-out both;
+}
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+.side {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: max(47cqw, calc(88 * var(--u)));
+  max-width: 62cqw;
+  padding: calc(4 * var(--u) + var(--st)) calc(12 * var(--u)) calc(5 * var(--u) + var(--sb)) calc(6 * var(--u) + var(--sl));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+  background: linear-gradient(90deg, rgb(10 28 77 / 0.9), rgb(10 28 77 / 0.76) 74%, transparent);
+  animation: slide 0.38s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-9cqw);
+    opacity: 0;
+  }
+}
+
+.logo {
+  font-size: calc(17.5 * var(--u));
+  line-height: 0.82;
+  transform: rotate(-3.5deg);
+  transform-origin: 0 50%;
+  color: #fff;
+  filter: drop-shadow(0 calc(1 * var(--u)) 0 #0c2f73) drop-shadow(0 calc(1.4 * var(--u)) calc(1.6 * var(--u)) rgb(4 12 44 / 0.4));
+  margin: calc(1.5 * var(--u)) 0 calc(1 * var(--u));
+  width: max-content;
+}
+.logo > span {
+  display: block;
+  position: relative;
+  width: max-content;
+}
+.logo > span + span {
+  color: var(--gold);
+  margin-left: 0.28em;
+}
+.paddle {
+  position: absolute;
+  left: calc(100% + 0.03em);
+  top: 0.1em;
+}
+.paddle svg {
+  display: block;
+  width: 0.5em;
+  transform: rotate(30deg);
+  overflow: visible;
+}
+.hop {
+  position: absolute;
+  width: 0.2em;
+  height: 0.2em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffc489, #ff8a1f 55%, #e56a00);
+  right: -0.34em;
+  bottom: 0.12em;
+  animation: hop 1s infinite cubic-bezier(0.35, 0, 0.65, 1);
+}
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.16, 0.84);
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1);
+  }
+  50% {
+    transform: translateY(-0.62em) scale(1);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.3);
+  }
+}
+.boot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+}
+.boot::after {
+  content: "";
+  position: absolute;
+  inset: calc(4 * var(--u));
+  border: calc(0.9 * var(--u)) solid rgb(255 255 255 / 0.85);
+  border-radius: calc(1.5 * var(--u));
+}
+.tagline {
+  white-space: nowrap;
+  font-size: calc(4.4 * var(--u));
+  margin-bottom: calc(1 * var(--u));
+}
+.title nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(3 * var(--u));
+}
+.title nav > .btn,
+.title nav > .row > .btn:only-child {
+  min-width: calc(66 * var(--u));
+}
+
+.tour {
+  background: rgb(10 28 77 / 0.55);
+  display: flex;
+  flex-direction: column;
+  padding: calc(3 * var(--u) + var(--st)) 0 0;
+  gap: calc(2 * var(--u));
+}
+.tour header {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  padding: 0 calc(4 * var(--u) + var(--sr)) 0 calc(4 * var(--u) + var(--sl));
+}

@@ -1,0 +1,224 @@
+/* ---- name and title ---------------------------------------------------------------------------------------------- */
+.plateart {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  z-index: 0;
+}
+.plateart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.plate {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 12.7em;
+  height: 2.8em;
+  border-radius: 0.75em;
+  font-size: calc(4 * var(--u));
+  flex: none;
+}
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.16em var(--edge);
+}
+#ui .plate > b {
+  position: relative;
+  z-index: 1;
+  font:
+    400 1.16em / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: var(--ink, #fff);
+  white-space: nowrap;
+  -webkit-text-stroke: 0.28em var(--dark, #0a1030);
+  paint-order: stroke fill;
+}
+#ui .plate > b.long {
+  font-size: 1em;
+}
+#ui .plate > b.longer {
+  font-size: 0.88em;
+}
+.plate.job {
+  background: rgb(6 18 56 / 0.72);
+}
+#ui .plate.job > b {
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  font-size: 0.84em;
+  line-height: 1.1;
+  padding: 0 0.8em;
+}
+/* On the score board only the picture of the plate, behind the name. */
+.board > .plated:not(.flip) {
+  position: relative;
+  max-width: calc(26 * var(--u));
+  padding: 0 calc(1.8 * var(--u));
+  background: none;
+}
+.board .plated > :is(b, .ballicon) {
+  position: relative;
+  z-index: 1;
+}
+.board .plated > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 0.1em;
+  -webkit-text-stroke: 0.24em rgb(8 14 44 / 0.88);
+  paint-order: stroke fill;
+  font-weight: 900;
+}
+.board b.long {
+  font-size: calc(3.4 * var(--u));
+}
+.board b.longer {
+  font-size: calc(2.8 * var(--u));
+}
+.board .plated .plateart {
+  box-shadow: inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.55);
+}
+.pair {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% + 28 * var(--u));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  animation: in 0.25s;
+}
+.pair > div {
+  display: grid;
+  justify-items: center;
+  gap: calc(1 * var(--u));
+}
+.pair > div > b {
+  font:
+    400 calc(5.4 * var(--u)) / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+  text-shadow: 0 calc(0.5 * var(--u)) calc(1.4 * var(--u)) rgb(4 12 44 / 0.8);
+  white-space: nowrap;
+}
+.pair > i {
+  font:
+    400 calc(5 * var(--u)) / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: var(--gold);
+  text-shadow: 0 0 calc(1.4 * var(--u)) rgb(4 12 44 / 0.9);
+}
+.pair .plate {
+  font-size: calc(3.2 * var(--u));
+}
+.mineplate {
+  display: flex;
+  align-items: center;
+  gap: calc(2.4 * var(--u));
+}
+.mineplate > b {
+  font:
+    400 calc(5 * var(--u)) / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mineplate .plate {
+  font-size: calc(3.3 * var(--u));
+}
+.whoami {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(min(112 * var(--u), 58cqh) + 2 * var(--u));
+  display: grid;
+  justify-items: center;
+  gap: calc(0.6 * var(--u));
+  pointer-events: none;
+}
+.whoami > * {
+  pointer-events: auto;
+}
+.whoami .edit {
+  min-height: calc(7 * var(--u));
+  font:
+    400 calc(5.2 * var(--u)) / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+  text-shadow: 0 calc(0.5 * var(--u)) calc(1.4 * var(--u)) rgb(4 12 44 / 0.85);
+}
+.whoami .name {
+  width: calc(56 * var(--u));
+}
+.whoami .plate {
+  font-size: calc(3.7 * var(--u));
+  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.5));
+}
+:root:not([data-shape="tall"]) .whoami {
+  left: auto;
+  right: 24%;
+  translate: 50% 0;
+  bottom: calc(3 * var(--u));
+}
+:root[data-typing] .locker > :is(.shelf, .ready) {
+  display: none;
+}
+:root[data-typing] .whoami {
+  bottom: calc(4 * var(--u));
+}
+.things:has(.thing.plate) {
+  grid-template-columns: repeat(2, 1fr);
+}
+#ui .thing.plate {
+  display: flex;
+  width: auto;
+  height: auto;
+  font-size: inherit;
+  padding: calc(1.6 * var(--u)) calc(0.6 * var(--u)) calc(1 * var(--u));
+  gap: calc(0.6 * var(--u));
+}
+#ui .thing.plate::after {
+  display: none;
+}
+.thing.plate .plate {
+  font-size: calc(3.3 * var(--u));
+  max-width: 100%;
+}
+.thing.plate.shut .plate {
+  filter: saturate(0.75) brightness(0.86);
+}
+.tagged:has(.plate) {
+  text-align: center;
+}
+.tagged .plate {
+  font-size: calc(2.7 * var(--u));
+  display: grid;
+  margin: calc(0.6 * var(--u)) auto 0;
+}
+.search .plate {
+  font-size: calc(4 * var(--u));
+}
+.goals .bonus {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.mineplate > b.longer {
+  font-size: calc(3.9 * var(--u));
+}
+.board > .them:not(.plated) {
+  max-width: calc(30 * var(--u));
+  padding: 0 calc(1.8 * var(--u));
+}

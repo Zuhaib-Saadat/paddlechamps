@@ -58,7 +58,7 @@
         "useIterableCallbackReturn": "off",
         "noArrayIndexKey": "off",
         "noThenProperty": "off",
-        "noImportCycles": "warn"
+        "noImportCycles": "error"
       }
     }
   },

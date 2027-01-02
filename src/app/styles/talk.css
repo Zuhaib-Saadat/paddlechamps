@@ -1,0 +1,501 @@
+/* Between the points: what the two players say, and what is on offer for the thumb. */
+#ui .speech.quip {
+  max-width: calc(60 * var(--u));
+}
+.quip > div {
+  font-size: calc(5 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(4 * var(--u));
+}
+.quip.big > div {
+  font:
+    calc(9.5 * var(--u)) / 1 "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(6 * var(--u));
+}
+.quip.sticker {
+  padding-bottom: 0;
+}
+.quip.sticker::after {
+  display: none;
+}
+.quip.sticker img {
+  display: block;
+  width: calc(23 * var(--u));
+  height: calc(23 * var(--u));
+  filter: drop-shadow(0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(4 12 44 / 0.45));
+  transform-origin: 50% 90%;
+  animation:
+    stick 0.5s cubic-bezier(0.3, 1.6, 0.5, 1),
+    wobble 1.1s 0.5s ease-in-out;
+}
+@keyframes stick {
+  from {
+    transform: scale(0.2) rotate(-18deg);
+  }
+}
+@keyframes wobble {
+  25% {
+    transform: rotate(5deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+}
+/* What lies ready for the thumb: phrases as the bubbles they become, stickers without any box, and one bright button for all the rest. */
+.dock {
+  position: absolute;
+  left: calc(3 * var(--u) + var(--sl));
+  right: calc(3 * var(--u) + var(--sr));
+  bottom: calc(3 * var(--u) + var(--sb));
+  max-width: calc(90 * var(--u));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2.6 * var(--u));
+  animation: dock 0.22s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+@keyframes dock {
+  from {
+    transform: translateY(calc(5 * var(--u)));
+    opacity: 0;
+  }
+}
+.dock p {
+  text-align: center;
+  font-size: calc(4 * var(--u));
+  font-weight: 900;
+  text-shadow: 0 calc(0.4 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.9);
+}
+.dock > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+}
+.dock button,
+.tray button {
+  all: unset;
+  box-sizing: border-box;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s;
+}
+.dock button:active,
+.tray .all button:active {
+  transform: scale(0.88);
+}
+:is(.dock, .tray) button:focus-visible {
+  outline: calc(0.8 * var(--u)) solid var(--gold);
+  outline-offset: calc(0.4 * var(--u));
+  border-radius: calc(3 * var(--u));
+}
+:is(.dock, .tray) .word {
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--night);
+  background: var(--paper);
+  font-size: calc(4.3 * var(--u));
+  font-weight: 900;
+  line-height: 1.05;
+  min-height: calc(9.6 * var(--u));
+  padding: 0 calc(3.6 * var(--u));
+  border-radius: calc(4 * var(--u));
+  box-shadow: 0 calc(0.8 * var(--u)) 0 rgb(6 18 56 / 0.35);
+}
+:is(.dock, .tray) .word::after {
+  content: "";
+  position: absolute;
+  left: calc(5 * var(--u));
+  bottom: calc(-1.9 * var(--u));
+  border: calc(1.1 * var(--u)) solid transparent;
+  border-top-color: var(--paper);
+  border-left-color: var(--paper);
+}
+.dock .word {
+  box-shadow: 0 calc(0.5 * var(--u)) calc(1.6 * var(--u)) rgb(4 12 44 / 0.4);
+}
+.pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: in 0.15s;
+}
+.emoji {
+  font:
+    calc(9.6 * var(--u)) / 1 "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+}
+.dock .pins {
+  gap: calc(1.4 * var(--u));
+}
+.dock .pins button {
+  flex: none;
+  width: calc(15.6 * var(--u));
+  height: calc(15.6 * var(--u));
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.4));
+}
+.dock .emoji {
+  font-size: calc(11 * var(--u));
+}
+.dock.left .pins {
+  flex-direction: row-reverse;
+}
+.more,
+.dock .pins .more {
+  color: #fff;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow:
+    inset 0 0 0 calc(0.8 * var(--u)) #fff,
+    0 calc(1 * var(--u)) 0 var(--rust);
+  display: grid;
+  place-items: center;
+}
+.more svg {
+  width: 58%;
+  height: 58%;
+  display: block;
+}
+.more .hole {
+  fill: var(--orange);
+}
+.dock .pins .more {
+  filter: none;
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+  margin-inline: calc(1.6 * var(--u)) 0;
+}
+.teach .dock .more {
+  animation: beckon 1.1s infinite ease-in-out;
+}
+@keyframes beckon {
+  50% {
+    transform: scale(1.12);
+  }
+}
+/* Everything there is to say: a piece of the table that slides in from below. */
+.tray {
+  position: absolute;
+  left: calc(2 * var(--u) + var(--sl));
+  right: calc(2 * var(--u) + var(--sr));
+  bottom: calc(2 * var(--u) + var(--sb));
+  max-width: calc(94 * var(--u));
+  margin: 0 auto;
+  pointer-events: auto;
+  background: var(--blue);
+  border-radius: calc(5 * var(--u));
+  padding: calc(3 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(2.6 * var(--u));
+  box-shadow:
+    inset 0 0 0 calc(0.9 * var(--u)) var(--blue),
+    inset 0 0 0 calc(1.4 * var(--u)) rgb(255 255 255 / 0.92),
+    0 calc(1.4 * var(--u)) 0 var(--deep),
+    0 calc(3 * var(--u)) calc(8 * var(--u)) rgb(4 12 44 / 0.5);
+  animation: tray 0.24s cubic-bezier(0.2, 1.15, 0.4, 1);
+}
+@keyframes tray {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+.tray nav {
+  display: flex;
+  align-items: center;
+  background: rgb(6 18 56 / 0.55);
+  border-radius: calc(3.4 * var(--u));
+  padding: calc(0.7 * var(--u));
+}
+.tray nav button {
+  flex: 1 1 auto;
+  height: calc(9.4 * var(--u));
+  display: grid;
+  place-items: center;
+  padding: 0 calc(1 * var(--u));
+  border-radius: calc(2.8 * var(--u));
+  font-size: calc(3.9 * var(--u));
+  font-weight: 900;
+  color: #cfe0ff;
+}
+.tray nav button[aria-selected="true"] {
+  background: #fff;
+  color: var(--night);
+}
+.tray nav .shut {
+  flex: none;
+  width: calc(9.4 * var(--u));
+  font-size: calc(7 * var(--u));
+  line-height: 1;
+  color: #fff;
+}
+.all {
+  display: grid;
+  height: calc(64 * var(--u));
+  gap: calc(1.4 * var(--u));
+  animation: in 0.14s;
+}
+.all button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.all.stickers {
+  grid-template: repeat(3, 1fr) / repeat(4, 1fr);
+}
+.all.stickers .pic {
+  width: calc(20.4 * var(--u));
+}
+.all.emojis {
+  grid-template: repeat(3, 1fr) / repeat(6, 1fr);
+}
+:is(.all.nice, .all.cheeky) {
+  grid-template: repeat(6, 1fr) / repeat(3, 1fr);
+  gap: calc(2.4 * var(--u)) calc(2 * var(--u));
+  padding-bottom: calc(1.4 * var(--u));
+}
+.all .word {
+  min-height: 0;
+  padding: 0 calc(1.4 * var(--u));
+  font-size: calc(3.9 * var(--u));
+}
+.all.moves {
+  grid-template: repeat(2, 1fr) / repeat(4, 1fr);
+}
+.all.moves button {
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: calc(0.8 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgb(6 18 56 / 0.3);
+}
+.all.moves .pic {
+  width: calc(19 * var(--u));
+}
+.all.moves button > span:last-child {
+  text-align: center;
+  line-height: 1.1;
+  font-size: calc(3.5 * var(--u));
+}
+.all.moves small {
+  display: block;
+  font-size: calc(3 * var(--u));
+  color: #cfe0ff;
+  min-height: 1.1em;
+}
+.all.moves b {
+  font-weight: 900;
+}
+.stands .board .you,
+.stands .board .them {
+  max-width: calc(29 * var(--u));
+}
+.stands .you b {
+  font-weight: inherit;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stands .you .ballicon {
+  flex: none;
+}
+.hud > .note {
+  position: absolute;
+  left: 50%;
+  top: 42cqh;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: rgb(10 28 77 / 0.86);
+  border-radius: 99px;
+  padding: calc(2 * var(--u)) calc(5 * var(--u));
+  font-size: calc(4.8 * var(--u));
+  font-weight: 900;
+  animation: in 0.2s;
+}
+.rail {
+  position: absolute;
+  right: calc(3 * var(--u) + var(--sr));
+  bottom: calc(3 * var(--u) + var(--sb));
+  width: calc(48 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.8 * var(--u));
+}
+.rail p {
+  text-align: center;
+  font-size: calc(4 * var(--u));
+  font-weight: 900;
+  text-shadow: 0 calc(0.4 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.8);
+}
+.throw {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: calc(0.6 * var(--u));
+}
+.throw button {
+  all: unset;
+  box-sizing: border-box;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  height: calc(8.6 * var(--u));
+  border-radius: calc(2 * var(--u));
+  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.45));
+  display: grid;
+  place-items: center;
+  font:
+    calc(6.4 * var(--u)) / 1 "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+  transition: transform 0.08s;
+}
+.throw button:active {
+  transform: scale(0.82);
+}
+.throw button:focus-visible {
+  outline: calc(0.8 * var(--u)) solid var(--sky);
+}
+#ui textarea::-webkit-scrollbar {
+  display: none;
+}
+/* While somebody writes there is only the room above the keyboard (keyboard.ts): for the chat, or for the name that is being changed. */
+:root[data-typing] #ui {
+  bottom: auto;
+  height: var(--seen);
+}
+:root[data-typing] .meet {
+  padding-bottom: calc(2 * var(--u));
+}
+:root[data-typing] .house > :is(.news, .howto, .turn, .row),
+:root[data-typing="say"] .house > :is(.line, .arena, .tagged),
+:root[data-typing="name"] .house > .chat,
+:root[data-typing] .rail > :is(p, .throw) {
+  display: none;
+}
+:root[data-typing="say"] .house > .open {
+  flex: 0 1 calc(22 * var(--u));
+  min-height: 0;
+}
+:root[data-typing="say"] .house > .chat {
+  flex: 1 1 calc(60 * var(--u));
+}
+:root[data-typing="say"] .said {
+  background: rgb(6 18 56 / 0.72);
+}
+.meet header:has(.off) h2 {
+  display: none;
+}
+:root[data-typing] .rail {
+  bottom: calc(2 * var(--u));
+}
+.sayrow {
+  flex: none;
+  width: 100%;
+  contain: inline-size;
+  display: flex;
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+}
+.sayrow .more {
+  width: calc(10.6 * var(--u));
+  height: calc(10.6 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #2f7fe0;
+  color: #fff;
+}
+.sayrow .more[aria-pressed="true"] {
+  background: var(--orange);
+}
+.sayrow .more svg {
+  width: calc(7 * var(--u));
+  height: calc(7 * var(--u));
+}
+.sayrow > div {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(13.4 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+  padding: calc(0.6 * var(--u)) calc(6 * var(--u)) calc(0.9 * var(--u)) calc(0.4 * var(--u));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 7 * var(--u)), #0000);
+}
+.sayrow > div::-webkit-scrollbar {
+  display: none;
+}
+.sayrow button {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s;
+}
+.sayrow button:active {
+  transform: scale(0.92);
+}
+.sayrow button:focus-visible {
+  outline: calc(0.8 * var(--u)) solid var(--gold);
+  border-radius: calc(3 * var(--u));
+}
+.sayrow .word {
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  min-height: calc(10.6 * var(--u));
+  padding: 0 calc(3.6 * var(--u));
+  border-radius: calc(4 * var(--u));
+  color: var(--night);
+  background: var(--paper);
+  font-size: calc(4.1 * var(--u));
+  font-weight: 900;
+  box-shadow: 0 calc(0.7 * var(--u)) 0 rgb(6 18 56 / 0.35);
+}
+.sayrow .pic,
+.sayrow .pic img {
+  display: block;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+}
+.said p img {
+  display: inline-block;
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  vertical-align: middle;
+}
+.say {
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+.say textarea {
+  flex: 1;
+}

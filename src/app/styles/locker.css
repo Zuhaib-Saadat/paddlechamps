@@ -1,0 +1,722 @@
+/* My player: level, style points, the locker and the goals of the day. */
+.ring {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  font-style: normal;
+}
+.ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: rgb(10 28 77 / 0.82);
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 5.5;
+}
+.ring .full {
+  fill: none;
+  stroke: var(--gold);
+  transition: stroke-dasharray 0.7s ease-out;
+}
+.ring b {
+  position: relative;
+  font:
+    400 calc(5.6 * var(--u)) / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: #fff;
+}
+.ring b.long {
+  font-size: calc(4.4 * var(--u));
+}
+.style {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+  font:
+    400 1em / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ecd2ff;
+  white-space: nowrap;
+}
+p .style {
+  vertical-align: -0.17em;
+}
+.style.coins {
+  color: #ffe9a8;
+}
+.coin {
+  width: 1.02em;
+  height: 1.02em;
+  flex: none;
+}
+.purse {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.spark {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  color: #c77dff;
+}
+.check {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.fresh {
+  width: calc(3.4 * var(--u));
+  height: calc(3.4 * var(--u));
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 calc(0.5 * var(--u)) #fff;
+  position: absolute;
+  right: calc(-0.6 * var(--u));
+  top: calc(-0.6 * var(--u));
+}
+.rank {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9em;
+  height: 1.55em;
+  padding: 0 0.4em;
+  border-radius: 99px;
+  font:
+    400 calc(3.4 * var(--u)) / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: var(--night);
+  background: var(--gold);
+  vertical-align: 0.12em;
+}
+.line .rank {
+  width: auto;
+  font-weight: 400;
+}
+#ui :where(.badge, .earned, .thing, .spots button, .pages button, .swap, .dress, .locker .ready) {
+  all: unset;
+  box-sizing: border-box;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s;
+}
+#ui :is(.badge, .earned, .thing, .spots button, .swap, .dress):active {
+  transform: scale(0.95);
+}
+#ui :is(.badge, .earned, .thing, .spots button, .pages button, .swap, .dress, .locker .ready):focus-visible {
+  outline: calc(0.7 * var(--u)) solid var(--gold);
+  outline-offset: calc(0.4 * var(--u));
+}
+#ui .badge {
+  position: absolute;
+  left: calc(3 * var(--u) + var(--sl));
+  top: calc(3 * var(--u) + var(--st));
+  display: flex;
+  align-items: center;
+  gap: calc(1.6 * var(--u));
+  padding-right: calc(3.4 * var(--u));
+  border-radius: 99px;
+  background: rgb(10 28 77 / 0.72);
+  box-shadow: inset 0 0 0 calc(0.4 * var(--u)) rgb(255 255 255 / 0.3);
+}
+.badge b {
+  display: block;
+  font-size: calc(3.7 * var(--u));
+  font-weight: 900;
+  line-height: 1.15;
+}
+.badge .ring b {
+  font:
+    400 calc(5.6 * var(--u)) / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+}
+.badge .style {
+  font-size: calc(4.1 * var(--u));
+}
+.badge .fresh {
+  right: auto;
+  left: calc(8.8 * var(--u));
+  top: 0;
+}
+#ui .earned {
+  display: flex;
+  align-items: center;
+  gap: calc(2.4 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(3 * var(--u)) calc(1.2 * var(--u)) calc(1.2 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: rgb(6 18 56 / 0.6);
+  box-shadow: inset 0 0 0 calc(0.4 * var(--u)) rgb(255 255 255 / 0.22);
+}
+.earned > span {
+  min-width: 0;
+  line-height: 1.2;
+}
+.earned span b {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font:
+    400 calc(5 * var(--u)) / 1.2 "Paytone One",
+    system-ui,
+    sans-serif;
+}
+.earned small {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: calc(3.7 * var(--u));
+  color: #d5e6ff;
+}
+.earned .check {
+  color: var(--green);
+}
+#ui .earned.up {
+  box-shadow: inset 0 0 0 calc(0.6 * var(--u)) var(--gold);
+  animation: up 0.4s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes up {
+  from {
+    transform: scale(0.94);
+  }
+}
+.earned.up > span > b {
+  color: var(--gold);
+}
+.earned small.gift {
+  color: var(--gold);
+  font-weight: 900;
+}
+.toast {
+  position: absolute;
+  right: calc(3 * var(--u) + var(--sr));
+  top: calc(16 * var(--u) + var(--st));
+  padding: calc(1 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgb(10 28 77 / 0.84);
+  text-align: right;
+  line-height: 1.15;
+  animation: toast 2.6s both;
+}
+.toast b {
+  display: block;
+  font:
+    400 calc(4.6 * var(--u)) / 1.15 "Paytone One",
+    system-ui,
+    sans-serif;
+}
+.toast small {
+  font-size: calc(3.7 * var(--u));
+  color: #fff;
+}
+@keyframes toast {
+  0% {
+    transform: translateX(30%);
+    opacity: 0;
+  }
+  8%,
+  86% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.locker {
+  display: grid;
+  grid-template: auto 1fr / calc(104 * var(--u)) 1fr;
+}
+.locker::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(8 20 62 / 0.94), rgb(8 20 62 / 0.84) calc(96 * var(--u)), transparent calc(132 * var(--u)));
+}
+.locker > header {
+  display: flex;
+  align-items: center;
+  gap: calc(2.4 * var(--u));
+  padding: calc(3 * var(--u) + var(--st)) calc(3 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u) + var(--sl));
+}
+.locker > header .pick {
+  flex: 1;
+}
+.locker > header .pick button {
+  flex: 1;
+}
+.locker > header > .purse {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(0.7 * var(--u));
+  padding: calc(1.3 * var(--u)) calc(2.6 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgb(6 18 56 / 0.6);
+  font-size: calc(4.1 * var(--u));
+}
+.locker > header > .purse .style {
+  font-size: 1em;
+}
+.locker > header > .style {
+  font-size: calc(4.8 * var(--u));
+  padding: calc(2 * var(--u)) calc(2.8 * var(--u));
+  border-radius: 99px;
+  background: rgb(6 18 56 / 0.6);
+}
+.locker .stand {
+  grid-area: 1 / 2 / 3 / 3;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.shelf {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+  padding: 0 calc(3 * var(--u)) calc(3 * var(--u) + var(--sb)) calc(3 * var(--u) + var(--sl));
+}
+.pages {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: calc(1.1 * var(--u));
+}
+#ui .pages button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(8.8 * var(--u));
+  border-radius: calc(2.4 * var(--u));
+  background: var(--shade, rgb(6 18 56 / 0.5));
+  color: #dbe6ff;
+  font-size: calc(3.7 * var(--u));
+  font-weight: 900;
+}
+#ui .pages button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--night);
+}
+.rack {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  margin: 0 calc(-1.4 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(1.8 * var(--u)) calc(2 * var(--u));
+  mask-image: linear-gradient(#0000, #000 calc(1.2 * var(--u)), #000 calc(100% - 3 * var(--u)), #0000);
+}
+.rack h4 {
+  font-size: calc(4 * var(--u));
+  font-weight: 900;
+  margin: calc(2.4 * var(--u)) 0 calc(1.2 * var(--u));
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.rack h4 small {
+  font-size: calc(3.5 * var(--u));
+  color: #cfe0ff;
+}
+.things {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(1.6 * var(--u));
+}
+#ui .thing {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(0.8 * var(--u)) calc(0.4 * var(--u)) calc(1.2 * var(--u));
+  border-radius: calc(2.8 * var(--u));
+  background: var(--shade, rgb(6 18 56 / 0.5));
+  text-align: center;
+}
+#ui .thing[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 calc(0.7 * var(--u)) #fff;
+}
+#ui .thing.tried {
+  box-shadow: inset 0 0 0 calc(0.7 * var(--u)) var(--gold);
+}
+.thing .pic {
+  width: calc(18.5 * var(--u));
+}
+.thing.racket .pic {
+  width: calc(18.5 * var(--u));
+}
+.things:has(.thing.body) {
+  grid-template-columns: repeat(2, 1fr);
+}
+.thing.body .pic {
+  width: calc(26 * var(--u));
+}
+#ui .thing.body b {
+  font-size: calc(4.4 * var(--u));
+}
+.thing.trail .pic {
+  width: 100%;
+}
+.thing b {
+  letter-spacing: -0.015em;
+  font-size: calc(3.3 * var(--u));
+  font-weight: 900;
+  line-height: 1.1;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thing small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  min-height: 1.3em;
+  font:
+    400 calc(3.4 * var(--u)) / 1.2 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: #b9c8ea;
+}
+.thing small svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+.thing small svg:not(.spark, .check, .coin) {
+  fill: currentColor;
+}
+.thing .price .coin {
+  opacity: 0.55;
+}
+.thing .price.rich .coin {
+  opacity: 1;
+}
+.thing .price .spark {
+  color: #9d86bf;
+}
+.thing .price.rich {
+  color: #ecd2ff;
+}
+.thing .price.rich .spark {
+  color: #c77dff;
+}
+.thing small.new {
+  color: var(--gold);
+}
+.thing small.on {
+  color: var(--green);
+}
+.spots {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: calc(1.6 * var(--u));
+}
+#ui .spots button {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow:
+    inset 0 0 0 calc(0.5 * var(--u)) rgb(255 255 255 / 0.3),
+    0 calc(0.5 * var(--u)) 0 rgb(4 12 44 / 0.35);
+}
+#ui .spots button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 calc(0.7 * var(--u)) var(--blue),
+    0 0 0 calc(1.4 * var(--u)) #fff;
+}
+.till .pay {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: calc(2 * var(--u));
+}
+#ui .till .pay .btn {
+  padding-block: calc(1.8 * var(--u));
+}
+#ui .till .btn.star {
+  background: #7d3fd6;
+  box-shadow:
+    inset 0 0 0 calc(0.5 * var(--u)) #fff,
+    0 calc(1 * var(--u)) 0 #43207c;
+}
+#ui .till .btn:disabled {
+  opacity: 0.38;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(1.4 * var(--u));
+}
+.steps span {
+  display: grid;
+  justify-items: center;
+  padding: calc(1.4 * var(--u)) 0;
+  border-radius: calc(2.4 * var(--u));
+  background: rgb(125 63 214 / 0.5);
+}
+.steps b {
+  font:
+    400 calc(6 * var(--u)) / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: #ecd2ff;
+}
+.till {
+  flex: none;
+  min-height: calc(12.5 * var(--u));
+  display: grid;
+  align-items: center;
+}
+.till .btn {
+  flex-direction: row;
+  gap: calc(2.4 * var(--u));
+}
+#ui .till .btn b {
+  font-size: calc(5.2 * var(--u));
+}
+.till .btn .style {
+  font-size: calc(5.2 * var(--u));
+  color: #fff;
+}
+.till .btn .spark {
+  color: #fff;
+}
+.till p {
+  text-align: center;
+  font-size: calc(3.9 * var(--u));
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.till p b {
+  display: block;
+  font:
+    400 calc(4.6 * var(--u)) / 1.2 "Paytone One",
+    system-ui,
+    sans-serif;
+}
+.till p .style {
+  vertical-align: -0.12em;
+}
+.gauge {
+  display: block;
+  height: calc(1.7 * var(--u));
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.2);
+  overflow: hidden;
+}
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--gold);
+  transition: width 0.5s ease-out;
+}
+.climb {
+  display: flex;
+  align-items: center;
+  gap: calc(2.6 * var(--u));
+}
+.climb .ring {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+}
+.climb .ring b {
+  font-size: calc(7.6 * var(--u));
+}
+.climb > span {
+  flex: 1;
+  display: grid;
+  gap: calc(0.8 * var(--u));
+}
+.climb > span > b {
+  font:
+    400 calc(6 * var(--u)) / 1.1 "Paytone One",
+    system-ui,
+    sans-serif;
+}
+.goals small {
+  font-size: calc(3.6 * var(--u));
+  color: #d5e6ff;
+}
+.goals ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: calc(1.4 * var(--u));
+}
+.goals li {
+  display: flex;
+  align-items: center;
+  gap: calc(2.2 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u)) calc(1.6 * var(--u)) calc(2.6 * var(--u));
+  border-radius: calc(2.8 * var(--u));
+  background: var(--shade, rgb(6 18 56 / 0.5));
+}
+.goals li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: calc(0.6 * var(--u));
+}
+.goals li b {
+  font-size: calc(4.3 * var(--u));
+  font-weight: 900;
+  line-height: 1.15;
+}
+.goals li small {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.goals li.done {
+  background: rgb(28 120 92 / 0.5);
+}
+.goals li.done .gauge i {
+  background: var(--green);
+}
+.goals li .check {
+  color: var(--green);
+}
+.pays {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: calc(0.4 * var(--u));
+}
+.pays .style {
+  font-size: calc(4.2 * var(--u));
+}
+#ui :is(.swap, .foot a),
+.edit {
+  position: relative;
+}
+:is(.swap, .foot a, .edit)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1.8 * var(--u)) 0;
+}
+.locker > header > .purse.long {
+  font-size: calc(3.3 * var(--u));
+  padding-left: calc(1.6 * var(--u));
+  padding-right: calc(1.6 * var(--u));
+}
+#ui .swap {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+.swap svg {
+  width: 60%;
+  height: 60%;
+}
+.worth {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(3.9 * var(--u));
+}
+.worth th {
+  font-size: calc(3.4 * var(--u));
+  font-weight: 700;
+  color: #d5e6ff;
+}
+.worth th,
+.worth td {
+  padding: calc(0.5 * var(--u)) 0;
+  text-align: right;
+}
+.worth th:first-child,
+.worth td:first-child {
+  text-align: left;
+}
+.worth td {
+  border-bottom: calc(0.3 * var(--u)) solid rgb(255 255 255 / 0.28);
+  font-weight: 900;
+}
+.worth td:first-child {
+  font-weight: inherit;
+}
+.worth .style {
+  justify-content: flex-end;
+}
+.goals dl {
+  grid-template-columns: 1fr;
+  max-width: none;
+}
+.goals dl div {
+  font-size: calc(3.9 * var(--u));
+}
+.goals dd {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+.goals > p {
+  font-size: calc(3.7 * var(--u));
+  color: #d5e6ff;
+  margin-top: calc(2 * var(--u));
+}
+:root:not([data-shape="tall"]) :is(.pages button, .thing, .goals li:not(.done)) {
+  --shade: rgb(255 255 255 / 0.1);
+}
+#ui .locker .ready {
+  position: absolute;
+  right: calc(3 * var(--u) + var(--sr));
+  bottom: calc(4 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: calc(1.8 * var(--u)) calc(3.4 * var(--u));
+  border-radius: 99px;
+  background: var(--orange);
+  box-shadow:
+    inset 0 0 0 calc(0.4 * var(--u)) #fff,
+    0 calc(0.8 * var(--u)) 0 var(--rust);
+  font-size: calc(4.4 * var(--u));
+  animation: in 0.3s;
+}
+.locker .ready svg {
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+}
+#ui .dress {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(8.6 * var(--u));
+  height: calc(7.4 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: var(--blue);
+}
+.dress svg {
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+}
+.backup {
+  grid-template-columns: minmax(0, 1fr);
+}
+.backup textarea {
+  width: 100%;
+}
+.backup .bad {
+  color: #ffd0d8;
+}
+:root[data-typing] .backup > :is(p:first-child, .btn.main) {
+  display: none;
+}

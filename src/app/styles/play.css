@@ -1,0 +1,540 @@
+/* During a match or a run: scores, the words on the court, and what a lesson explains. */
+.hud {
+  position: absolute;
+  inset: 0;
+}
+.board {
+  position: absolute;
+  left: calc(3 * var(--u) + var(--sl));
+  top: calc(3 * var(--u) + var(--st));
+  display: flex;
+  align-items: center;
+  gap: calc(0.9 * var(--u));
+  font-size: calc(4.1 * var(--u));
+  font-weight: 800;
+}
+.board > span:not(.flip) {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  height: calc(8 * var(--u));
+  padding: 0 calc(2.4 * var(--u));
+  border-radius: calc(2 * var(--u));
+  white-space: nowrap;
+}
+.you {
+  background: var(--orange);
+}
+.them {
+  background: var(--deep);
+}
+.ballicon {
+  width: calc(4.6 * var(--u));
+  height: calc(4.6 * var(--u));
+  display: block;
+  filter: drop-shadow(0 0 0 #fff);
+}
+.you .ballicon circle {
+  fill: #fff;
+}
+.you .ballicon path {
+  stroke: var(--orange);
+  stroke-opacity: 0.8;
+}
+.flip {
+  display: inline-grid;
+  place-items: center;
+  min-width: calc(9.6 * var(--u));
+  height: calc(12 * var(--u));
+  padding: 0 calc(1.4 * var(--u));
+  background: linear-gradient(#fff 49.4%, #cfd6e6 49.4% 50.8%, #f3f5fb 50.8%);
+  color: #1b2036;
+  border-radius: calc(1.8 * var(--u));
+  font-size: calc(9 * var(--u));
+  line-height: 1;
+  box-shadow: 0 calc(0.8 * var(--u)) 0 rgb(4 12 44 / 0.45);
+  perspective: calc(40 * var(--u));
+  overflow: hidden;
+}
+.flip b {
+  font-weight: 400;
+  animation: flip 0.3s cubic-bezier(0.3, 0.1, 0.4, 1.5) both;
+  transform-origin: 50% 50%;
+}
+@keyframes flip {
+  from {
+    transform: rotateX(-95deg) translateY(-20%);
+    opacity: 0.2;
+  }
+}
+/* The endless rally. Everything in one band above the table. --h: the colour of the multiplier. */
+.run {
+  isolation: isolate;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(2 * var(--u) + var(--st));
+  text-align: center;
+  line-height: 1;
+  text-shadow: 0 calc(0.5 * var(--u)) calc(1 * var(--u)) rgb(4 12 44 / 0.6);
+}
+.run::before {
+  content: "";
+  position: absolute;
+  inset: calc(-2 * var(--u) - var(--st)) 0 auto;
+  height: calc(27 * var(--u) + var(--st));
+  background: linear-gradient(rgb(10 28 77 / 0.72), rgb(10 28 77 / 0.5) 55%, transparent);
+  z-index: -1;
+}
+.balls {
+  position: absolute;
+  left: calc(3 * var(--u) + var(--sl));
+  top: calc(1.4 * var(--u));
+  display: flex;
+  gap: calc(0.6 * var(--u));
+}
+.balls .ballicon {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+}
+.balls i {
+  transition:
+    transform 0.3s cubic-bezier(0.3, 1.7, 0.5, 1),
+    opacity 0.3s;
+}
+.balls i.gone {
+  opacity: 0.25;
+  filter: grayscale(1);
+  transform: scale(0.7);
+}
+.points {
+  display: inline-block;
+}
+.points b,
+.goal,
+.mult b,
+.inrow b,
+.total b,
+.pr em {
+  font-family: "Paytone One", system-ui, sans-serif;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.points b {
+  display: block;
+  font-size: calc(11 * var(--u));
+  animation: bump 0.24s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes bump {
+  from {
+    transform: scale(1.16);
+  }
+}
+.plus {
+  position: absolute;
+  left: calc(3.4 * var(--u) + var(--sl));
+  top: calc(10 * var(--u));
+  font:
+    400 calc(5 * var(--u)) / 1 "Paytone One",
+    system-ui,
+    sans-serif;
+  color: var(--h);
+  white-space: nowrap;
+  text-align: left;
+  animation: plus 0.95s both;
+}
+.plus small {
+  display: block;
+  font:
+    900 calc(3.3 * var(--u)) / 1.1 Nunito,
+    sans-serif;
+  color: #fff;
+}
+@keyframes plus {
+  0% {
+    transform: translateY(calc(3 * var(--u))) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  30%,
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(calc(-3 * var(--u)));
+    opacity: 0;
+  }
+}
+.goal {
+  position: relative;
+  width: calc(44 * var(--u));
+  height: calc(8.4 * var(--u));
+  margin: calc(1 * var(--u)) auto 0;
+  font-size: calc(4.2 * var(--u));
+}
+.goal .way {
+  all: unset;
+  display: block;
+  height: calc(1.7 * var(--u));
+  border-radius: 99px;
+  background: rgb(4 12 44 / 0.6);
+  box-shadow: 0 0 0 calc(0.35 * var(--u)) rgb(255 255 255 / 0.8);
+  overflow: hidden;
+}
+.goal .way i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--h);
+  transition: width 0.35s ease-out;
+}
+.goal .note,
+.goal .best {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.crown {
+  width: 1.15em;
+  height: 1.15em;
+  color: var(--gold);
+  flex: none;
+}
+.goal .note {
+  font-size: calc(4.9 * var(--u));
+  animation: note 1.9s both;
+}
+.goal .best.after {
+  animation: in 0.3s 1.85s both;
+}
+@keyframes note {
+  0% {
+    transform: translateX(-50%) scale(0.5);
+    opacity: 0;
+  }
+  10% {
+    transform: translateX(-50%) scale(1.22);
+    opacity: 1;
+  }
+  18%,
+  88% {
+    transform: translateX(-50%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%);
+    opacity: 0;
+  }
+}
+.goal.close .way {
+  animation: beat 0.5s infinite alternate;
+}
+@keyframes beat {
+  to {
+    box-shadow:
+      0 0 0 calc(0.5 * var(--u)) var(--gold),
+      0 0 calc(3 * var(--u)) var(--gold);
+  }
+}
+.goal.broke .way {
+  box-shadow: 0 0 0 calc(0.5 * var(--u)) var(--gold);
+}
+.goal.broke .way i {
+  background: linear-gradient(90deg, #ff9440, #ffe066, #fff, #ffe066);
+  background-size: 200% 100%;
+  animation: shine 1.4s linear infinite;
+}
+@keyframes shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+.goal.broke .best {
+  color: var(--gold);
+}
+.mult {
+  position: absolute;
+  right: calc(29 * var(--u) + var(--sr));
+  top: 0;
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  display: grid;
+  place-items: center;
+  color: var(--h);
+  opacity: 0.75;
+}
+.mult.on {
+  opacity: 1;
+}
+.mult svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: rgb(10 28 77 / 0.72);
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 4;
+}
+.mult .fed {
+  fill: none;
+  stroke: var(--h);
+  stroke-linecap: butt;
+  transition: stroke-dasharray 0.25s;
+}
+.mult b {
+  position: relative;
+  font-size: calc(6.4 * var(--u));
+  animation: pop 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.mult.top b {
+  font-size: calc(5.4 * var(--u));
+}
+.inrow {
+  position: absolute;
+  right: calc(45 * var(--u) + var(--sr));
+  top: calc(1.6 * var(--u));
+}
+.inrow b {
+  display: block;
+  font-size: calc(6.6 * var(--u));
+  animation: bump 0.2s;
+}
+.inrow span {
+  font-size: calc(3.2 * var(--u));
+  font-weight: 900;
+}
+.banner.who {
+  animation-duration: 1.05s;
+}
+.banner.who .face {
+  width: calc(19 * var(--u));
+  margin: 0 auto calc(1 * var(--u));
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 calc(0.9 * var(--u)) #fff,
+    0 calc(1.4 * var(--u)) calc(3 * var(--u)) rgb(4 12 44 / 0.5);
+}
+.banner.who .face img {
+  animation: none;
+}
+.btn.hero {
+  background: linear-gradient(180deg, #ff9a2e, #ff6f12);
+}
+.btn.hero b {
+  font-size: calc(8.4 * var(--u));
+}
+.pr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1.4 * var(--u));
+}
+.pr em {
+  font-style: normal;
+  font-size: calc(5.4 * var(--u));
+}
+.pr .crown {
+  width: calc(5.4 * var(--u));
+  height: calc(5.4 * var(--u));
+  color: #fff3b0;
+}
+.pr small {
+  margin-left: calc(1 * var(--u));
+}
+.total b {
+  display: block;
+  font-size: calc(17 * var(--u));
+  line-height: 1;
+}
+#ui .total b.long {
+  font-size: calc(14.5 * var(--u));
+}
+.total span {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-top: calc(1 * var(--u));
+  font-size: calc(4.6 * var(--u));
+}
+.total.record b {
+  color: var(--gold);
+}
+.runs dl .new dd {
+  color: var(--gold);
+}
+.runs dl i {
+  font-style: normal;
+  font-size: 0.82em;
+  margin-right: 0.5em;
+}
+.rally {
+  position: absolute;
+  right: calc(4 * var(--u) + var(--sr));
+  top: calc(17 * var(--u) + var(--st));
+  text-align: center;
+  line-height: 1;
+  text-shadow: 0 calc(0.6 * var(--u)) calc(1.2 * var(--u)) rgb(4 12 44 / 0.55);
+}
+.rally b {
+  display: block;
+  font-size: calc(12 * var(--u));
+  animation: pop 0.22s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.rally span {
+  font-size: calc(3.6 * var(--u));
+  font-weight: 800;
+}
+.rally.warm b {
+  color: var(--gold);
+}
+.rally.hot b {
+  color: #ff9a2e;
+}
+@keyframes pop {
+  from {
+    transform: scale(1.45);
+  }
+}
+.call {
+  position: absolute;
+  width: 0;
+  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: center;
+  animation: call 0.8s both;
+}
+.call b {
+  font-size: calc(6.4 * var(--u));
+  line-height: 1;
+  white-space: pre;
+}
+.call small {
+  font-size: calc(3.7 * var(--u));
+  font-weight: 900;
+  white-space: nowrap;
+  line-height: 1.15;
+  color: #fff;
+}
+.call b,
+.call small,
+.banner b,
+.banner small {
+  paint-order: stroke fill;
+  -webkit-text-stroke: calc(1.3 * var(--u)) var(--night);
+}
+.call.big b {
+  font-size: calc(9.5 * var(--u));
+}
+.call.big small {
+  font-size: calc(4.6 * var(--u));
+}
+@keyframes call {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  14% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  24% {
+    transform: scale(1);
+  }
+  68% {
+    transform: translateY(calc(-3 * var(--u)));
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(calc(-8 * var(--u)));
+    opacity: 0;
+  }
+}
+.gold {
+  color: var(--gold);
+}
+.green {
+  color: #8dffb8;
+}
+.blue {
+  color: var(--sky);
+}
+.orange {
+  color: #ffb07a;
+}
+.red {
+  color: #ff8a9d;
+}
+.white {
+  color: #fff;
+}
+.violet {
+  color: #dfb3ff;
+}
+.banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 27cqh;
+  text-align: center;
+  animation: banner 1.55s both;
+}
+.banner b {
+  display: block;
+  font-size: calc(12 * var(--u));
+  line-height: 1.02;
+  -webkit-text-stroke-width: calc(2.2 * var(--u));
+}
+.banner small {
+  font-size: calc(4.8 * var(--u));
+  font-weight: 900;
+  color: #fff;
+  -webkit-text-stroke-width: calc(1.5 * var(--u));
+}
+.banner.big b {
+  font-size: calc(18 * var(--u));
+  transform: rotate(-3deg);
+}
+@keyframes banner {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  9% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  15% {
+    transform: scale(1);
+  }
+  76% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.03) translateY(calc(-4 * var(--u)));
+    opacity: 0;
+  }
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(4 * var(--u) + var(--sb));
+  transform: translateX(-50%);
+  background: rgb(10 28 77 / 0.82);
+  border-radius: 99px;
+  padding: calc(1.6 * var(--u)) calc(4 * var(--u));
+  font-size: calc(4 * var(--u));
+  white-space: nowrap;
+  animation: in 0.3s;
+}

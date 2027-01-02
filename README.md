@@ -66,9 +66,9 @@ Every push to `main` runs the tests, builds the game and publishes it on GitHub 
 | `src/profile.ts`  | experience, levels, style points and the goals of the day                                                               |
 | `src/wardrobe.ts` | everything in the locker, what it costs, and an outfit as a short code                                                  |
 | `src/care.ts`     | looking after the pet                                                                                                   |
-| `src/game.ts`     | the conductor that connects all of them                                                                                 |
+| `src/game.ts`     | the lead: what is going on right now, from screen to screen; its parts are in `src/app`                                 |
 | `src/road.ts`     | the way through the endless rally: who comes when, where, and how good                                                  |
 | `src/roster.ts`   | the eight opponents: how they play, look and talk                                                                       |
 | `tools`           | simulated matches, simulated people, and `lab.html`, a page that shows single characters and arenas                     |
 
-The design and the reasons behind it: [docs/SPEC.md](docs/SPEC.md). Other people's work: [CREDITS.md](CREDITS.md).
+The design and the reasons behind it: [docs/SPEC.md](docs/SPEC.md). How the code is built: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Other people's work: [CREDITS.md](CREDITS.md).

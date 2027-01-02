@@ -1,7 +1,7 @@
 // What is saved about the player, where, and how to get rid of it. Every sentence here has to be true: see docs/ONLINE.md for what the meeting place keeps.
 import { useState } from 'react';
-import { Btn, Panel, type P } from './App.tsx';
 import { useUi } from './store.ts';
+import { Btn, type P, Panel } from './parts.tsx';
 
 type Step = 'read' | 'online' | 'all' | 'busy' | 'gone' | 'failed';
 

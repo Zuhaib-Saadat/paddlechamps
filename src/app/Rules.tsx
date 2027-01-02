@@ -7,11 +7,13 @@ import { CARE, REST } from '../care.ts';
 import { FAST, MOST, PAY, PLANS, TIMES, WORTH, kmh, step, type Answered } from '../profile.ts';
 import { RIVALS, STAR } from '../roster.ts';
 import { PETS } from '../render/pets.ts';
-import { Coins, Style } from './Locker.tsx';
 import { AddFriend, Stars } from './icons.tsx';
+import { Coins, Style } from './parts.tsx';
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
 const say = (n: number) => WORDS[n] ?? String(n);
+
 const Rows = ({ of }: { of: readonly (readonly [string, ReactNode])[] }) => (
   <dl>
     {of.map(([name, is]) => (
@@ -22,17 +24,20 @@ const Rows = ({ of }: { of: readonly (readonly [string, ReactNode])[] }) => (
     ))}
   </dl>
 );
+
 const Pay = ({ xp = 0, coins = 0 }: { xp?: number; coins?: number }) => (
   <>
     {xp > 0 && <span>{xp} XP</span>}
     {coins > 0 && <Coins n={coins} />}
   </>
 );
+
 const ANSWERS: readonly [string, Answered][] = [
   ['Easy or medium ball', 'easy'],
   ['Serve or fast ball', 'fast'],
   ['Smash', 'smash'],
 ];
+
 const last = PLANS[PLANS.length - 1]!,
   mins = Math.round(REST / 60_000);
 
