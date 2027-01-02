@@ -19,8 +19,7 @@ test('the game starts, and starts again without internet', async () => {
 });
 test('a program that does not arrive is no empty page', async () => {
   const p = await open({ fails: true, before: x => x.route('**/*.js', r => r.abort()) });
-  await sleep(800);
-  assert.match(await p.read(), /didn't load.*Try again/);
+  await p.reads(/didn't load.*Try again/);
   await p.close();
   const q = await open({
     fails: true,
@@ -30,8 +29,7 @@ test('a program that does not arrive is no empty page', async () => {
         await r.fulfill({ contentType: 'text/javascript', body: b.subarray(0, b.length >> 1) });
       }),
   });
-  await sleep(1500);
-  assert.match(await q.read(), /didn't start.*Try again/);
+  await q.reads(/didn't start.*Try again/);
   await q.close(/SyntaxError/);
 });
 test('fonts that never arrive hold nobody up for long', async () => {
@@ -44,8 +42,7 @@ test('a phone that saves nothing says so, and the game goes on', async () => {
     before: x => x.addInitScript("Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }"),
   });
   await p.do('g.set({ sound: 0 })');
-  await sleep(200);
-  assert.match(await p.read(), /Nothing gets saved/);
+  await p.reads(/Nothing gets saved/);
   await p.tap(/^OK/);
   await p.do("g.begin('rally')");
   await p.until("return u.screen === 'play'");
@@ -59,8 +56,7 @@ test('a phone that saves nothing says so, and the game goes on', async () => {
 });
 test('without 3D there is an explanation', async () => {
   const p = await open({ fails: true, before: x => x.addInitScript('HTMLCanvasElement.prototype.getContext = () => null') });
-  await sleep(1500);
-  assert.match(await p.read(), /no WebGL/);
+  await p.reads(/no WebGL/);
   await p.close();
 });
 test('an error that keeps coming back ends on a page with a way out, and nothing is lost', async () => {

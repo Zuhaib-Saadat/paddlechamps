@@ -118,7 +118,7 @@ test('friends find each other, and whoever deletes their online data is gone fro
   await sleep(200);
   await a.tap(/Delete my online/);
   await a.until('return !g.saved.pals && !g.saved.desk');
-  assert.match(await a.read(), /Nothing about you is saved online/);
+  await a.reads(/Nothing about you is saved online/);
   await b.do('g.pals.look()');
   await b.until('return !g.saved.pals');
   for (const p of [a, b]) await p.close();

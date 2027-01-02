@@ -69,6 +69,15 @@ export class Phone {
     }
     assert.fail(`never happens within ${secs} s: ${f} (now ${await this.at().catch(() => 'not started')})`);
   }
+  /** Waits until something can be read. */
+  async reads(what: RegExp, secs = 20) {
+    let t = '';
+    for (const end = Date.now() + secs * 1000; Date.now() < end; await sleep(60)) {
+      t = await this.read().catch(() => '');
+      if (what.test(t)) return;
+    }
+    assert.match(t, what);
+  }
   audit(): Promise<string[]> {
     return this.page.evaluate('window.audit()');
   }
@@ -110,7 +119,7 @@ export async function open(o: Options = {}): Promise<Phone> {
       await page.clock.runFor(50);
       await sleep(10);
     }
-  } else await page.waitForFunction("window.game && window.game.ui.get().screen !== 'boot'", null, { timeout: 30000 });
+  } else await phone.until("return !!g && u.screen !== 'boot'", 30);
   await page.evaluate(BOT);
   return phone;
 }
