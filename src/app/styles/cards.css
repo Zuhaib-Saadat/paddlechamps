@@ -729,6 +729,9 @@ dd {
     transform: translateY(calc(6 * var(--u))) scale(0.96);
   }
 }
+.panel:focus {
+  outline: none;
+}
 .panel.wide {
   width: calc(186 * var(--u));
 }

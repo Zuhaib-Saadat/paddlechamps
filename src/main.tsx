@@ -21,6 +21,7 @@ const canDraw = () => {
 };
 
 async function run() {
+  if ((window as unknown as { tooOld?: boolean }).tooOld) return; // index.html has said so
   let game: Game | undefined;
   listen(() => (game ? (game.ui.get().panel ?? game.ui.get().screen) : 'start'));
   (window as unknown as { begun?: () => void }).begun?.(); // from here on the page does not have to watch over the start any more, see index.html

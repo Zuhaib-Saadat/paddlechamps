@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { standing } from '../profile.ts';
 import * as backup from './backup.ts';
-import { Btn, Coins, type P, Style } from './parts.tsx';
+import { Btn, Coins, type P, Style, isApple } from './parts.tsx';
 
 /** Progress as a code, to keep or to take to another phone. */
 export function BackupPanel({ game }: P) {
@@ -10,7 +10,7 @@ export function BackupPanel({ game }: P) {
     [copied, copy] = useState<boolean | null>(null),
     [text, set] = useState(''),
     found = useMemo(() => (text.trim() ? backup.look(text) : null), [text]),
-    ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    ios = isApple(),
     mine = standing(game.saved.me.xp).n;
   return (
     <>

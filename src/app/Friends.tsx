@@ -6,10 +6,10 @@ import { AddFriend, Ball, Check, Crown } from './icons.tsx';
 import { LEVELS, type Level } from './save.ts';
 import { useUi } from './store.ts';
 import { read } from '../wardrobe.ts';
-import { Btn, type P, Rank } from './parts.tsx';
+import { points } from './calls.ts';
+import { Btn, LEVEL, type P, Rank } from './parts.tsx';
 
-const points = (n: number) => n.toLocaleString('en-US'),
-  ORDER = { here: 0, busy: 1, off: 2 } as const;
+const ORDER = { here: 0, busy: 1, off: 2 } as const;
 
 const STATE = { here: 'In the game', busy: 'In a match', off: 'Not here right now' } as const;
 
@@ -163,10 +163,10 @@ export function Invitation({ game }: P) {
     const end = setTimeout(() => look(n => n + 1), a.till - performance.now() + 50);
     return () => clearTimeout(end);
   }, [a]);
-  return !a || ['boot', 'play', 'grip', 'versus', 'watch'].includes(screen) ? null : <Ring key={a.from + a.code} game={game} a={a} />;
+  return !a || ['boot', 'play', 'grip', 'versus', 'watch'].includes(screen) ? null : <Bell key={a.from + a.code} game={game} a={a} />;
 }
 
-function Ring({ game, a }: P & { a: AskView }) {
+function Bell({ game, a }: P & { a: AskView }) {
   useEffect(() => {
     game.sound.spot();
     game.buzz(30);
@@ -187,8 +187,7 @@ function Ring({ game, a }: P & { a: AskView }) {
   );
 }
 
-const NAMES: Record<Level, string> = { easy: 'Relaxed', normal: 'Normal', pro: 'Pro' },
-  day = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const day = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** The endless rally: this player's best runs, and the ranking of everybody. */
 export function Scores({ game }: P) {
@@ -211,7 +210,7 @@ export function Scores({ game }: P) {
                 set(l);
               }}
             >
-              {NAMES[l]}
+              {LEVEL[l]}
             </button>
           ))}
         </div>
@@ -236,7 +235,7 @@ export function Scores({ game }: P) {
                 ))}
               </ol>
             ) : (
-              <p>Nobody has a score on {NAMES[level]} yet.</p>
+              <p>Nobody has a score on {LEVEL[level]} yet.</p>
             )}
             {!list && <p>Connecting…</p>}
           </section>
@@ -259,7 +258,7 @@ export function Scores({ game }: P) {
               ))}
             </ol>
           ) : (
-            <p>No runs on {NAMES[level]} yet.</p>
+            <p>No runs on {LEVEL[level]} yet.</p>
           )}
         </section>
         {!game.saved.pals && game.online && <p>Add friends in a lobby and their scores show up here too.</p>}

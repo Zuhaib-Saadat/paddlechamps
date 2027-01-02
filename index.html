@@ -25,6 +25,8 @@
   var late = setTimeout(function () { say('Still loading. Your internet may be slow right now.'); }, 10000);
   var bad = function (e) { var t = e.target; if (t && t.tagName && t.tagName !== 'SCRIPT') return; clearTimeout(late); say(t && t.tagName ? "The game didn't load. Check your internet and try again." : "The game didn't start. Try again. If that doesn't help, your browser may be too old for it.", true); };
   addEventListener('error', bad, true);
+  // Containers decide every size of the menus. Browsers from before autumn 2022 don't know them and would show a mess.
+  if (!window.CSS || !CSS.supports || !CSS.supports('container-type', 'size')) { window.tooOld = true; say('Your browser is too old for the game. Update it, or try an up-to-date Chrome, Safari or Firefox.'); clearTimeout(late); }
   window.begun = function () { clearTimeout(late); removeEventListener('error', bad, true); };
 })();
 </script>

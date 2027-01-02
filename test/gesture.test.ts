@@ -124,3 +124,13 @@ test('a trembling thumb never swings by itself', () => {
   const creep = draw(k => [k * 45, k * -20], 3, 0.3, 0.3);
   assert.equal(kinds(creep), 'press hold drop', 'creeping slowly is not a swipe');
 });
+test('a window that loses the thumb lets go of what it has wound up, and the next touch starts anew', () => {
+  const out: ThumbEvent[] = [],
+    T = new Thumb(e => out.push(e));
+  T.down(1, 700, 250, 5);
+  for (let t = 5; t < 5.6; t += 1 / 120) T.tick(t);
+  T.lose();
+  assert.equal(kinds(out), 'press hold drop');
+  T.up(1, 700, 100, 6);
+  assert.equal(kinds(out), 'press hold drop', 'the lost thumb says nothing any more');
+});

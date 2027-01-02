@@ -518,7 +518,7 @@ export class Game {
     // Both need the tap itself, and iPhones forget it at the first pause: ask for the sensor first, then go fullscreen, without waiting in between.
     const ask = first ? this.controls.askSensor() : null,
       full = phone ? goFullscreen() : null;
-    await full;
+    await Promise.race([full, new Promise(late => setTimeout(late, 1500))]); // some browsers never answer
     if (ask) {
       this.sensorAsked = true;
       const got = await ask;

@@ -245,3 +245,12 @@ blockquote::after {
   background: #fff;
   color: var(--night);
 }
+/* The area for the thumb is a little larger than what can be seen. */
+#ui .pick button {
+  position: relative;
+}
+.pick button::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1.4 * var(--u)) 0;
+}

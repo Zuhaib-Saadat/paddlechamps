@@ -162,6 +162,10 @@ export class Thumb {
   clear() {
     this.fingers.clear();
   }
+  /** The window has lost the thumb, and nobody will ever say that it was lifted: whatever it has wound up is let go. */
+  lose() {
+    for (const id of [...this.fingers.keys()]) this.cancel(id);
+  }
 
   /** What the path of the thumb says so far. */
   private read(f: Finger): Stroke {

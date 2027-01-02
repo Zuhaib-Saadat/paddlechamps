@@ -76,8 +76,9 @@ export class Controls {
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => {
       this.keys.clear();
-      this.thumb.clear();
+      this.thumb.lose();
       this.stick = null;
+      this.maybe = null;
     });
     addEventListener('resize', this.layout);
     screen.orientation?.addEventListener?.('change', () => {

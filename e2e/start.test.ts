@@ -81,3 +81,30 @@ test('graphics that the phone takes away pause the match, and it goes on when th
   await p.until("return u.screen === 'play' && !u.panel");
   await p.close();
 });
+test('a browser that is too old is told so', async () => {
+  const p = await open({
+    fails: true,
+    before: x =>
+      x.addInitScript('const s = CSS.supports.bind(CSS); CSS.supports = (...a) => !String(a[0]).includes("container") && s(...a);'),
+  });
+  await p.reads(/too old/);
+  await sleep(1500);
+  await p.reads(/too old/);
+  await p.close();
+});
+test('the keys stay inside an open panel and go back to where they were', async () => {
+  const p = await open({ saved: KNOWN }),
+    inside = () => p.page.evaluate("!!document.activeElement.closest('[role=dialog]')");
+  await p.page.evaluate("document.querySelector('#ui button').focus()");
+  await p.do("g.panel('settings')");
+  await p.until("return u.panel === 'settings' && !!document.querySelector('[role=dialog]')");
+  for (let i = 0; i < 60; i++) {
+    await p.page.keyboard.press(i < 50 ? 'Tab' : 'Shift+Tab');
+    assert.ok(await inside(), `step ${i}`);
+  }
+  assert.equal(await p.page.locator('[role=group][aria-label="Music"]').count(), 1);
+  await p.do('g.closePanel()');
+  await p.until("return !document.querySelector('[role=dialog]')");
+  assert.equal(await p.page.evaluate('document.activeElement.tagName'), 'BUTTON');
+  await p.close();
+});

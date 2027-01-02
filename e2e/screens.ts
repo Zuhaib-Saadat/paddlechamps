@@ -1,4 +1,5 @@
 // What the screen tests look at.
+import { RIVALS } from '../src/roster.ts';
 const RUN = { score: 1234567, returns: 888, streak: 777, mult: 10, beaten: 99 };
 /** Long names and big numbers in every corner. */
 export const RICH = {
@@ -27,6 +28,7 @@ export const SCREENS: Record<string, string> = {
   'start over?': `g.panel('data'); ${press('/Start over/')}`,
   tour: 'g.tour()',
   opponent: 'g.tour(); g.versus(g.rival)',
+  'opponent with the most to say': `g.tour(); g.versus(${JSON.stringify(RIVALS.find(r => r.id === 'smashley'))})`,
   online: 'g.lobby.toOnline()',
   locker: 'g.fitting.locker()',
   pet: `g.fitting.locker(); ${press('/^Pet$/')}`,

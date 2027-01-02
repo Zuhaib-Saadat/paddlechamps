@@ -1169,6 +1169,7 @@ function champs(): Arena {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    forceSinglePass: true, // light only adds up, so the order of front and back makes no difference
     uniforms: { k: { value: 0.2 } },
     vertexShader: 'varying float h; void main() { h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform float k; varying float h; void main() { gl_FragColor = vec4(vec3(.75, .8, 1.) * pow(h, 1.6) * k, 1.); }',

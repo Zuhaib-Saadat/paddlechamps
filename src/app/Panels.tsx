@@ -5,7 +5,7 @@ import { PRETEND_SECS } from './ads.ts';
 import { sum } from './journal.ts';
 import { STEPS } from './lesson.ts';
 import { useUi } from './store.ts';
-import { Btn, Face, type P, Panel } from './parts.tsx';
+import { Btn, Face, type P, Panel, isApple } from './parts.tsx';
 
 export function PausePanel({ game }: P) {
   const friend = useUi(game.ui, u => u.mode) === 'friend';
@@ -67,7 +67,7 @@ export function LearnPanel({ game }: P) {
 }
 
 export function SensorPanel({ game }: P) {
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ios = isApple();
   return (
     <Panel title="No motion sensor">
       <p>

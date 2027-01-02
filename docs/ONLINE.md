@@ -87,7 +87,7 @@ The workflow publishes the meeting place first and builds the game with its addr
 ## Trying it on one computer
 
 ```
-npx wrangler@4.177.0 dev --config meet/wrangler.jsonc --port 5197
+npx wrangler dev --config meet/wrangler.jsonc --port 5197
 VITE_MEET=http://127.0.0.1:5197 npm run dev
 ```
 

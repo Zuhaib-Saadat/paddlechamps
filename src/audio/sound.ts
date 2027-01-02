@@ -89,6 +89,7 @@ export class Sound {
   volumes(fx: number, music: number) {
     this.vol = { fx, music };
     if (!this.c) return;
+    if (this.music) this.music.silent = !music;
     const t = this.c.currentTime;
     this.fx.gain.setTargetAtTime(fx * 0.95, t, 0.03);
     this.tunes.gain.setTargetAtTime(music * 0.62, t, 0.05);
@@ -179,7 +180,7 @@ export class Sound {
     v: number,
     o: { a?: number; pan?: number; wet?: boolean; at?: number; low?: number } = {},
   ) {
-    if (!this.c) return;
+    if (!this.c || !this.vol.fx) return;
     const t = this.c.currentTime + (o.at ?? 0),
       x = this.c.createOscillator(),
       g = this.out(v, o.a ?? 0.001, d, o.pan, o.wet, o.at);
@@ -204,7 +205,7 @@ export class Sound {
     v: number,
     o: { a?: number; pan?: number; wet?: boolean; at?: number } = {},
   ) {
-    if (!this.c) return;
+    if (!this.c || !this.vol.fx) return;
     const t = this.c.currentTime + (o.at ?? 0),
       s = this.c.createBufferSource(),
       b = this.c.createBiquadFilter();
@@ -231,7 +232,7 @@ export class Sound {
   }
   /** Many voices on one vowel, gliding from one pitch to another. */
   private voices(f0: number, f1: number, d: number, v: number, vowel: [number, number], n = 9) {
-    if (!this.c) return;
+    if (!this.c || !this.vol.fx) return;
     const c = this.c,
       t = c.currentTime,
       g = this.out(v, 0.09, d, 0, true),

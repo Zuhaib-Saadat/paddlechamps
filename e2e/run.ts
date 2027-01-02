@@ -25,8 +25,7 @@ const meet = files.some(f => f.includes('online'))
   ? spawn(
       'npx',
       [
-        '--yes',
-        'wrangler@4.177.0',
+        'wrangler',
         'dev',
         '--config',
         'meet/wrangler.jsonc',

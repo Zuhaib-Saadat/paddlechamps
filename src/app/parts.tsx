@@ -2,7 +2,7 @@ import type { Game } from '../game.ts';
 import { points } from './calls.ts';
 import { RIVALS, type Rival } from '../roster.ts';
 import { EMOTES } from '../emotes.ts';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Coin, Spark } from './icons.tsx';
 
 export type P = { game: Game };
@@ -70,12 +70,40 @@ export function Pic({ game, n, late = 0 }: P & { n: number; late?: number }) {
   );
 }
 
+/** iPhones and iPads. Newer iPads say that they are a Mac, but no Mac has a touch screen. */
+export const isApple = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 export const LEVEL = { easy: 'Relaxed', normal: 'Normal', pro: 'Pro' } as const;
 
+/** Keys stay inside the panel while it is open, and go back to where they were afterwards. */
+function useKeys() {
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null,
+      b = box.current;
+    if (b && !b.contains(before)) b.focus({ preventScroll: true });
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+  const round = (e: KeyboardEvent) => {
+    if (e.key !== 'Tab' || !box.current) return;
+    const all = [...box.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], textarea')].filter(x => x.offsetParent),
+      at = all.indexOf(document.activeElement as HTMLElement),
+      end = e.shiftKey ? 0 : all.length - 1;
+    if (!all.length || (at !== end && at >= 0)) return;
+    e.preventDefault();
+    all[e.shiftKey ? all.length - 1 : 0]!.focus();
+  };
+  return { ref: box, tabIndex: -1, onKeyDown: round };
+}
+
 export function Panel({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {
+  const keys = useKeys();
   return (
     <div className="veil">
-      <section className={`panel ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
+      <section className={`panel ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} {...keys}>
         <header>
           <h2>{title}</h2>
           {onClose && (
@@ -90,6 +118,9 @@ export function Panel({ title, onClose, children, wide }: { title: string; onClo
   );
 }
 
+/** What the row is about, for the buttons in it: otherwise a screen reader says only "On, Off". */
+const About = createContext<string | undefined>(undefined);
+
 export function Pick<T extends string | number | boolean>({
   value,
   options,
@@ -99,8 +130,9 @@ export function Pick<T extends string | number | boolean>({
   options: [T, string][];
   onPick: (v: T) => void;
 }) {
+  const about = useContext(About);
   return (
-    <div className="pick" role="group">
+    <div className="pick" role="group" aria-label={about}>
       {options.map(([v, name]) => (
         <button type="button" key={String(v)} aria-pressed={v === value} onClick={() => onPick(v)}>
           {name}
@@ -116,7 +148,7 @@ export const Row = ({ name, note, children }: { name: string; note?: string; chi
       {name}
       {note && <small>{note}</small>}
     </span>
-    {children}
+    <About value={name}>{children}</About>
   </div>
 );
 

@@ -103,7 +103,14 @@ export class Table {
     const geo = new THREE.PlaneGeometry(w * 2, NET, 36, 3);
     this.net = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ map: cloth, transparent: true, side: THREE.DoubleSide, roughness: 0.9, depthWrite: false }),
+      new THREE.MeshStandardMaterial({
+        map: cloth,
+        transparent: true,
+        side: THREE.DoubleSide,
+        forceSinglePass: true,
+        roughness: 0.9,
+        depthWrite: false,
+      }),
     );
     this.net.position.set(0, H + NET / 2 + 0.004, 0);
     this.net.renderOrder = 2;

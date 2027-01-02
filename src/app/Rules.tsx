@@ -74,13 +74,16 @@ const PAGES: readonly [string, () => ReactNode][] = [
           of={[
             ['Good return', `${RUN.hit.good} points`],
             ['Perfect return', `${RUN.hit.perfect} points`],
+            ['Early or late return', `${RUN.hit.late} points`],
             ['Into a corner', `+${RUN.corner}`],
+            ['Power shot', `+${RUN.power}`],
             ['Smash', `+${RUN.smash}`],
             ['Around the world', `+${RUN.turnaround}`],
             ['Snake or jump smash', `+${RUN.snake}`],
             ['Opponent beaten', `${RUN.beaten} or more`],
           ]}
         />
+        <p>A ball gets one bonus at most. Power, smashes and style shots only get theirs with good timing.</p>
         <p>
           Good timing fills the ring next to your score. When it's full, all of these count more: ×2, then ×3, up to ×{RUN.top}. Losing a
           ball cuts that in half.
@@ -132,6 +135,7 @@ const PAGES: readonly [string, () => ReactNode][] = [
             ],
           ]}
         />
+        <p>A win only pays if at least five of your balls have landed.</p>
         <p>
           Style points only come from style shots: around the world, the snake and the jump smash. A hard ball is worth more than an easy
           one, and perfect timing pays extra.

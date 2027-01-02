@@ -39,7 +39,7 @@ jobs:
             (umask 077; node -e 'const { TURN_KEY_ID, TURN_KEY_API_TOKEN } = process.env; process.stdout.write(JSON.stringify({ TURN_KEY_ID: TURN_KEY_ID.trim(), TURN_KEY_API_TOKEN: TURN_KEY_API_TOKEN.trim() }))' > "$keys")
             relay=(--secrets-file "$keys")
           fi
-          npx --yes wrangler@4.177.0 deploy --config meet/wrangler.jsonc --var "ORIGINS:https://${GITHUB_REPOSITORY_OWNER,,}.github.io" "${relay[@]}" | tee deploy.log
+          npx wrangler deploy --config meet/wrangler.jsonc --var "ORIGINS:https://${GITHUB_REPOSITORY_OWNER,,}.github.io" "${relay[@]}" | tee deploy.log
           url=$(grep -oE 'https://pongerchamps-meet\.[a-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
           [ -n "$url" ] || { echo "The meeting place has no address."; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"

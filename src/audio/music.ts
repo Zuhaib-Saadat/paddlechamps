@@ -174,6 +174,8 @@ export class Music {
   private now = 0.3;
   /** The tune itself only in menus and in long rallies, or it would get on your nerves. */
   tune = true;
+  /** Music is off in the settings: time goes on, but no notes are made. */
+  silent = false;
 
   constructor(c: AudioContext, out: AudioNode, noise: AudioBuffer, voices = new Voices()) {
     this.c = c;
@@ -212,7 +214,7 @@ export class Music {
       this.at += skip * len;
     }
     while (this.at < this.c.currentTime + 0.16) {
-      this.plan(s, this.step, this.at + (this.step % 2 ? s.swing * len : 0), len);
+      if (!this.silent) this.plan(s, this.step, this.at + (this.step % 2 ? s.swing * len : 0), len);
       this.step++;
       this.at += len;
     }
