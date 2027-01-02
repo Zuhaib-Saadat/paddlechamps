@@ -14,4 +14,5 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
-      - run: node --import ./tools/ts.mjs tools/alive.ts
+      # Without the helper of the other tools: that one needs packages, and nothing is installed here. This Node reads TypeScript by itself.
+      - run: node tools/alive.ts
