@@ -36,6 +36,7 @@ export function late(s: Skill, n: number): Skill {
     power: Math.max(s.power, lerp(0.6, 1, up)),
     grit: lerp(0.85, 1, up),
     flair: Math.max(s.flair ?? 0, lerp(0.28, 0.5, up)),
+    nose: lerp(0.9, 1, up),
   };
 }
 /** Somebody who takes it easy: slower, less exact, less of a runner. */
@@ -48,6 +49,7 @@ const lazy = (s: Skill): Skill => ({
   tempo: s.tempo * 0.88,
   grit: (s.grit ?? 0) * 0.5,
   flair: (s.flair ?? 0) * 0.5,
+  nose: (s.nose ?? 0) * 0.5,
 });
 /** Opponent n of the way. push: 0 as they normally are, up to 1 like a champion of the second round, down to -1 taking it easy. Their taste, and so their character, stays. */
 export function tuned(r: Rival, n: number, push = 0): Style {
@@ -66,6 +68,7 @@ export function tuned(r: Rival, n: number, push = 0): Style {
       power: lerp(base.power, to.power, k),
       grit: lerp(base.grit ?? 0, to.grit ?? 0, k),
       flair: lerp(base.flair ?? 0, to.flair ?? 0, k),
+      nose: lerp(base.nose ?? 0, to.nose ?? 0, k),
     },
   };
 }

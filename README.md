@@ -46,6 +46,7 @@ npm run balance:career             # the same people, run after run: how often a
 npm run balance:xp                 # how quickly they get levels, coins and style points with 20 minutes a day
 npm run balance:style              # how many of the shots for show come back
 npm run balance:repeat             # what the same shot is worth when somebody plays nothing else
+npm run balance:chance             # which balls are a gift, and whether the game sees it the same way
 npm run balance:serve              # what each kind of serve is worth between equal players
 npm run build     # the finished game in dist/
 npm start         # serves dist/ on http://127.0.0.1:8095

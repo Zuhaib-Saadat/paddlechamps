@@ -28,6 +28,8 @@ export interface Step {
   /** Does this event bring the goal closer? */
   counts?: (e: GameEvent, m: Match) => boolean;
   nudge?: string;
+  /** Only answers to a ball that wiggles count. */
+  gift?: boolean;
   /** Every one of these serves has to land once. */
   each?: ServeKind[];
   /** What to say after a serve without a throw, where a thrown ball is wanted. */
@@ -167,6 +169,18 @@ export const STEPS: Step[] = [
     counts: e => mine(e) && (e.shot === 'block' || e.shot === 'lob'),
   },
   {
+    title: 'Weak balls',
+    text: 'When a ball wiggles, they picked the wrong shot. Hold, then swipe up and hit it hard. Your ball wiggles too when you get it wrong.',
+    keys: 'When a ball wiggles, they picked the wrong shot. Hold, then drag up and hit it hard. Your ball wiggles too when you get it wrong.',
+    show: 'hold',
+    need: 2,
+    style: coach({ chop: 1, block: 1 }),
+    server: 1,
+    gift: true,
+    counts: e => mine(e) && (e.shot === 'power' || e.shot === 'smash') && ok(e.grade),
+    nudge: 'Only the ones that wiggle count. Hold as soon as you see it.',
+  },
+  {
     title: 'Serve',
     text: 'Hold your thumb down to throw the ball up, then swipe when the ring closes.',
     keys: 'Hold the button to throw the ball up, then drag when the ring closes.',
@@ -296,6 +310,8 @@ export class Lesson {
   private wrong = 0;
   /** What was shown off already: the racket, a dance. */
   private shown = new Set<string>();
+  /** The ball from over there wiggled. */
+  private gift = false;
   /** The serve that is in the air. */
   private served: ServeKind | null = null;
   /** One shot counts once: when the ball is hit, or a moment later, when the rest of the swipe has corrected it. */
@@ -354,7 +370,8 @@ export class Lesson {
           hit = true;
         }
       }
-    } else hit = s.counts?.(e, m) ?? false;
+    } else hit = (!s.gift || this.gift) && (s.counts?.(e, m) ?? false);
+    if (e.type === 'hit') this.gift = e.side === 1 && m.weak > 0;
     if (hit) {
       this.done++;
       this.wrong = 0;

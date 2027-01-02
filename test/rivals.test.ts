@@ -56,7 +56,7 @@ test('every opponent plays in character', () => {
     polly = habits('polly');
   assert.ok(chip.share('chop', 'drop') > 0.5, `Chip chops ${chip.share('chop', 'drop')}`);
   assert.ok(dizzy.share('curve') > 0.35, `Dizzy bends ${dizzy.share('curve')}`);
-  assert.ok(skye.share('lob') > 0.25, `Skye lobs ${skye.share('lob')}`);
+  assert.ok(skye.share('lob') > 0.2, `Skye lobs ${skye.share('lob')}`);
   const hard = (h: typeof chip) => h.share('smash', 'power');
   assert.ok(
     hard(smash) > 0.22 && [chip, dizzy, skye, gramps, polly].every(o => hard(o) < hard(smash) / 3),

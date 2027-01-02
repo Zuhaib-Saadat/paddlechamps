@@ -23,7 +23,7 @@ export interface Past {
 }
 
 export const RULES = {
-  id: 'a4', // a3: the numbers of a2 on the wider table. a4: the same, and opponents who show off
+  id: 'a5', // a3: the numbers of a2 on the wider table. a4: the same, and opponents who show off. a5: who notice an easy ball, and serve in their own way
   /** Form: how many opponents this player usually beats, the latest runs counting most. `low` gets the gentlest start, `high` the hardest. */
   form: { runs: 8, fade: 0.78, low: 1.5, high: 11 },
   /** The first opponents play worse for a beginner and better for a good player. By opponent number `until` it no longer matters. */

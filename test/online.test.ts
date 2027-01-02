@@ -345,7 +345,7 @@ test('the direct way may open late, close in the middle of a rally or break toge
       jitter: 0.03,
       loss: 0.03,
       seed: seed * 19,
-      air: { delay: 0.03, jitter: 0.05, loss: 0.3, open: seed * 4, shut: seed * 4 + 25 },
+      air: { delay: 0.03, jitter: 0.05, loss: 0.3, open: seed * 2, shut: seed * 2 + 14 },
       ...(seed % 2 ? { pauses: 0.04, cuts: 0.02, most: 3000 } : {}),
     });
     agree(o, `seed ${seed * 19}`);

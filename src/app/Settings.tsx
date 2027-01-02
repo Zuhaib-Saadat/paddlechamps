@@ -116,7 +116,7 @@ export function GuidePanel({ game }: P) {
         <p className="foot">
           The trail shows the spin. <b style={{ color: '#ff9a2e' }}>Orange is topspin</b>,{' '}
           <b style={{ color: '#36c5ff' }}>blue is backspin</b>, <b style={{ color: '#c77dff' }}>purple is sidespin</b>. Don't block a blue
-          one, and don't chop an orange one.
+          one, and don't chop an orange one. If a ball wiggles, it was the wrong shot, so hit it hard.
         </p>
       )}
       {page === 'hit' && <p className="foot">Mix your shots. Lobs and spin shots get weaker when you repeat them in a rally.</p>}

@@ -20,6 +20,10 @@ export function spinColor(top: number, side: number, to = new THREE.Color()) {
   return to.copy(FLAT).lerp(top >= 0 ? TOP : BACK, clamp((t - 0.12) * 1.7));
 }
 
+/** A ball that was the wrong shot wiggles a little right after it was hit, and then flies on calmly. Only the picture of the ball does: the ball
+ *  itself, its shadow and the ring know nothing of it. Set `on` to false to do without. metres, swings, seconds. */
+export const WIGGLE = { on: true, wide: 0.06, swings: 2.5, for: 0.3 } as const;
+
 const MOST = 56;
 /** Drawn larger the higher it is. Seen from above, the camera alone makes too little of it to tell a high ball from a low one. */
 export const nearer = (y: number) => 1 + 1.45 * clamp((y - 0.95) / 1.65);
@@ -170,6 +174,17 @@ export class BallView {
   }
   /** A shot for show leaves a longer trail for a while: 1 just hit, 0 like any other. */
   fancy = 0;
+  private gift = 0;
+  private flown = 9;
+  /** Just hit, and how much of a gift it is: 0 is an ordinary ball, up to 1. */
+  wiggle(gift: number) {
+    this.gift = gift;
+    this.flown = 0;
+  }
+  /** The rest of the swipe has made something else of it. */
+  rewiggle(gift: number) {
+    this.gift = gift;
+  }
   /** How hot the shot is: 0 normal, 1 a full smash. */
   burn(k: number) {
     this.heat = k;
@@ -191,6 +206,15 @@ export class BallView {
     eye: THREE.Vector3,
   ) {
     this.t += dt;
+    const shadowX = x,
+      shadowZ = z;
+    this.flown += dt;
+    if (WIGGLE.on && live && this.gift > 0 && this.flown < WIGGLE.for) {
+      const k = this.flown / WIGGLE.for,
+        off = (WIGGLE.wide * (0.6 + 0.4 * this.gift) * Math.sin(k * WIGGLE.swings * 2 * Math.PI) * (1 - k)) / (Math.hypot(vx, vz) || 1);
+      x += vz * off;
+      z -= vx * off;
+    }
     this.at.set(x, y, z);
     this.squash *= Math.exp(-dt * 26);
     this.mesh.position.set(x, y, z);
@@ -209,13 +233,13 @@ export class BallView {
       floor = over ? TABLE.y : 0,
       h = Math.max(0, y - BALL.r - floor);
     const size = lerp(0.125, 0.3, clamp(h / 1.6));
-    this.blob.position.set(x, floor + 0.004, z);
+    this.blob.position.set(shadowX, floor + 0.004, shadowZ);
     this.blob.scale.set(size, 1, size);
     (this.blob.material as THREE.MeshBasicMaterial).opacity = lerp(0.72, 0.26, clamp(h / 1.6));
 
     const line = live ? 0.6 * clamp((h - 0.55) / 0.5) : 0;
     this.plumb.visible = line > 0.01;
-    this.plumb.position.set(x, floor + 0.005, z);
+    this.plumb.position.set(shadowX, floor + 0.005, shadowZ);
     this.plumb.scale.y = Math.max(0.01, h);
     (this.plumb.material as THREE.MeshBasicMaterial).opacity = line;
 

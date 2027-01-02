@@ -9,6 +9,7 @@ import {
   FRESH,
   HOLD,
   flourish,
+  gradeOf,
   isStyle,
   planShot,
   strike,
@@ -23,6 +24,7 @@ import {
   type Used,
   type Windows,
 } from './shots.ts';
+import { chance, wrongShot } from './chance.ts';
 import { launchServe, planServe, serveKind, type ServeKind } from './serve.ts';
 
 /** What makes the game kinder for one side. */
@@ -232,6 +234,8 @@ export class Match {
   used: [Readonly<Used>, Readonly<Used>] = [FRESH, FRESH];
   /** The coach of a lesson: height and spin never wear off, or a good pupil would wait in vain for the ball the lesson is about. */
   coach: Side | null = null;
+  /** How much of a gift the ball in the air is, because it was the wrong shot: 0 not at all, up to 1. Only shown, it changes nothing. */
+  weak = 0;
   private hops = 0;
   private bounced = 0;
   /** Which point of the path has been fixed as the best one, or -1. */
@@ -464,6 +468,7 @@ export class Match {
     this.lastShot = sw.shot = plan.kind;
     this.feel(top, bend);
     this.look();
+    this.judge(gradeOf(sw.e, sw.w), sw.meet.stretch, sw.meet.speed);
     this.emit({ type: 'refined', side, shot: plan.kind, was });
   }
 
@@ -624,6 +629,7 @@ export class Match {
     });
     sw.shot = r.plan.kind;
     this.after(p.side, r.plan.kind, { top: r.top, side: r.side });
+    this.judge(r.grade, sw.meet.stretch, sw.meet.speed);
   }
 
   private dazed: { shot: Style; way: 1 | -1 } | null = null;
@@ -711,6 +717,27 @@ export class Match {
   private feel(top: number, side: number) {
     this.spinIn = { top: clamp(top, -1, 1), side: clamp(side, -1, 1), speed: Math.sqrt(this.ball.vx ** 2 + this.ball.vz ** 2) };
   }
+  /** What the ball in the air is worth to whoever gets it, seen from where they stand now. */
+  chanceOf(side: Side): number {
+    const inc = this.incoming[side];
+    return inc
+      ? chance({
+          y: inc.y,
+          speed: inc.speed,
+          time: inc.t - this.t,
+          far: Math.abs(inc.x - this.players[side].x),
+          top: this.spinIn.top,
+          side: Math.abs(this.spinIn.side),
+        })
+      : 0;
+  }
+  /** How fast the ball came that was answered with the one in the air. */
+  private before = 0;
+  private judge(grade: Grade, stretch: number, before: number) {
+    this.before = before;
+    const r = this.receiver;
+    this.weak = r === null || !this.lastShot ? 0 : wrongShot(this.chanceOf(r), this.lastShot, grade, stretch, before);
+  }
   private after(side: Side, shot: ShotKind, spin: { top: number; side: number }) {
     this.hitter = side;
     this.lastShot = shot;
@@ -718,6 +745,7 @@ export class Match {
     this.bounced = this.hops = 0;
     this.goneT = -1;
     this.touchedNet = false;
+    this.weak = 0;
     this.feel(spin.top, spin.side);
     this.incoming = [null, null];
     this.players[side].twirl = 0;
@@ -1284,7 +1312,9 @@ export class Match {
             rally: m.rally,
           });
         }
+        const before = m.more ? this.before : this.spinIn.speed;
         this.after(side, m.shot, { top: b.top, side: b.side });
+        this.judge(m.grade, m.stretch, before);
       }
     }
   }

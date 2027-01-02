@@ -376,6 +376,7 @@ export class World {
           clean = e.grade === 'perfect' || e.grade === 'good';
         DIR.set(m.ball.vx, m.ball.vy, m.ball.vz).normalize();
         ball.cut();
+        ball.wiggle(m.weak);
         fx.contact(e.x, e.y, e.z, e.grade, C, clean ? power : power * 0.4, DIR);
         this.hot = burning(e.shot, e.charge, clean);
         ball.burn(this.hot);
@@ -397,6 +398,9 @@ export class World {
         if (e.rally > 6 && e.rally % 4 === 0) this.cheer(0.2 + 0.02 * e.rally);
         break;
       }
+      case 'refined':
+        ball.rewiggle(m.weak);
+        break;
       case 'whiff': {
         const p = m.players[e.side],
           f = facing(e.side);

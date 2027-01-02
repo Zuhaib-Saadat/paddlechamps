@@ -72,7 +72,7 @@ function pupil(seconds: number) {
       }
     }
     if (m.receiver === 0 && inc && hit !== m.hitT) {
-      const smash = s.show === 'hold' && inc.high;
+      const smash = s.show === 'hold' && (inc.high || s.gift);
       if (smash && !me.winding && inc.t - m.t < 0.6) m.wind(0);
       if (m.t >= inc.t - LEAD) {
         hit = m.hitT;

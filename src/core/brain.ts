@@ -27,7 +27,11 @@ export interface Skill {
   grit?: number;
   /** How often it shows off when a ball is easy, 0 to 1. That is a gamble: it goes wrong more often than anything else it does. Left out: never. */
   flair?: number;
+  /** How often it notices that a ball is a gift and goes for it, 0 to 1. The dial for how dangerous it is. Left out: never. */
+  nose?: number;
 }
+/** What somebody makes of a ball that is a gift. They all see the same chance, and each takes it in their own way. */
+export type Punish = 'place' | 'quick' | 'short' | 'bend' | 'flat' | 'above' | 'smash' | 'best';
 /** How much it likes each shot. Only the proportions matter. */
 export interface Taste {
   drive: number;
@@ -55,6 +59,7 @@ export interface Player {
   skill: Skill;
   taste: Taste;
   habit: Habit;
+  punish?: Punish;
 }
 
 const near = (a: number, b: number) => Math.abs(a - b);
@@ -67,6 +72,8 @@ export const SPRINT = { most: 3.3, costs: 0.24, rest: 0.08 } as const;
 
 /** An easy ball, good enough to show off with: no faster than this when it arrives, and so many seconds left. */
 const EASY = { speed: 4.2, time: 0.62 } as const;
+/** From this chance on (src/core/chance.ts) a ball is a gift. */
+const GIFT = 0.5;
 /** How long the body turns along, and how long it crouches, before the racket moves. */
 const TURNS = 0.42,
   CROUCHES = 0.46;
@@ -99,6 +106,14 @@ export class Brain {
   private show: { kind: Style; way: 1 | -1 } | null | undefined = null;
   /** Has seen a smash coming and is ready to block it. */
   private braced = false;
+  /** Sees that this ball is a gift. null: has not looked yet. */
+  private gift: boolean | null = null;
+  /** The last two things it played, newest first. */
+  private played: string[] = [];
+  /** Who has been giving whom easy balls lately: 1 it is in charge, -1 the other one is. Only ever a small part of a decision. */
+  private comfort = 0;
+  /** My own ball in the air is a gift for them. */
+  private gave = false;
   private ready = false;
   /** 0 fresh, 1 worn out. A new point starts fresh. */
   tired = 0;
@@ -138,6 +153,7 @@ export class Brain {
       if (this.who.skill.grit && !this.braced && m.players[other(this.side)].winding && this.rng.next() < BRACE * this.who.skill.grit)
         this.braced = true;
       m.move(this.side, this.homeX(), this.braced ? 2.8 : this.homeZ());
+      this.gave = m.weak > 0;
       this.stroke = null;
       m.legsOf[this.side] = this.who.skill.legs;
       return;
@@ -155,6 +171,11 @@ export class Brain {
     }
     const beside = (inc.x - me.x) * me.hand >= -0.1 ? -BODY.fore : BODY.back;
     if (this.dash === null) this.dash = this.hurry(inc, me.x, inc.t - LEAD - m.t);
+    if (this.gift === null) {
+      this.gift = m.chanceOf(this.side) >= GIFT && !this.dash && this.rng.next() < (this.who.skill.nose ?? 0);
+      // Nobody sends a gift back as a lob.
+      if (this.gift) this.lofty = false;
+    }
     if (this.show === undefined) this.show = this.boast(inc, me.x);
     // The low ball is somewhere else: first look again where it will be.
     if (this.show?.kind === 'snake' && !inc.low) {
@@ -203,6 +224,9 @@ export class Brain {
     const m = this.match,
       { skill } = this.who,
       fast = span(Math.sqrt(m.ball.vx ** 2 + m.ball.vz ** 2), 4.5, 9);
+    // Was my ball a present, and is theirs?
+    this.comfort = clamp(this.comfort * 0.75 + (m.weak > 0 ? 0.35 : 0) - (this.gave ? 0.35 : 0), -1, 1);
+    this.gift = null;
     this.ready = this.braced;
     this.braced = false;
     this.goAt = m.t + skill.react * this.rng.range(0.85, 1.15) * (this.ready ? 0.45 : 1) * (1 - 0.14 * this.again());
@@ -215,7 +239,9 @@ export class Brain {
     this.show = skill.flair ? undefined : null;
     m.legsOf[this.side] = skill.legs;
     const t = this.who.taste;
-    this.lofty = t.lob > 0 && this.rng.next() * (t.lob + t.drive + t.curve + t.chop + t.drop + t.block + t.hard) < t.lob * (1 + 0.5 * fast);
+    // High balls are for getting out of trouble. Somebody who loves them plays some anyway, but hardly ever in answer to another one.
+    const high = m.lastShot === 'lob' ? 0.15 : 0.9 + 0.6 * fast;
+    this.lofty = t.lob > 0 && this.rng.next() * (t.lob + t.drive + t.curve + t.chop + t.drop + t.block + t.hard) < t.lob * high;
     if (m.path?.touches.length) {
       const land = m.path.touches.find(t => t.touch.kind === 'table');
       if (land && land.touch.kind === 'table') {
@@ -263,7 +289,7 @@ export class Brain {
       inc.speed > EASY.speed ||
       time < EASY.time ||
       far > skill.legs * (time - TURNS) ||
-      r.next() >= (skill.flair ?? 0)
+      r.next() >= (skill.flair ?? 0) * (1 + 0.3 * this.comfort)
     )
       return null;
     const all = taste.drive + taste.curve + taste.chop + taste.hard + taste.smash,
@@ -302,8 +328,46 @@ export class Brain {
     return r.next() < 0.6 ? -w.ok * r.range(1.08, 1.3) : r.next() < 0.3 ? w.ok * 1.2 : w.ok * r.range(0.5, 0.9);
   }
 
+  /** A gift: everybody takes it in their own way, and always away from where the other one stands. */
+  private take(inc: Incoming): Stroke {
+    const r = this.rng,
+      foe = this.match.players[other(this.side)],
+      // Their right is my left. Whoever always changes sides does it now, too.
+      free = this.who.habit.alternates ? (this.turn = -this.turn) : foe.x > 0 ? 1 : -1,
+      corner = free * r.range(0.6, 0.88),
+      { power } = this.who.skill,
+      drop = () => swipe({ aim: free * r.range(0.3, 0.6), up: false, pace: 0.08 }),
+      hard = () => swipe({ aim: corner, pace: 0.9, charge: inc.high ? clamp(0.5 + 0.5 * power) : 0.45 + 0.4 * power }),
+      bend = () => swipe({ aim: corner * 0.9, pace: 0.9, curve: free * r.range(0.7, 1) });
+    switch (this.who.punish) {
+      case 'quick':
+        return swipe({ aim: corner, pace: 0.95 });
+      case 'short':
+        return foe.z > 1.85 && r.next() < 0.6 ? drop() : swipe({ aim: corner, up: false, pace: 0.45 });
+      case 'bend':
+        return bend();
+      case 'flat':
+        return swipe({ aim: corner, pace: 0.9, charge: 0.45 });
+      case 'above':
+        return inc.high && r.next() < 0.5 ? hard() : foe.z > 1.75 ? drop() : hard();
+      case 'smash':
+        return hard();
+      case 'best':
+        // Too far back: short. Far to one side: hard to the other. Well placed: from above, or around them.
+        return foe.z > 2.3 && (!inc.high || r.next() < 0.3) ? drop() : inc.high || Math.abs(foe.x) > 0.55 ? hard() : bend();
+      default:
+        return swipe({ aim: free * r.range(0.3, 0.55), pace: 0.35 });
+    }
+  }
+
   /** Decides what to do with the ball that is coming, moments before hitting it. */
   private choose(inc: Incoming): Stroke {
+    const s = this.pick(inc),
+      what = s.kind === 'tap' ? 'block' : s.charge ? 'hard' : !s.up ? 'chop' : s.curve ? 'curve' : 'drive';
+    this.played = [what, this.played[0] ?? ''];
+    return s;
+  }
+  private pick(inc: Incoming): Stroke {
     const m = this.match,
       { skill, taste, habit } = this.who,
       r = this.rng,
@@ -326,7 +390,14 @@ export class Brain {
     ];
     // At the end of a sprint anything that comes over the net will do.
     if ((this.dash && stretch > 0.3 && r.next() < 0.5) || (this.ready && fast > 0.3)) return tap();
+    if (this.gift && stretch < 0.5) return this.take(inc);
     if (this.lofty && me.z > LOFT - 0.16 && !(inc.high && taste.smash > 0)) return tap();
+    // The same thing three times in a row is no surprise any more. Whoever feels in charge dares a little more.
+    for (const o of w) {
+      const k = o[0] === 'smash' ? 'hard' : o[0] === 'drop' ? 'chop' : o[0];
+      if (k === this.played[0] && k === this.played[1]) o[1] *= 0.6;
+      if (k === 'hard') o[1] *= 1 + 0.25 * this.comfort;
+    }
     let sum = 0;
     for (const [, v] of w) sum += v;
     let pick = r.next() * sum,
@@ -352,7 +423,8 @@ export class Brain {
     const pace = clamp(0.35 + r.bell() * 0.22 + 0.25 * skill.place);
     switch (kind) {
       case 'block':
-        return tap();
+        // From so far back a tap is a lob. Without need nobody plays one: the ball is pushed back instead.
+        return inc.z > 2.05 && fast < 0.3 && stretch < 0.6 ? swipe({ aim, pace: 0.2 }) : tap();
       case 'chop':
         return swipe({ aim, up: false, pace: 0.3 + 0.6 * r.next() });
       case 'drop':
