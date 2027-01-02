@@ -42,6 +42,8 @@ export const BOUNCE = {
   keepSide: 0.6,
   floorUp: 0.62,
   floorAlong: 0.75,
+  /** A ball with so much speed along the table (m/s) skids: the most it may jump up (m/s), when that begins and when it is fully so. */
+  skid: { from: 4.6, full: 6, soft: 5, up: 2.65 },
 } as const;
 
 /** Where a player can stand, in their own frame. The end of the table is at z = 1.37. */

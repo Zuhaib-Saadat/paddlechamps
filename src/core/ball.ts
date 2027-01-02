@@ -1,5 +1,6 @@
 // The ball: one small step of flight, and what it touches on the way.
 import { BALL, BOUNCE, NET_TOP, TABLE, type Side } from './constants.ts';
+import { lerp, span } from './math.ts';
 
 /**
  * Spin is measured against the ball's own direction of travel, so it means the same for both players.
@@ -75,6 +76,9 @@ function hitTable(b: Ball, dt: number, x0: number, y0: number, z0: number): Touc
   b.vx = fx * on - fz * kick;
   b.vz = fz * on + fx * kick;
   b.vy = -b.vy * (BOUNCE.up + BOUNCE.upTop * b.top);
+  // A hard ball skids on instead of jumping up, however steeply it came down: over a head nobody could reach it.
+  const hard = span(flat, BOUNCE.skid.from, BOUNCE.skid.full);
+  if (hard > 0) b.vy = Math.min(b.vy, lerp(BOUNCE.skid.soft, BOUNCE.skid.up, hard));
   b.x += b.vx * rest;
   b.z += b.vz * rest;
   b.y = surface + Math.max(0, b.vy * rest);

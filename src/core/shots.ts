@@ -3,8 +3,8 @@
 // 2. grade: how well it was timed.
 // 3. strike: launches the ball, bent away from the plan by bad timing, stretching and the spin it came with.
 // Nothing here is random: the same stroke at the same moment always gives the same ball. That is what makes it learnable.
-import type { Ball } from './ball.ts';
-import { BALL, CEILING, TABLE } from './constants.ts';
+import { newBall, stepBall, type Ball } from './ball.ts';
+import { BALL, CEILING, COURT, STEP, TABLE } from './constants.ts';
 import { clamp, lerp, span } from './math.ts';
 import { aimAt, type Spot } from './solver.ts';
 
@@ -97,9 +97,13 @@ const EDGE = 0.13,
  *  about as hard as a smash or a ball into the corner, and never hopeless (`npm run balance:style`). */
 export const STYLES: Record<Style, { speed: number; top: number; side: number; x: number; z: number; clear: number; from: number }> = {
   turnaround: { speed: 4.6, top: 0.4, side: 1.1, x: 0.72, z: 1.0, clear: 0.08, from: 0.2 },
-  snake: { speed: 3.6, top: 0.15, side: 1.25, x: 0.66, z: 0.85, clear: 0.16, from: 0.2 },
+  snake: { speed: 4.2, top: 0.15, side: 1.25, x: 0.66, z: 0.85, clear: 0.16, from: 0.2 },
   jump: { speed: 9.6, top: 0.15, side: 0, x: 1, z: 1.0, clear: 0.035, from: 0.3 },
 };
+
+/** What no shot for show may go beyond, so that it can always be answered: how far beside the middle it passes the other player, who stands at `z`;
+ *  how high the two that bend may fly; and the seconds a jump smash takes at least. Only placement and timing make it hard. */
+export const FAIR = { z: COURT.zReady, out: 1.6, high: 1.6, time: 0.42, tries: 6 } as const;
 
 export function planShot(s: Stroke, m: Meeting, contactX: number): Plan {
   if (s.kind === 'jump') {
@@ -264,25 +268,47 @@ export function strike(ball: Ball, s: Stroke, m: Meeting, e: number, w: Windows,
     if (isStyle(plan.kind)) plan.spot.x *= lerp(0.4, 1, k);
   }
 
-  const L = aimAt(ball, plan.spot, plan.speed, plan.top, plan.side, plan.clear, ceiling);
-  let { vx, vy, vz } = L;
-  // Backspin makes it drop off the racket, unless the stroke lifts it. Sidespin pulls it off line.
-  if (m.top < 0) vy += m.top * sink * 1.15 * tamed;
-  let yaw = -m.side * pull * 0.13 * tamed;
-  // Too early: the racket comes over the ball, so it dives and is pulled across the body. Too late: it slides away outwards.
-  yaw += m.across * (late * 0.19 - early * 0.17);
-  vy -= (early * early * 0.55) / Math.max(0.55, L.time);
-
-  const c = Math.cos(yaw),
-    n = Math.sin(yaw);
-  return {
-    grade,
-    plan,
-    peak: vy > 0 ? ball.y + (vy * vy) / (2 * BALL.g) : ball.y,
-    vx: vx * c - vz * n,
-    vy,
-    vz: vx * n + vz * c,
-    top: plan.top,
-    side: plan.side,
+  // Sidespin pulls it off line. Too early: the racket comes over the ball, so it dives and is pulled across the body. Too late: it slides away outwards.
+  let yaw = -m.side * pull * 0.13 * tamed + m.across * (late * 0.19 - early * 0.17);
+  const style = isStyle(plan.kind);
+  if (plan.kind === 'jump') plan.speed = Math.min(plan.speed, (ball.z + FAIR.z) / FAIR.time);
+  const out = () => {
+    const L = aimAt(
+        ball,
+        plan.spot,
+        plan.speed,
+        plan.top,
+        plan.side,
+        plan.clear,
+        style && plan.kind !== 'jump' ? Math.min(ceiling, Math.max(ball.y + 0.1, FAIR.high)) : ceiling,
+      ),
+      c = Math.cos(yaw),
+      n = Math.sin(yaw);
+    // Backspin makes it drop off the racket, unless the stroke lifts it.
+    const vy = L.vy + (m.top < 0 ? m.top * sink * 1.15 * tamed : 0) - (early * early * 0.55) / Math.max(0.55, L.time);
+    return { vx: L.vx * c - L.vz * n, vy, vz: L.vx * n + L.vz * c };
   };
+  let v = out();
+  // Bad timing may make a shot for show weaker, never wilder: where the other one stands it is always within reach of somebody who is there.
+  for (let i = 0; style && i < FAIR.tries; i++) {
+    const x = beside(ball, v, plan);
+    if (x <= FAIR.out) break;
+    const k = Math.min(0.9, (FAIR.out / x) ** 1.6);
+    plan.side *= k;
+    plan.spot.x *= lerp(0.5, 1, k);
+    yaw *= k;
+    v = out();
+  }
+  return { grade, plan, peak: v.vy > 0 ? ball.y + (v.vy * v.vy) / (2 * BALL.g) : ball.y, ...v, top: plan.top, side: plan.side };
+}
+const B = newBall();
+/** How far beside the middle it passes the other player, or 0 if it never gets there. */
+function beside(from: Ball, v: { vx: number; vy: number; vz: number }, plan: Plan): number {
+  Object.assign(B, { x: from.x, y: from.y, z: from.z, ...v, top: plan.top, side: plan.side });
+  for (let i = 0; i < 400; i++) {
+    const touch = stepBall(B, STEP);
+    if (B.z < -FAIR.z) return Math.abs(B.x);
+    if (touch?.kind === 'floor') return 0;
+  }
+  return 0;
 }

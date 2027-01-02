@@ -116,7 +116,7 @@ test('the tour gets harder: nobody is lost at the start, and the champion is a m
   assert.ok(win(1, 'gramps') > 0.9);
   assert.ok(win(1, 'chip') > 0.5);
   assert.ok(win(1, 'smashley') < 0.4);
-  assert.ok(win(1, 'grand') < 0.1);
+  assert.ok(win(1, 'grand', 300) < 0.1);
   assert.ok(win(3, 'grand') > 0.6, 'and it can be climbed');
 });
 test('the chance to win a match', () => {

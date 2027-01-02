@@ -9,7 +9,7 @@ import type { GameEvent, Match } from '../core/match.ts';
 import { isStyle, type Grade, type ShotKind } from '../core/shots.ts';
 
 /** Goes up whenever two different versions could no longer play each other. */
-export const VERSION = 8;
+export const VERSION = 9;
 const SHOTS: readonly string[] = [
     'drive',
     'curve',
