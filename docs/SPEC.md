@@ -260,7 +260,16 @@ XP per minute is about the same in the endless rally and on the tour, so nobody 
 - Nothing big is written over the table while the ball is in play.
 - Every hit is felt: sound, ring, spark, a short buzz, a breath of stillness on a smash. A *calm picture* setting turns shaking and flashes down.
 - Sound and music are made in code. The music gains instruments as the rally gets longer and the multiplier higher.
-- 60 pictures a second on a mid-range phone; the resolution adapts by itself.
+- 60 pictures a second on a mid-range phone; the resolution adapts by itself. Menus draw 30 and the pause 12, which saves battery.
+
+**What players can rely on** (release check, January 2027)
+
+- A star, a record and everything earned are saved the moment the last ball is decided, whatever happens to the phone after that.
+- The game starts without internet once it has been opened before. An update comes with the next start, never during a match.
+- A saved game that is damaged is replaced by its second copy. If the phone refuses to save, the game says so.
+- Nothing ends in an empty or frozen page: there is always a button to load again, and details to copy for whoever wants to report it.
+- Friends don't type messages to each other for now. They have phrases and stickers (the owner's decision: players from 13 on, and nobody who watches over a chat).
+- "Your data" in the settings says what is saved where, deletes what is online, and can start over.
 
 ## 11. How it is built
 
