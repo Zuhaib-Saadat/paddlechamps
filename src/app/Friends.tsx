@@ -60,7 +60,7 @@ export function FriendList({ game }: P) {
                   kind="tiny"
                   onClick={() => {
                     set(null);
-                    game.unfriend(f.id);
+                    game.company.unfriend(f.id);
                   }}
                 >
                   <b>Remove friend</b>
@@ -79,7 +79,7 @@ function Ask({ game, f }: P & { f: FriendView }) {
   const s = useUi(game.ui, u => u.pals.sent[f.id]),
     asked = s === 'wait' || s === 'here' || s === 'busy';
   return (
-    <Btn kind={`tiny ${f.on === 'off' || asked ? '' : 'main'}`} disabled={asked} onClick={() => void game.inviteFriend(f.id)}>
+    <Btn kind={`tiny ${f.on === 'off' || asked ? '' : 'main'}`} disabled={asked} onClick={() => void game.company.inviteFriend(f.id)}>
       <b>{asked ? 'Invited' : f.on === 'off' ? 'Send link' : 'Invite'}</b>
     </Btn>
   );
@@ -98,7 +98,7 @@ export function Befriend({ game, c, id, desk }: P & { c: ClubView; id: string; d
       className={`dress add ${asked ? 'asked' : ''}`}
       disabled={asked}
       aria-label={asked ? 'Asked to be friends' : 'Add as a friend'}
-      onClick={() => game.befriend(id)}
+      onClick={() => game.company.befriend(id)}
     >
       {asked ? <Check /> : <AddFriend />}
     </button>
@@ -122,10 +122,10 @@ export function Meet({ game, c }: P & { c: ClubView }) {
         <p>
           <b>{who.name}</b> wants to be friends
         </p>
-        <Btn kind="tiny main" onClick={() => game.befriend(who.id)}>
+        <Btn kind="tiny main" onClick={() => game.company.befriend(who.id)}>
           <b>Add</b>
         </Btn>
-        <Btn kind="tiny" onClick={() => game.refuse(who.id)}>
+        <Btn kind="tiny" onClick={() => game.company.refuse(who.id)}>
           <b>Not now</b>
         </Btn>
       </div>
@@ -174,10 +174,10 @@ function Ring({ game, a }: P & { a: AskView }) {
       <p>
         <b>{a.name}</b> wants to play
       </p>
-      <Btn kind="tiny main" onClick={() => game.comeOver(a)}>
+      <Btn kind="tiny main" onClick={() => game.company.comeOver(a)}>
         <b>Join</b>
       </Btn>
-      <Btn kind="tiny" onClick={() => game.notNow(a)}>
+      <Btn kind="tiny" onClick={() => game.company.notNow(a)}>
         <b>Not now</b>
       </Btn>
     </div>
@@ -191,7 +191,7 @@ export function Scores({ game }: P) {
   const [level, set] = useState<Level>(game.saved.settings.level),
     list = useUi(game.ui, u => u.pals.list),
     mine = bestRuns(game.journal.list, game.saved.runs[level], level),
-    all = ranking(game.calling, list ?? [], level);
+    all = ranking(game.company.calling, list ?? [], level);
   useEffect(() => game.pals.watch(), [game]);
   return (
     <>

@@ -61,7 +61,7 @@ test('a match, a run and the lessons lead to their result and back to the start'
     await p.do(`g.flair = ${flair}`);
     await begin(p, 'lesson');
     for (let i = 0; i < 20 && (await p.do('return !!g.lesson')); i++) {
-      await p.do('if (g.lesson) g.skipStep()');
+      await p.do('if (g.lesson) g.coach.skipStep()');
       await p.run(600);
     }
     await p.until("return u.screen === 'result'", 20, true);
@@ -99,10 +99,10 @@ test('pauses, other apps and lost balls at any moment never stop a run for good'
 test("the phone's back key goes one step back, and leaves the game only from the title", async () => {
   for (const [way, f] of Object.entries({
     tour: 'g.tour()',
-    online: 'g.toOnline()',
+    online: 'g.lobby.toOnline()',
     settings: "g.panel('settings')",
     learn: "g.panel('learn')",
-    locker: 'g.locker()',
+    locker: 'g.fitting.locker()',
     opponent: 'g.tour(); g.versus(g.rival)',
   })) {
     const p = await open({ saved: KNOWN });

@@ -15,11 +15,11 @@ export function DataPanel({ game }: P) {
     };
   const forget = async () => {
       go('busy');
-      go((await game.forget()) ? 'gone' : 'failed');
+      go((await game.company.forget()) ? 'gone' : 'failed');
     },
     all = async () => {
       go('busy');
-      if (!(await game.startOver())) go('failed');
+      if (!(await game.company.startOver())) go('failed');
     };
   if (step === 'online')
     return (

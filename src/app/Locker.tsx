@@ -71,7 +71,7 @@ export function Badge({ game }: P) {
       type="button"
       className="badge"
       aria-label={`My player. Level: ${s.n}. Coins: ${game.saved.me.coins}. Style points: ${game.saved.me.style}. Goals left today: ${left}`}
-      onClick={() => game.locker()}
+      onClick={() => game.fitting.locker()}
     >
       <Ring n={s.n} k={s.into / s.of} />
       <span>
@@ -94,7 +94,7 @@ export function Earned({ game, h, rally, titles = [] }: P & { h: Haul; rally?: b
     return () => clearTimeout(t);
   }, []);
   return (
-    <button type="button" className={`earned ${up && on ? 'up' : ''}`} onClick={() => game.locker()} aria-label="My player">
+    <button type="button" className={`earned ${up && on ? 'up' : ''}`} onClick={() => game.fitting.locker()} aria-label="My player">
       <Ring n={at.n} k={at.into / at.of} />
       <span>
         <b>
@@ -172,18 +172,18 @@ export function Locker({ game }: P) {
     news = useMemo(() => fresh(game), [game]);
   useEffect(() => {
     attempt(null);
-    game.undress(what);
+    game.fitting.undress(what);
   }, [game, what]);
   // The outfit from before, for as long as this page is open and nothing else was chosen.
   const [before, mark] = useState<string | null>(null);
   useEffect(() => mark(null), [what]);
   const pick = (part: Part, id: string) => {
     mark(null);
-    game.tryOn(part, id);
-    attempt(lock(part, id, game.mine) ? { part, id } : null);
+    game.fitting.tryOn(part, id);
+    attempt(lock(part, id, game.fitting.mine) ? { part, id } : null);
   };
   const care = (by: Tending) => {
-    const r = game.lookAfter(by);
+    const r = game.fitting.lookAfter(by);
     if (r)
       tell(
         r.title ? (
@@ -245,12 +245,12 @@ export function Locker({ game }: P) {
         onPointerMove={e => {
           if (drag.current === null) return;
           if (still.current !== null && Math.abs(e.clientX - still.current) > 8) still.current = null;
-          game.spin((e.clientX - drag.current) * 0.012);
+          game.fitting.spin((e.clientX - drag.current) * 0.012);
           drag.current = e.clientX;
         }}
         onPointerUp={e => {
           drag.current = null;
-          if (still.current !== null && game.touch(e)) care('pat');
+          if (still.current !== null && game.fitting.touch(e)) care('pat');
           still.current = null;
         }}
         onPointerCancel={() => {
@@ -263,14 +263,14 @@ export function Locker({ game }: P) {
             key={game.pet}
             id="petname"
             label="Your pet's name"
-            value={game.petName}
+            value={game.fitting.petName}
             empty="Name your pet"
             most={PET_NAME}
-            done={v => game.callPet(v)}
+            done={v => game.fitting.callPet(v)}
           />
         ) : (
           <>
-            <Edit id="name" label="Your name" value={game.saved.name} empty="Your name" most={14} done={v => game.rename(v)} />
+            <Edit id="name" label="Your name" value={game.saved.name} empty="Your name" most={14} done={v => game.lobby.rename(v)} />
             <Plate id={tried?.part === 'plate' ? tried.id : game.plate} />
           </>
         )}
@@ -326,7 +326,7 @@ export function Locker({ game }: P) {
                 what === 'body' ? (
                   <Btn
                     onClick={() => {
-                      const was = game.plainLook(before);
+                      const was = game.fitting.plainLook(before);
                       mark(before === null ? was : null);
                     }}
                   >
@@ -402,15 +402,15 @@ function Thing({
   const plate = part === 'plate',
     drawn = plate || part === 'body',
     [url, set] = useState(''),
-    l = lock(part, id, game.mine);
+    l = lock(part, id, game.fitting.mine);
   // One after the other, so that the player above does not stand still.
   useEffect(() => {
     if (drawn) return;
     let live = true;
     const t = setTimeout(
       () =>
-        void game.studio().then(() => {
-          if (live) set(game.thing(part, id));
+        void game.chatter.studio().then(() => {
+          if (live) set(game.fitting.thing(part, id));
         }),
       20 + late * 45,
     );
@@ -481,11 +481,11 @@ function Till({
   /** Instead of the hint, when nothing is being tried on. */
   idle: ReactNode;
 }) {
-  const l = tried && lock(tried.part, tried.id, game.mine),
+  const l = tried && lock(tried.part, tried.id, game.fitting.mine),
     name = tried ? nameOf(tried.part, tried.id) : '',
     { coins, style } = game.saved.me,
     buy = (by: 'coins' | 'style') => {
-      if (game.buy(tried!.part, tried!.id, by)) done();
+      if (game.fitting.buy(tried!.part, tried!.id, by)) done();
     };
   let is: ReactNode = idle ?? <p>Tap something to put it on. Swipe your player to see the back</p>;
   if (l && 'style' in l) {
@@ -556,7 +556,7 @@ function Till({
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 /** Who stands behind the player, and how they are looked after. */
 function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: ReactNode }) {
-  const c = game.care,
+  const c = game.fitting.care,
     now = Date.now(),
     pet = game.pet,
     name = pet && nameOf('pet', pet),
@@ -628,7 +628,7 @@ function Pets({ game, care, told }: P & { care: (by: Tending) => void; told: Rea
             tried={false}
             late={i}
             fresh={false}
-            onClick={() => game.tryOn('pet', id)}
+            onClick={() => game.fitting.tryOn('pet', id)}
           />
         ))}
       </div>
@@ -694,7 +694,12 @@ function Goals({ game }: P) {
               <Coins n={PAY[g.tier].coins} />
             </span>
             {!done && swaps > 0 && (
-              <button type="button" className="swap" aria-label={`Another goal instead of: ${g.text}`} onClick={() => game.swapGoal(g.id)}>
+              <button
+                type="button"
+                className="swap"
+                aria-label={`Another goal instead of: ${g.text}`}
+                onClick={() => game.fitting.swapGoal(g.id)}
+              >
                 <Swap />
               </button>
             )}

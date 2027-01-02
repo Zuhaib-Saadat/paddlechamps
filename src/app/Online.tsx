@@ -43,12 +43,12 @@ export function Online({ game }: P) {
             <b>Your phone is offline.</b> You need internet to play with friends. Everything else works without it.
           </p>
         )}
-        <Btn kind="main" onClick={() => game.enterLobby()}>
+        <Btn kind="main" onClick={() => game.lobby.enterLobby()}>
           <b>Lobby with friends</b>
           <small>Send a link. Winner stays on, the rest watch</small>
         </Btn>
         {STRANGERS ? (
-          <Btn onClick={() => game.findAnybody()}>
+          <Btn onClick={() => game.lobby.findAnybody()}>
             <b>Random opponent</b>
             <small>Anybody looking for a match right now</small>
           </Btn>
@@ -93,7 +93,7 @@ export function Lobby({ game }: P) {
         </Btn>
         <h2 className={long ? 'long' : ''}>
           {title && c.room!.host === c.you ? (
-            <Edit id="house" label="The name of this lobby" value={title} most={20} done={title => game.furnish({ title })} />
+            <Edit id="house" label="The name of this lobby" value={title} most={20} done={title => game.lobby.furnish({ title })} />
           ) : (
             name
           )}
@@ -125,7 +125,7 @@ function Sorry({ game, c }: P & { c: ClubView }) {
     <div className="search">
       <b>{t}</b>
       <p>{s}</p>
-      <Btn kind="main" onClick={() => game.enterLobby()}>
+      <Btn kind="main" onClick={() => game.lobby.enterLobby()}>
         <b>Open a new lobby</b>
       </Btn>
       <Btn onClick={() => game.title()}>
@@ -167,7 +167,7 @@ function Anybody({ game, c }: P & { c: ClubView }) {
       <div className="search">
         <b>They've left</b>
         <p>Do you want to play somebody else?</p>
-        <Btn kind="main" onClick={() => game.another()}>
+        <Btn kind="main" onClick={() => game.lobby.another()}>
           <b>Find another</b>
         </Btn>
       </div>
@@ -183,7 +183,7 @@ function Anybody({ game, c }: P & { c: ClubView }) {
         <Plate id={plateOf(c.foe.look)} />
         <HowTo game={game} />
         <PlayBtn game={game} c={c} />
-        <Btn onClick={() => game.another()}>
+        <Btn onClick={() => game.lobby.another()}>
           <b>Somebody else</b>
         </Btn>
       </div>
@@ -197,7 +197,7 @@ function Anybody({ game, c }: P & { c: ClubView }) {
       {long ? (
         <>
           <p>Nobody else is looking right now. You can keep waiting, or play with friends.</p>
-          <Btn onClick={() => game.enterLobby()}>
+          <Btn onClick={() => game.lobby.enterLobby()}>
             <b>Open a lobby</b>
           </Btn>
         </>
@@ -219,7 +219,7 @@ function Arena({ game, c }: P & { c: ClubView }) {
     host = r.host === c.you,
     i = Math.max(0, ARENAS.indexOf(r.arena as PlaceId)),
     is = ARENAS[i]!,
-    go = (d: number) => game.furnish({ arena: ARENAS[(i + d + ARENAS.length) % ARENAS.length]! });
+    go = (d: number) => game.lobby.furnish({ arena: ARENAS[(i + d + ARENAS.length) % ARENAS.length]! });
   return (
     <div className="arena" role="group" aria-label="Arena">
       {host && (
@@ -333,7 +333,7 @@ function Tag({ game, c, side, p }: P & { c: ClubView; side: 0 | 1; p: PersonView
     r.observe(o);
     return () => r.disconnect();
   });
-  useLayoutEffect(() => game.pin(el.current!, side), [game, side]);
+  useLayoutEffect(() => game.stands.pin(el.current!, side), [game, side]);
   return (
     <div className={`tagged ${side ? 'foe' : ''}`} ref={el}>
       {nameOf(c, p)}
@@ -353,7 +353,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
     turned = b?.id === c.you;
   const invite = async () => {
     if (game.saved.pals) return game.panel('friends');
-    const how = await game.invite();
+    const how = await game.lobby.invite();
     say(how === 'copied' ? 'Link copied. Paste it into a message' : how === 'shared' ? 'Sent. They just have to tap the link' : null);
   };
   return (
@@ -369,13 +369,13 @@ function Friends({ game, c }: P & { c: ClubView }) {
             <i>{alone ? '' : i < 2 ? <Ball /> : i - 1}</i>
             {p.id === c.you ? (
               <b>
-                <Edit id="name" label="Your name" value={c.name} most={14} done={v => game.rename(v)} />
+                <Edit id="name" label="Your name" value={c.name} most={14} done={v => game.lobby.rename(v)} />
               </b>
             ) : (
               <b>{p.name}</b>
             )}
             {p.id === c.you ? (
-              <button type="button" className="dress" aria-label="My player: change clothes" onClick={() => game.locker()}>
+              <button type="button" className="dress" aria-label="My player: change clothes" onClick={() => game.fitting.locker()}>
                 <Shirt />
               </button>
             ) : (
@@ -451,7 +451,7 @@ function Friends({ game, c }: P & { c: ClubView }) {
 const WatchBtn = ({ game, c }: P & { c: ClubView }) => {
   const [a, b] = c.room?.people ?? [];
   return (
-    <Btn kind="main go" onClick={() => game.watch()}>
+    <Btn kind="main go" onClick={() => game.stands.watch()}>
       <b>Watch</b>
       <small>{a && b ? `${a.name} against ${b.name}` : ''}</small>
     </Btn>
@@ -520,7 +520,7 @@ function Chat({ game, c }: P & { c: ClubView }) {
 }
 /** What somebody has said. A sticker shows them as they look now; whoever has left is no longer known, and then its name has to do. */
 function Line({ game, m, look }: P & { m: Talk; look: string | undefined }) {
-  const img = useMemo(() => (m.say !== undefined && look !== undefined ? game.drawn(m.say, look) : ''), [game, m.say, look]);
+  const img = useMemo(() => (m.say !== undefined && look !== undefined ? game.chatter.drawn(m.say, look) : ''), [game, m.say, look]);
   return img ? <img src={img} alt={m.text} draggable={false} /> : <>{m.text}</>;
 }
 const Say = (o: P & { stickers?: boolean }) => (TYPING ? <Type game={o.game} /> : <SayRow {...o} />);
@@ -556,12 +556,12 @@ function SayRow({ game, stickers }: P & { stickers?: boolean }) {
       >
         {pics
           ? STICKERS.map((n, i) => (
-              <button type="button" key={n} aria-label={EMOTES.get(n)!.text} onClick={() => game.chat(n)}>
+              <button type="button" key={n} aria-label={EMOTES.get(n)!.text} onClick={() => game.lobby.chat(n)}>
                 <Pic game={game} n={n} late={i} />
               </button>
             ))
           : (stickers ? LOBBY : STANDS).map(n => (
-              <button type="button" key={n} className="word" onClick={() => game.chat(n)}>
+              <button type="button" key={n} className="word" onClick={() => game.lobby.chat(n)}>
                 {EMOTES.get(n)!.text}
               </button>
             ))}
@@ -574,7 +574,7 @@ function Type({ game }: P) {
     send = () => {
       const t = v.trim();
       if (!t) return;
-      game.chat(t);
+      game.lobby.chat(t);
       set('');
     };
   // The button does not take the keyboard away: whoever has sent a message often writes another one.
@@ -616,7 +616,7 @@ export function Speech({ game, b }: P & { b: Bubble }) {
       e.dataset.top = String(tall ? board.offsetTop + board.offsetHeight + 3 : 6);
       e.dataset.left = String(tall ? 0 : board.offsetLeft + board.offsetWidth);
     }
-    return game.pin(e, b.who);
+    return game.stands.pin(e, b.who);
   }, [game, b.who]);
   return (
     <div className="speech" ref={el} role="status" style={{ '--c': b.color } as React.CSSProperties}>
@@ -631,7 +631,7 @@ export function Speech({ game, b }: P & { b: Bubble }) {
 }
 function You({ game, id }: P & { id: string }) {
   const el = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => game.pin(el.current!, id), [game, id]);
+  useLayoutEffect(() => game.stands.pin(el.current!, id), [game, id]);
   return (
     <div className="tagged" ref={el}>
       You
@@ -650,7 +650,7 @@ function Said({ game, side, q }: P & { side: 0 | 1; q: Quip }) {
     const e = el.current!,
       top = e.parentElement?.querySelector<HTMLElement>('.board, .run, .arena, .lesson');
     if (top && document.documentElement.dataset.shape === 'tall') e.dataset.top = String(top.offsetTop + top.offsetHeight + 3);
-    return game.pin(e, side);
+    return game.stands.pin(e, side);
   }, [game, side]);
   return (
     <div
@@ -691,7 +691,7 @@ export function Stands({ game }: P) {
         </span>
       </div>
       <div className="corner">
-        <Btn kind="round small" label="Back to the lobby" onClick={() => game.standUp()}>
+        <Btn kind="round small" label="Back to the lobby" onClick={() => game.stands.standUp()}>
           <Back />
         </Btn>
       </div>
@@ -714,7 +714,7 @@ export function Stands({ game }: P) {
         {c.place > 0 && <p>{c.place === 1 ? "You're next" : `${c.place - 1} before you`}</p>}
         <div className="throw" role="group" aria-label="Throw an emoji">
           {EMOJI.map((e, i) => (
-            <button type="button" key={e} aria-label={`Throw ${e}`} onClick={() => game.throw(i)}>
+            <button type="button" key={e} aria-label={`Throw ${e}`} onClick={() => game.stands.throw(i)}>
               {e}
             </button>
           ))}
@@ -770,14 +770,14 @@ export function Waiting({ game, wait }: P & { wait: Exclude<Wait, 'grip'> }) {
           onClick={() => {
             set(false);
             setTimeout(() => set(true), 15000);
-            game.reconnect();
+            game.bout.reconnect();
           }}
         >
           <b>Connect again</b>
         </Btn>
       )}
       {lobby ? (
-        <Btn onClick={() => game.toLobby()}>
+        <Btn onClick={() => game.lobby.toLobby()}>
           <b>Back to the lobby</b>
         </Btn>
       ) : (
@@ -846,7 +846,7 @@ export function OnlineResult({ game, r, who }: P & { r: Result; who: Rival }) {
               <b>Rematch</b>
             </Btn>
           ) : (
-            <Btn kind="main" onClick={() => game.another()}>
+            <Btn kind="main" onClick={() => game.lobby.another()}>
               <b>Find another</b>
             </Btn>
           )}

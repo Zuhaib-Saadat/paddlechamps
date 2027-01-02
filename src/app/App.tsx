@@ -103,7 +103,7 @@ export function App({ game }: P) {
       {panel === 'friends' && (
         <Panel title="Invite" onClose={() => game.closePanel()}>
           <FriendList game={game} />
-          <Btn onClick={() => void game.inviteAll()}>
+          <Btn onClick={() => void game.company.inviteAll()}>
             <b>Send a link</b>
             <small>To anybody else</small>
           </Btn>
@@ -118,10 +118,10 @@ export function App({ game }: P) {
             Watch an advert and carry on from here. You keep your score, your multiplier and your opponent. You can do this once in a run.
           </p>
           <div className="stack">
-            <Btn kind="main" onClick={() => void game.second(true)}>
+            <Btn kind="main" onClick={() => void game.results.second(true)}>
               <b>Watch and carry on</b>
             </Btn>
-            <Btn onClick={() => void game.second(false)}>
+            <Btn onClick={() => void game.results.second(false)}>
               <b>{screen !== 'title' ? 'No, show my result' : 'No, thanks'}</b>
             </Btn>
           </div>
@@ -161,7 +161,7 @@ function Title({ game }: P) {
             )}
           </Btn>
           {game.online && (
-            <Btn kind="net" onClick={() => game.toOnline()}>
+            <Btn kind="net" onClick={() => game.lobby.toOnline()}>
               <b>Play online</b>
               <small>{game.saved.pals ? 'Invite your friends' : 'Send a friend a link'}</small>
             </Btn>
@@ -181,7 +181,7 @@ function Title({ game }: P) {
               <Btn onClick={() => game.panel('log')}>
                 <b>Run log</b>
               </Btn>
-              <Btn onClick={() => game.tryAd()}>
+              <Btn onClick={() => game.results.tryAd()}>
                 <b>See the ad</b>
               </Btn>
               <Btn onClick={() => game.speedTest()}>
@@ -246,7 +246,7 @@ function Tour({ game }: P) {
               aria-pressed={now === (r?.id ?? 'hero')}
               onClick={() => {
                 game.sound.click('soft');
-                game.wear('racket', r?.id ?? 'hero');
+                game.fitting.wear('racket', r?.id ?? 'hero');
               }}
             >
               <Racket {...(r ?? { look: HERO }).look.racket} />
@@ -493,14 +493,14 @@ function Hud({ game }: P) {
 export function Pic({ game, n, late = 0 }: P & { n: number; late?: number }) {
   const e = EMOTES.get(n)!,
     look = game.saved.outfit,
-    [url, set] = useState(() => (game.stickerReady(n) ? game.sticker(n) : ''));
+    [url, set] = useState(() => (game.chatter.stickerReady(n) ? game.chatter.sticker(n) : ''));
   useEffect(() => {
     if (!e.pose) return;
-    if (game.stickerReady(n)) return set(game.sticker(n));
+    if (game.chatter.stickerReady(n)) return set(game.chatter.sticker(n));
     let t: ReturnType<typeof setTimeout> | undefined,
       on = true;
-    void game.studio().then(() => {
-      if (on) t = setTimeout(() => set(game.sticker(n)), late * 50);
+    void game.chatter.studio().then(() => {
+      if (on) t = setTimeout(() => set(game.chatter.sticker(n)), late * 50);
     });
     return () => {
       on = false;
@@ -526,14 +526,14 @@ function Dock({ game, words, trick, serve }: P & { words: readonly number[]; tri
       {trick && <p>{serve ? 'Swipe up to serve, sideways to dance' : 'Swipe up for a trick, sideways to dance'}</p>}
       <div className="phrases">
         {words.map(n => (
-          <button type="button" key={n} data-through={n} className="word" onClick={press(() => game.emote(n))}>
+          <button type="button" key={n} data-through={n} className="word" onClick={press(() => game.chatter.emote(n))}>
             {EMOTES.get(n)!.text}
           </button>
         ))}
       </div>
       <div className="pins">
         {pins.map((n, i) => (
-          <button type="button" key={i} data-through={n} aria-label={EMOTES.get(n)!.text} onClick={press(() => game.emote(n))}>
+          <button type="button" key={i} data-through={n} aria-label={EMOTES.get(n)!.text} onClick={press(() => game.chatter.emote(n))}>
             <Pic game={game} n={n} late={i} />
           </button>
         ))}
@@ -542,7 +542,7 @@ function Dock({ game, words, trick, serve }: P & { words: readonly number[]; tri
           className="more"
           data-through={-1}
           aria-label="All stickers, emojis, phrases and moves"
-          onClick={press(() => game.tray(true))}
+          onClick={press(() => game.chatter.tray(true))}
         >
           <Smile />
         </button>
@@ -591,7 +591,7 @@ function Tray({ game }: P) {
             {p.name}
           </button>
         ))}
-        <button type="button" className="shut" aria-label="Close" onClick={() => game.tray(false)}>
+        <button type="button" className="shut" aria-label="Close" onClick={() => game.chatter.tray(false)}>
           ×
         </button>
       </nav>
@@ -604,7 +604,7 @@ function Tray({ game }: P) {
               key={n}
               className={e.kind === 'word' ? 'word' : undefined}
               aria-label={e.text}
-              onClick={() => game.emote(n)}
+              onClick={() => game.chatter.emote(n)}
             >
               {e.kind === 'word' ? e.text : <Pic game={game} n={n} late={i} />}
               {e.kind === 'move' && (
@@ -647,7 +647,7 @@ function LessonCard({ v, game, keys }: { v: NonNullable<Ui['lesson']>; game: Gam
           {Array.from({ length: v.need }, (_, i) => (
             <i key={i} className={i < v.done ? 'on' : ''} />
           ))}
-          <button type="button" className="skip" onClick={() => game.skipStep()}>
+          <button type="button" className="skip" onClick={() => game.coach.skipStep()}>
             Skip
           </button>
         </div>
@@ -1028,7 +1028,7 @@ function PretendAd({ game }: P) {
     <div className="advert">
       <div className="top">
         <span>Pretend ad, {left} s</span>
-        <Btn kind="round" label="Close without the extra ball" onClick={() => game.closeAd()}>
+        <Btn kind="round" label="Close without the extra ball" onClick={() => game.results.closeAd()}>
           ✕
         </Btn>
       </div>

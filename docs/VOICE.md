@@ -1,6 +1,6 @@
 # How the texts sound
 
-For everything players read. The lines that are in the game now are in `src/roster.ts`, `src/app` and `src/game.ts`; lines marked "New", "Before", "Wins" and "Loses" here are examples of how somebody talks, not a list to copy. Lines marked [owner] were picked by the owner.
+For everything players read. The lines that are in the game now are in `src/roster.ts` and `src/app`; lines marked "New", "Before", "Wins" and "Loses" here are examples of how somebody talks, not a list to copy. Lines marked [owner] were picked by the owner.
 
 ## Rules for everybody
 

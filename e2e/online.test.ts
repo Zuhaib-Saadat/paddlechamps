@@ -10,7 +10,7 @@ const person = (name: string) => ({ ...KNOWN, name });
 /** The first one opens a lobby, the others come in by the link. */
 async function lobby(...names: string[]): Promise<Phone[]> {
   const a = await open({ saved: person(names[0]!) });
-  await a.do('g.enterLobby()');
+  await a.do('g.lobby.enterLobby()');
   await a.until(IN);
   const code = await a.do<string>('return g.club.code'),
     l = [a];
@@ -49,7 +49,7 @@ function raw(path: string, protocols?: string[]) {
 test('two friends play a match to the end while a third one watches, and all see the same', async () => {
   const [a, b, c] = (await lobby('Anna', 'Ben', 'Cleo')) as [Phone, Phone, Phone];
   await start(a, b);
-  await c.do('g.watch()');
+  await c.do('g.stands.watch()');
   await a.do('window.bot.on = true');
   await b.do('window.bot.on = false');
   await a.until('return g.match.score[0] >= 3', 60);
@@ -92,7 +92,7 @@ test('phrases and stickers arrive, typed words do not', async () => {
   await a.do("g.club.line.send({ to: 'chat', text: 'typed' })");
   await a.until('return g.club.now.chat.length === 2');
   await sleep(800);
-  await a.do('g.chat(100)');
+  await a.do('g.lobby.chat(100)');
   await b.until('return g.club.now.chat.length === 2');
   assert.deepEqual(await chat(b), ['Hello!', 'Haha']);
   assert.match((await chat(a))[1]!, /typing is off/);
@@ -105,12 +105,12 @@ test('phrases and stickers arrive, typed words do not', async () => {
 test('friends find each other, and whoever deletes their online data is gone from every list', async () => {
   const [a, b] = (await lobby('Anna', 'Ben')) as [Phone, Phone],
     other = 'g.club.room.people.find(p => p.id !== g.club.now.you).id';
-  await a.do(`g.befriend(${other})`);
+  await a.do(`g.company.befriend(${other})`);
   await sleep(400);
-  await b.do(`g.befriend(${other})`);
+  await b.do(`g.company.befriend(${other})`);
   await a.until("return g.pals.now.list?.[0]?.name === 'Ben'");
   await b.until("return g.pals.now.list?.[0]?.name === 'Anna'");
-  await a.do('g.toOnline()');
+  await a.do('g.lobby.toOnline()');
   await a.do('g.title()');
   await a.do("g.panel('data')");
   await sleep(300);

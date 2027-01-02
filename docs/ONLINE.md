@@ -53,7 +53,7 @@ Bubbles and emojis belong above the opponent and beside the table, never over it
 
 **Stickers, emojis, phrases and moves** (`src/emotes.ts`) go to the meeting place as a number and from there to everybody in the room, not along the match's own two ways: they are never urgent, and the last "Good game!" has to arrive although the next pair is already set. The numbers must never change, only new ones may be added; a game drops numbers it does not know. The other phone shows them only while the ball rests. At most one every 0.4 seconds, and they can be switched off in the settings.
 
-Both players get the same help (`even()` in `game.ts`): same timing windows, same footwork. Only how late their swipes arrive stays each player's own.
+Both players get the same help (`even()` in `src/app/lobby.ts`): same timing windows, same footwork. Only how late their swipes arrive stays each player's own.
 
 A phone could lie about its own hits. Among friends that does not matter; before there is ever a ranking it has to be solved.
 
